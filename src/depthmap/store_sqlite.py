@@ -61,11 +61,12 @@ class SQLiteRepository:
             ).fetchall()
         return [row["question_id"] for row in rows]
 
-    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int = 20) -> list[Entry]:
+    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]:
         with closing(connect(self.path)) as db:
             rows = db.execute(
                 SELECT_ENTRY
                 + "WHERE e.client_id = ? ORDER BY e.created_at DESC, e.rowid DESC LIMIT ?",
-                (client_id, limit),
+                # sqlite rejects NULL as a limit but reads a negative one as no limit
+                (client_id, -1 if limit is None else limit),
             ).fetchall()
         return [to_entry(row) for row in rows]

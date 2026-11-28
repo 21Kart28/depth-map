@@ -18,7 +18,7 @@ class Repository(Protocol):
 
     def question_history(self, client_id: str) -> list[str]: ...
 
-    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int = 20) -> list[Entry]: ...
+    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]: ...
 
 
 class InMemoryRepository:
@@ -36,7 +36,7 @@ class InMemoryRepository:
         mine = [e for e in self._entries if e.client_id == client_id]
         return [e.question_id for e in sorted(mine, key=lambda e: e.created_at)]
 
-    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int = 20) -> list[Entry]:
+    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]:
         mine = [e for e in self._entries if e.client_id == client_id]
         # sorted() keeps equal items in the order it got them, so reversing first puts the
         # later insert ahead when two entries share a timestamp

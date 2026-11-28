@@ -73,6 +73,13 @@ def test_list_limit_counts_one_client_only(repo):
     assert repo.list(limit=1) == [mine]
 
 
+def test_list_without_a_limit(repo):
+    mine = [repo.add(make_entry(created_at=NOW + timedelta(minutes=i))) for i in range(25)]
+    repo.add(make_entry(client_id="someone-else", created_at=NOW + timedelta(minutes=30)))
+    assert repo.list(limit=None) == mine[::-1]
+    assert len(repo.list()) == 20
+
+
 def test_question_history_is_oldest_first(repo):
     repo.add(make_entry("desire-01", created_at=NOW + timedelta(minutes=1)))
     repo.add(make_entry("avoidance-01", created_at=NOW))
