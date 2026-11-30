@@ -40,7 +40,11 @@ def main():
         if isinstance(question, QuestionV2):
             print(question.framing)
         print(question.text)
-        response = input("> ").strip()
+        try:
+            response = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
         if response.lower() == "q":
             break
         # the API refuses a blank answer, so here the question is asked again

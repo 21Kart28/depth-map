@@ -23,7 +23,15 @@ def stored(monkeypatch, tmp_path):
 def run(monkeypatch, capsys, stored):
     def run(answers, *args, provider=None):
         replies = iter(answers)
-        monkeypatch.setattr("builtins.input", lambda prompt: next(replies))
+
+        def typed(prompt):
+            reply = next(replies)
+            # an exception in the list stands for a key press such as ctrl+c
+            if isinstance(reply, BaseException):
+                raise reply
+            return reply
+
+        monkeypatch.setattr("builtins.input", typed)
         monkeypatch.setattr("sys.argv", ["depthmap", *args])
         if provider:
             monkeypatch.setattr("depthmap.cli.get_provider", lambda settings: provider)
@@ -66,6 +74,12 @@ def test_question_id_pins_the_first_question(run, stored):
 def test_quit_stores_nothing(run, stored):
     run(["q"])
     assert stored.list() == []
+
+
+@pytest.mark.parametrize("key_press", [EOFError, KeyboardInterrupt])
+def test_ctrl_c_and_end_of_input_quit(run, stored, key_press):
+    run([ANSWER, key_press()])
+    assert len(stored.list()) == 1
 
 
 def test_blank_answer_stores_nothing(run, stored):
