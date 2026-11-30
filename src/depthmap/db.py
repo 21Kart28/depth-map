@@ -46,6 +46,8 @@ def connect(path: str) -> sqlite3.Connection:
     """Open the database file and create the tables if they are missing."""
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
+    # sqlite ignores REFERENCES unless this is switched on, and it has to be done per connection
+    db.execute("PRAGMA foreign_keys = ON")
     db.executescript(SCHEMA)
     # CREATE TABLE IF NOT EXISTS leaves an entries table from an older version as it was
     columns = {row["name"] for row in db.execute("PRAGMA table_info(entries)")}

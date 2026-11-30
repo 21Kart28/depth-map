@@ -42,6 +42,11 @@ def test_new_file_gets_the_tables(tmp_path):
     assert {row["name"] for row in rows} == {"questions", "entries", "analyses"}
 
 
+def test_analysis_needs_its_entry(tmp_path):
+    with closing(connect(str(tmp_path / "new.db"))) as db, pytest.raises(sqlite3.IntegrityError):
+        db.execute("INSERT INTO analyses (entry_id, payload) VALUES ('no-such-entry', '{}')")
+
+
 def test_old_schema_is_refused(old_path):
     with pytest.raises(OldSchemaError) as raised:
         connect(old_path)
