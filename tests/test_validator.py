@@ -75,6 +75,12 @@ def test_date_from_the_answer_is_allowed():
     assert len(find_violations(output, RULES, ANSWER)) == 1
 
 
+def test_second_date_is_checked_too():
+    output = make_output("You wrote that the lease ends on March 3 and that you called on April 9.")
+    assert find_violations(output, RULES, "The lease ends on march 3.") != []
+    assert find_violations(output, RULES, "It ends on March 3. I called on April 9.") == []
+
+
 def test_one_violation_per_rule():
     output = make_output("You should call. You need to call. Have you tried calling them?")
     assert len(find_violations(output, RULES, ANSWER)) == 1

@@ -73,14 +73,12 @@ def find_violations(output: AnalysisOutput, rules: list[Rule], context: str) -> 
     context = context.lower()
     violations = []
     for rule in rules:
-        for pattern in rule.patterns:
-            match = pattern.search(text)
-            if match is None:
-                continue
-            if rule.allowed_from_context and match.group().lower() in context:
-                continue
+        # every match is looked at, so a date from the answer cannot hide one that is not in it
+        found = [m.group().lower() for p in rule.patterns for m in p.finditer(text)]
+        if rule.allowed_from_context:
+            found = [words for words in found if words not in context]
+        if found:
             # the rule id is logged, never the matched words, which can be the client's own
             logger.info("rule %s (%s) matched", rule.id, rule.category)
             violations.append(Violation(rule.id, rule.category, rule.message))
-            break
     return violations
