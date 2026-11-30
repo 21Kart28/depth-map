@@ -42,7 +42,12 @@ class FakeProvider:
         themes = [code_id for code_id in self._code_ids if words & set(code_id.split("-"))][:4]
         if not themes:
             themes = [self._code_ids[len(answer) % len(self._code_ids)]]
-        reflection = f'You wrote: "{answer[:300]}". This reply stays with those words.'
+        # the answer is not quoted back: the wording rules cannot tell a quote from the model's
+        # own words, so "I felt depressed" in an answer would get the whole entry refused
+        reflection = (
+            f"Word count of your answer: {len(answer.split())}. The offline provider matched "
+            "themes by keyword and wrote nothing about the answer itself."
+        )
         if self.violations:
             reflection += f" {self.violations}"
         return json.dumps(

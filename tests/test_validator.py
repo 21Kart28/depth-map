@@ -122,7 +122,13 @@ def test_retry_fails_and_raises_with_violations():
     assert "You should call them today." in raised.value.raw
 
 
-def test_advice_typed_into_the_answer_is_caught():
-    provider = FakeProvider()
-    with pytest.raises(AnalysisValidationError):
-        analyze(QUESTION, "My sister said you should just move out.", provider, CODEBOOK, RULES)
+def test_advice_quoted_from_the_answer_is_caught():
+    answer = "My sister said you should just move out."
+    output = make_output(f'You wrote: "{answer}" and then nothing more about it.')
+    assert [v.category for v in find_violations(output, RULES, answer)] == ["advice"]
+
+
+def test_rule_words_in_the_answer_pass_offline():
+    answer = "My sister said you should just move out. I felt depressed all week."
+    analysis = analyze(QUESTION, answer, FakeProvider(), CODEBOOK, RULES)
+    assert "should" not in analysis.reflection
