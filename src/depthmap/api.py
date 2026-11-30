@@ -14,6 +14,7 @@ from depthmap.config import Settings
 from depthmap.docs import add_docs_page
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
+    ClientId,
     CreateEntryRequest,
     Entry,
     ErrorResponse,
@@ -118,7 +119,7 @@ def create_app(
 
     # declared before /questions/{question_id}, or "next" would be read as an id
     @app.get("/questions/next")
-    def next_question(client_id: str = DEFAULT_CLIENT_ID) -> Question | QuestionV2:
+    def next_question(client_id: ClientId = DEFAULT_CLIENT_ID) -> Question | QuestionV2:
         return bank.next(repo.question_history(client_id))
 
     @app.get("/questions/{question_id}", responses=NOT_FOUND)
@@ -155,7 +156,7 @@ def create_app(
 
     @app.get("/entries")
     def list_entries(
-        client_id: str = DEFAULT_CLIENT_ID, limit: Annotated[int, Query(ge=1, le=100)] = 20
+        client_id: ClientId = DEFAULT_CLIENT_ID, limit: Annotated[int, Query(ge=1, le=100)] = 20
     ) -> list[Entry]:
         return repo.list(client_id, limit)
 

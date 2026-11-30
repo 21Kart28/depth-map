@@ -52,6 +52,15 @@ def test_next_is_per_client(client):
     assert client.get("/questions/next", params={"client_id": "someone-else"}).json() == first
 
 
+def test_client_id_in_a_query_has_the_body_limits(client):
+    for url in ("/questions/next", "/entries"):
+        for client_id in ("", "x" * 65):
+            reply = client.get(url, params={"client_id": client_id})
+            assert reply.status_code == 422
+            assert reply.json()["detail"].startswith("query.client_id")
+        assert client.get(url, params={"client_id": "x" * 64}).status_code == 200
+
+
 def test_post_unknown_question_is_404(client):
     reply = post_entry(client, "no-such-id")
     assert reply.status_code == 404

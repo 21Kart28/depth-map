@@ -5,6 +5,8 @@ from uuid import uuid4
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 DEFAULT_CLIENT_ID = "local"
+# one definition for the request body and the query strings, so they cannot drift apart
+ClientId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 
 Theme = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=60)]
 
@@ -133,7 +135,7 @@ class CreateEntryRequest(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
     ]
     client_emotion: str | None = Field(default=None, max_length=60)
-    client_id: str = Field(default=DEFAULT_CLIENT_ID, min_length=1, max_length=64)
+    client_id: ClientId = DEFAULT_CLIENT_ID
 
 
 class HealthResponse(BaseModel):
