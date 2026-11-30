@@ -63,6 +63,13 @@ def test_refusal_raises_its_own_error():
             provider.complete_json("s", "u", AnalysisOutput)
 
 
+def test_cut_off_reply_raises():
+    for content in ([TextBlock(type="text", text='{"themes": ["putting-off')], []):
+        provider, _ = make_provider(content, stop_reason="max_tokens")
+        with pytest.raises(ProviderError, match="provider reply was cut off"):
+            provider.complete_json("s", "u", AnalysisOutput)
+
+
 def test_connection_error_is_wrapped():
     request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
     provider, _ = make_provider(error=anthropic.APIConnectionError(request=request))
