@@ -66,6 +66,9 @@ def main():
         except ProviderError as error:
             print(f"\n{error}")
             continue
+        except KeyboardInterrupt:
+            print("\nstopped, this answer was not stored")
+            break
 
         print()
         print("Themes:")

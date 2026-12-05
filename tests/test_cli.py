@@ -82,6 +82,18 @@ def test_ctrl_c_and_end_of_input_quit(run, stored, key_press):
     assert len(stored.list()) == 1
 
 
+def test_ctrl_c_while_waiting_for_the_analysis_quits(run, stored, monkeypatch):
+    provider = FakeProvider()
+
+    def interrupted(system, user, schema):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(provider, "complete_json", interrupted)
+    out = run([ANSWER], provider=provider)
+    assert "stopped, this answer was not stored" in out
+    assert stored.list() == []
+
+
 def test_blank_answer_stores_nothing(run, stored):
     run(["", "   ", "q"])
     assert stored.list() == []
