@@ -81,6 +81,28 @@ def test_second_date_is_checked_too():
     assert find_violations(output, RULES, "It ends on March 3. I called on April 9.") == []
 
 
+@pytest.mark.parametrize(
+    ("reply_date", "answer"),
+    [
+        ("March 3", "The lease ends on March 31."),
+        ("May 1", "I moved on May 15th."),
+        ("4/5", "It was 14/5 when I called."),
+    ],
+)
+def test_date_that_only_starts_like_one_in_the_answer_is_caught(reply_date, answer):
+    output = make_output(f"You wrote that it happened on {reply_date} and you have not called.")
+    assert [v.category for v in find_violations(output, RULES, answer)] == ["date"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["My lease ends March 3, so I need to call.", "My lease ends March 3rd."],
+)
+def test_same_date_written_a_little_differently_is_allowed(answer):
+    output = make_output("You wrote that the lease ends on March 3 and you have not called.")
+    assert find_violations(output, RULES, answer) == []
+
+
 def test_one_violation_per_rule():
     output = make_output("You should call. You need to call. Have you tried calling them?")
     assert len(find_violations(output, RULES, ANSWER)) == 1

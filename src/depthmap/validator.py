@@ -59,6 +59,12 @@ def load_rules() -> list[Rule]:
     return parse_rules(json.loads(path.read_text(encoding="utf-8")))
 
 
+def in_context(words: str, context: str) -> bool:
+    """True if words appear whole in context, so "march 3" is not found inside "march 31"."""
+    # an ending like the "rd" of "march 3rd" still counts as the same date
+    return re.search(rf"(?<!\w){re.escape(words)}(st|nd|rd|th)?(?!\w)", context) is not None
+
+
 def find_violations(output: AnalysisOutput, rules: list[Rule], context: str) -> list[Violation]:
     """The rules a reply breaks, at most one violation per rule. context is the client's text."""
     # change_talk and sustain_talk are left out: they are quotes of the client, not model wording
@@ -76,7 +82,7 @@ def find_violations(output: AnalysisOutput, rules: list[Rule], context: str) -> 
         # every match is looked at, so a date from the answer cannot hide one that is not in it
         found = [m.group().lower() for p in rule.patterns for m in p.finditer(text)]
         if rule.allowed_from_context:
-            found = [words for words in found if words not in context]
+            found = [words for words in found if not in_context(words, context)]
         if found:
             # the rule id is logged, never the matched words, which can be the client's own
             logger.info("rule %s (%s) matched", rule.id, rule.category)
