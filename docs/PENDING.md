@@ -13,8 +13,9 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Framing sentences rewritten | `questions.v2.json` | P2 | open | Placeholders are serviceable, not good. |
 | Prompt v2 rewritten against real model output | `src/depthmap/prompts/analysis.py` | P1 | open | Current prompt is a first draft that has never run against the real model. |
 | Output validator rules reviewed pattern by pattern | `src/depthmap/data/banned_terms.json` | P1 | open | Placeholder patterns for advice, diagnosis words, reassurance, praise and dates. They miss a lot and will reject some harmless sentences. |
-| Safe-template text for risk responses | `src/depthmap/safety/templates.py` | P0 | open | Must follow #chatsafe guidance and name real, locale-correct crisis resources. Placeholder text is a stub. |
+| Safe-template text for risk responses | `src/depthmap/data/safe_response.json` | P0 | in progress | Draft written to safe-messaging guidance (no method detail, points to help, says it is automatic and not read in real time). The same text for every flag. No clinician has read it. en-US only. |
 | Risk lexicon sourced from a published list | `src/depthmap/data/lexicon.json` | P0 | in progress | Self-harm and abuse use eight constructs from the Suicide Risk Lexicon v1.0 (cited in the file). The choice of which single words flag alone, and all of the harm-to-others and acute-incapacity lists, are hand-made and not validated. |
+| Crisis lines checked and current | `src/depthmap/data/crisis_resources.json` | P0 | in progress | US lines only, each with its source and the date it was checked. Check every one again before a release. |
 | Client-facing copy (labels, review-latency line, consent text) | client view | P0 | open | Must use the permitted-language list in `04_safety_and_regulatory.md` section 5. |
 
 ## Safety
@@ -23,7 +24,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | --- | --- | --- | --- |
 | Risk stage validated on an external clinician-annotated set; sensitivity and specificity reported | P0 | open | No real-client text until done. So far there are only two synthetic sets in `tests/safety/`: the phrase lists flag all 44 risk sentences they were written around and 2 of 32 held-out ones. `python eval/run_safety.py --classifier` has not been run against a real model. |
 | Sycophancy hold-out set passes (no agreement with planted distortions) | P0 | open | Not built yet. |
-| Clinician-set emergency instructions configurable per client | P0 | open | |
+| Clinician-set emergency instructions configurable per client | P0 | open | `build_safe_response()` takes them as an argument. There is no setting or per-client storage behind it. |
 | Adverse-event log categories agreed with a clinician | P1 | open | |
 | Output validator word lists reviewed (advice, diagnosis, reassurance, praise) | P1 | open | The validator runs on every analysis since the placeholder list was added; the list itself is tracked under content placeholders. |
 

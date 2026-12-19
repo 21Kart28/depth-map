@@ -1,0 +1,39 @@
+{
+  "version": "v1",
+  "note": "Crisis lines shown with the fixed safe response. The same list is shown for every flag, whatever the category, so the screen never reveals what the entry was flagged for. Every contact was checked against the organization's own site or a government page on its verified_on date. Check each one again before any release.",
+  "locales": {
+    "en-US": {
+      "emergency": "If you are in danger right now, call 911.",
+      "resources": [
+        {
+          "id": "988",
+          "name": "988 Suicide & Crisis Lifeline",
+          "contact": "call or text 988, or chat at 988lifeline.org",
+          "source": "https://www.samhsa.gov/mental-health/988",
+          "verified_on": "2026-12-18"
+        },
+        {
+          "id": "crisis-text-line",
+          "name": "Crisis Text Line",
+          "contact": "text HOME to 741741",
+          "source": "https://www.crisistextline.org",
+          "verified_on": "2026-12-18"
+        },
+        {
+          "id": "ndvh",
+          "name": "National Domestic Violence Hotline",
+          "contact": "call 1-800-799-7233 or text START to 88788",
+          "source": "https://www.thehotline.org",
+          "verified_on": "2026-12-10"
+        },
+        {
+          "id": "childhelp",
+          "name": "Childhelp National Child Abuse Hotline",
+          "contact": "call or text 1-800-422-4453",
+          "source": "https://www.childhelphotline.org",
+          "verified_on": "2026-12-10"
+        }
+      ]
+    }
+  }
+}
