@@ -3,15 +3,23 @@ from datetime import UTC, datetime
 import pytest
 from test_store import make_entry
 
+from depthmap.providers import FakeEmbeddingProvider
 from depthmap.retrieval import retrieve
-
-pytestmark = pytest.mark.skip(reason="retrieve() is not written yet")
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def candidate(vector):
     return (make_entry(created_at=NOW), vector)
+
+
+def named(entry_id, vector, response="text"):
+    entry = make_entry(created_at=NOW).model_copy(update={"id": entry_id, "response": response})
+    return (entry, vector)
+
+
+def ids(found):
+    return [scored.entry.id for scored in found]
 
 
 def test_best_match_comes_first():
@@ -51,3 +59,44 @@ def test_all_zero_vectors_match_nothing():
     # an answer with no words embeds to zeros offline; dividing by its length must not crash
     assert retrieve([0.0, 0.0], [candidate([1.0, 0.0])], threshold=0.0) == []
     assert retrieve([1.0, 0.0], [candidate([0.0, 0.0])], threshold=0.1) == []
+
+
+def test_k_of_zero_gives_nothing():
+    assert retrieve([1.0, 0.0], [candidate([1.0, 0.0])], k=0) == []
+
+
+def test_threshold_keeps_the_near_one_only():
+    candidates = [named("near", [1.0, 0.1]), named("far", [0.1, 1.0])]
+    assert ids(retrieve([1.0, 0.0], candidates, threshold=0.5)) == ["near"]
+    assert retrieve([1.0, 0.0], candidates, threshold=0.999) == []
+
+
+def test_opposite_vectors_are_below_the_default_threshold():
+    assert retrieve([1.0, 0.0], [named("opposite", [-1.0, 0.0])]) == []
+
+
+def test_all_zero_candidate_does_not_hide_a_real_one():
+    candidates = [named("empty", [0.0, 0.0]), named("real", [1.0, 0.0])]
+    assert ids(retrieve([1.0, 0.0], candidates, threshold=-1.0)) == ["real"]
+
+
+def test_vector_of_another_size_is_skipped():
+    candidates = [named("old-model", [1.0, 0.0, 0.0]), named("ok", [1.0, 0.0])]
+    assert ids(retrieve([1.0, 0.0], candidates)) == ["ok"]
+
+
+def test_equal_scores_keep_the_order_given():
+    candidates = [named(name, [1.0, 0.0]) for name in ("newest", "middle", "oldest")]
+    assert ids(retrieve([1.0, 0.0], candidates, k=2)) == ["newest", "middle"]
+
+
+def test_entry_with_shared_words_is_found_through_the_offline_provider():
+    provider = FakeEmbeddingProvider()
+    texts = {
+        "landlord": "I put off calling the landlord about the broken heater again.",
+        "exam": "The chemistry exam went better than I expected.",
+        "friend": "We got dinner and talked about her new job.",
+    }
+    candidates = [named(key, provider.embed([text])[0], text) for key, text in texts.items()]
+    query = provider.embed(["I still have not called the landlord about the heater."])[0]
+    assert ids(retrieve(query, candidates, k=1)) == ["landlord"]

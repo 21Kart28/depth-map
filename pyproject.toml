@@ -15,6 +15,7 @@ dependencies = [
     "pydantic-settings",
     "anthropic>=2.8",
     "httpx",
+    "numpy",
 ]
 
 [project.optional-dependencies]
