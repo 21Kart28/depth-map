@@ -38,6 +38,10 @@ def parse_codebook(data: dict) -> Codebook:
             if not item.get(field, "").strip():
                 raise ValueError(f"code {code_id}: missing {field}")
         codes.append(Code(**item))
+    for code in codes:
+        for other in code.contradicted_by:
+            if other not in seen or other == code.id:
+                raise ValueError(f"code {code.id}: unknown contradicted_by {other!r}")
     return Codebook(data["version"], codes)
 
 

@@ -18,7 +18,7 @@ def make_code(**changes):
 def test_codebook_loads_22_codes():
     codebook = load_codebook()
     assert len(codebook.codes) == 22
-    assert codebook.version == "v1-placeholder"
+    assert codebook.version == "v1.1-placeholder"
 
 
 def test_get_returns_code():
@@ -44,3 +44,15 @@ def test_blank_text_fails_with_the_id(field):
     data = {"version": "test", "codes": [make_code(**{field: " "})]}
     with pytest.raises(ValueError, match=f"holding-back: missing {field}"):
         parse_codebook(data)
+
+
+def test_opposite_codes_are_read():
+    codebook = load_codebook()
+    assert codebook.get("holding-back").contradicted_by == ["naming-a-need"]
+    assert codebook.get("putting-off-task").contradicted_by == []
+
+
+@pytest.mark.parametrize("other", ["no-such-code", "a"], ids=["unknown code", "itself"])
+def test_bad_opposite_code_fails_with_the_id(other):
+    with pytest.raises(ValueError, match=f"code a: unknown contradicted_by '{other}'"):
+        parse_codebook({"version": "t", "codes": [make_code(id="a", contradicted_by=[other])]})

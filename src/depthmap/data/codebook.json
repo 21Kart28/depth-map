@@ -1,5 +1,5 @@
 {
-  "version": "v1-placeholder",
+  "version": "v1.1-placeholder",
   "note": "Placeholder vocabulary written to unblock the architecture. Every definition must be reviewed by hand before any client use. See docs/PENDING.md.",
   "rules": [
     "No diagnostic labels, severities, or disorder names.",
@@ -15,7 +15,8 @@
       "label": "Holding something back",
       "definition": "The client wanted to say something to a specific person and did not.",
       "example": "I wanted to tell her it bothered me and I just said it was fine.",
-      "counter_example": "Deciding not to bring up a topic because it was not the right time, without any sense of having swallowed something."
+      "counter_example": "Deciding not to bring up a topic because it was not the right time, without any sense of having swallowed something.",
+      "contradicted_by": ["naming-a-need"]
     },
     {
       "id": "seeking-reassurance",
@@ -76,10 +77,10 @@
     {
       "id": "avoiding-person",
       "group": "avoidance",
-      "label": "Avoiding a person",
+      "label": "Avoiding a person or a reminder of them",
       "definition": "The client steered clear of a specific person, place, or message because of what contact might bring up.",
       "example": "I saw his name on my phone and put it face down.",
-      "counter_example": "Not seeing someone because of schedules."
+      "counter_example": "Not seeing someone because of schedules, or going quiet right after an argument (that is pulling away after friction)."
     },
     {
       "id": "avoiding-decision",
@@ -183,7 +184,8 @@
       "label": "Naming a need out loud",
       "definition": "The client told someone what they wanted or needed directly.",
       "example": "I told my roommate I need the kitchen quiet before 9.",
-      "counter_example": "Hinting or hoping someone would notice."
+      "counter_example": "Hinting or hoping someone would notice.",
+      "contradicted_by": ["holding-back"]
     }
   ]
 }

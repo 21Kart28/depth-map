@@ -44,6 +44,9 @@ class Code(BaseModel):
     definition: str
     example: str
     counter_example: str
+    # codes that describe the opposite behaviour; Map lists entries with one of these as
+    # evidence against the theme
+    contradicted_by: list[str] = []
 
 
 class ThemeConfidence(BaseModel):
