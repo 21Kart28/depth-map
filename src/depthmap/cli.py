@@ -6,7 +6,7 @@ from depthmap.analysis import AnalysisParseError, AnalysisValidationError, analy
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.models import DEFAULT_CLIENT_ID, Entry, QuestionV2
-from depthmap.providers import ProviderError, get_provider
+from depthmap.providers import ProviderError, get_embedding_provider, get_provider
 from depthmap.questions import load_bank
 from depthmap.store import OldSchemaError, get_repository
 from depthmap.validator import load_rules
@@ -24,6 +24,7 @@ def main():
 
     logging.basicConfig(level=settings.log_level)
     provider = get_provider(settings)
+    embedder = get_embedding_provider(settings)
 
     repo = get_repository(settings)
     try:
@@ -80,6 +81,7 @@ def main():
         print()
         print(analysis.follow_up_question)
 
+        (embedding,) = embedder.embed([response])
         repo.add(
             Entry(
                 question_id=question.id,
@@ -89,6 +91,7 @@ def main():
                 prompt_version=analysis.prompt_version,
                 codebook_version=analysis.codebook_version,
                 provider=provider.name,
-            )
+            ),
+            embedding,
         )
         question = bank.next(repo.question_history(DEFAULT_CLIENT_ID))

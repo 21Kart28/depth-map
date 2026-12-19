@@ -22,7 +22,14 @@ from depthmap.models import (
     Question,
     QuestionV2,
 )
-from depthmap.providers import LLMProvider, ProviderError, ProviderRefusal, get_provider
+from depthmap.providers import (
+    EmbeddingProvider,
+    LLMProvider,
+    ProviderError,
+    ProviderRefusal,
+    get_embedding_provider,
+    get_provider,
+)
 from depthmap.questions import load_bank
 from depthmap.store import OldSchemaError, Repository, get_repository
 from depthmap.validator import load_rules
@@ -47,6 +54,7 @@ def create_app(
     settings: Settings | None = None,
     provider: LLMProvider | None = None,
     repo: Repository | None = None,
+    embedder: EmbeddingProvider | None = None,
 ) -> FastAPI:
     """Build the API. Tests pass in a fake provider and a fresh repository."""
     settings = settings or Settings()
@@ -55,6 +63,8 @@ def create_app(
         provider = get_provider(settings)
     if repo is None:
         repo = get_repository(settings)
+    if embedder is None:
+        embedder = get_embedding_provider(settings)
     bank = load_bank(settings.question_bank)
     codebook = load_codebook()
     rules = load_rules()
@@ -139,6 +149,7 @@ def create_app(
             question.text, body.response, provider, codebook, rules, body.client_emotion
         )
         # nothing is stored unless the analysis succeeded
+        (embedding,) = embedder.embed([body.response])
         entry = repo.add(
             Entry(
                 client_id=body.client_id,
@@ -149,7 +160,8 @@ def create_app(
                 prompt_version=analysis.prompt_version,
                 codebook_version=analysis.codebook_version,
                 provider=provider.name,
-            )
+            ),
+            embedding,
         )
         logger.info("stored entry %s for question %s", entry.id, question.id)
         return entry

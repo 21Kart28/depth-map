@@ -12,6 +12,7 @@ __all__ = [
     "LLMProvider",
     "ProviderError",
     "ProviderRefusal",
+    "get_embedding_provider",
     "get_provider",
 ]
 
@@ -25,3 +26,8 @@ def get_provider(settings: Settings) -> LLMProvider:
         api_key=key.get_secret_value() if key else None,
         timeout=settings.timeout,
     )
+
+
+def get_embedding_provider(settings: Settings) -> EmbeddingProvider:
+    # the offline one is the only one so far; a real service is picked from settings here
+    return FakeEmbeddingProvider()

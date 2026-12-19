@@ -1,6 +1,6 @@
 from depthmap import __version__
 from depthmap.codebook import load_codebook
-from depthmap.providers import FakeProvider
+from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
 
@@ -186,3 +186,15 @@ def test_unknown_route_uses_the_error_shape(client):
     reply = client.get("/no-such-route")
     assert reply.status_code == 404
     assert set(reply.json()) == {"error", "detail"}
+
+
+def test_post_stores_a_vector_for_the_answer(client, repo):
+    created = post_entry(client).json()
+    ((entry, vector),) = repo.list_with_embeddings("local")
+    assert entry.id == created["id"]
+    assert vector == FakeEmbeddingProvider().embed([ANSWER])[0]
+
+
+def test_failed_analysis_stores_no_vector(make_client, repo):
+    post_entry(make_client(provider=FakeProvider(fail=True)))
+    assert repo.list_with_embeddings("local") == []
