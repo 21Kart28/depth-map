@@ -29,6 +29,10 @@ class QuestionV2(BaseModel):
     text: str
     clinician_gated: bool
     schema_hooks: list[str]
+    # the codes this question asks for by design, so Map can tell a theme the client raised
+    # from one the question put there
+    # left out of every reply: a client must not see which codes a question is fishing for
+    targets: list[str] = Field(default=[], exclude=True)
 
 
 class Code(BaseModel):

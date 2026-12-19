@@ -1,11 +1,15 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
 from depthmap.api import create_app
+from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.providers import FakeProvider
-from depthmap.questions import DOMAINS, MODES, load_bank, parse_questions_v2
+from depthmap.questions import DOMAINS, MODES, check_targets, load_bank, parse_questions_v2
 from depthmap.store import InMemoryRepository
+from depthmap.validator import load_rules
 
 
 def make_question(**changes):
@@ -85,3 +89,33 @@ def test_api_still_serves_the_v1_bank():
     created = client.post("/entries", json={"question_id": first["id"], "response": "We argued."})
     assert created.status_code == 201
     assert client.get("/questions/next").json()["id"] != first["id"]
+
+
+def test_every_target_is_a_code_in_the_codebook():
+    check_targets(load_bank("v2").questions, load_codebook().active_ids())
+
+
+def test_target_that_is_not_a_code_fails_with_the_question_id():
+    questions = parse_questions_v2({"questions": [make_question(targets=["shadow-work"])]})
+    with pytest.raises(ValueError, match="question avoid-01: unknown target code 'shadow-work'"):
+        check_targets(questions, load_codebook().active_ids())
+
+
+def test_question_without_targets_has_none():
+    assert parse_questions_v2({"questions": [make_question()]})[0].targets == []
+    assert load_bank("v2").get("avoid-01").targets == ["putting-off-task"]
+
+
+def test_framing_lines_make_no_claims_about_people_in_general():
+    # a framing line names what the question is about; it does not tell the client what most
+    # people do, which is the same normalizing the model's replies are checked for
+    general = re.compile(r"\b(most people|everyone|everybody|we all|usually|always|never)\b", re.I)
+    rules = [rule for rule in load_rules() if rule.category in {"reassurance", "praise", "advice"}]
+    for question in load_bank("v2").questions:
+        assert not general.search(question.framing), question.id
+        assert not [r.id for r in rules if any(p.search(question.framing) for p in r.patterns)]
+
+
+def test_targets_are_not_shown_by_the_api(client):
+    for path in ("/questions", "/questions/next", "/questions/avoid-01"):
+        assert "targets" not in client.get(path).text

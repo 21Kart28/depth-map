@@ -79,9 +79,19 @@ def parse_questions_v2(data: dict) -> list[QuestionV2]:
                 text=item["question"],
                 clinician_gated=item["clinician_gated"],
                 schema_hooks=item["schema_hooks"],
+                targets=item.get("targets", []),
             )
         )
     return questions
+
+
+def check_targets(questions: list[QuestionV2], code_ids: list[str]) -> None:
+    """Every code a question targets has to exist in the codebook it is used with."""
+    known = set(code_ids)
+    for question in questions:
+        for target in question.targets:
+            if target not in known:
+                raise ValueError(f"question {question.id}: unknown target code {target!r}")
 
 
 def load_bank(version: str) -> QuestionBank:
