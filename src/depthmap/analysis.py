@@ -1,10 +1,15 @@
 import logging
+from collections.abc import Sequence
 
 from pydantic import ValidationError
 
 from depthmap.codebook import Codebook
-from depthmap.models import Analysis, AnalysisOutput
-from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION, build_system_prompt
+from depthmap.models import Analysis, AnalysisOutput, Entry
+from depthmap.prompts.analysis import (
+    ANALYSIS_PROMPT_VERSION,
+    build_system_prompt,
+    build_user_prompt,
+)
 from depthmap.providers.base import LLMProvider
 from depthmap.validator import Rule, Violation, find_violations
 
@@ -38,10 +43,17 @@ def analyze(
     codebook: Codebook,
     rules: list[Rule],
     client_emotion: str | None = None,
+    earlier: Sequence[Entry] = (),
 ) -> Analysis:
-    """Get an analysis of one answer, asking a second time if the first reply is not usable."""
+    """Get an analysis of one answer, asking a second time if the first reply is not usable.
+
+    earlier is the entries retrieval picked for this answer. The reply may mention them.
+    """
     system = build_system_prompt(codebook)
-    user = f"Question: {question}\n\nAnswer: {response}"
+    user = build_user_prompt(question, response, earlier)
+    # a date in the reply is allowed when the answer or one of the shown entries has it
+    shown = [f"{e.created_at.date().isoformat()} {e.response}" for e in earlier]
+    context = "\n".join([response, *shown])
     known = set(codebook.active_ids())
     for attempt in (1, 2):
         raw = provider.complete_json(system, user, AnalysisOutput)
@@ -57,7 +69,7 @@ def analyze(
             error = AnalysisParseError(raw, problems)
             continue
 
-        violations = find_violations(output, rules, context=response)
+        violations = find_violations(output, rules, context=context)
         if violations:
             error = AnalysisValidationError(raw, violations)
             logger.warning("reply %d of 2 was rejected: %s", attempt, error)

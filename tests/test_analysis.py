@@ -1,10 +1,16 @@
 import json
+from datetime import UTC, datetime
 
 import pytest
+from test_store import make_entry
 
-from depthmap.analysis import AnalysisParseError, analyze
+from depthmap.analysis import AnalysisParseError, AnalysisValidationError, analyze
 from depthmap.codebook import load_codebook
-from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION, build_system_prompt
+from depthmap.prompts.analysis import (
+    ANALYSIS_PROMPT_VERSION,
+    build_system_prompt,
+    build_user_prompt,
+)
 from depthmap.providers import FakeProvider, ProviderError, ProviderRefusal
 from depthmap.validator import load_rules
 
@@ -30,6 +36,12 @@ class SecondTryProvider:
         if self.calls == 1:
             return "not json"
         return FakeProvider().complete_json(system, user, schema)
+
+
+class RecordingProvider(FakeProvider):
+    def complete_json(self, system, user, schema):
+        self.user = user
+        return super().complete_json(system, user, schema)
 
 
 def test_analyze_returns_analysis():
@@ -134,3 +146,47 @@ def test_prompt_has_no_warmth_words():
     prompt = build_system_prompt(CODEBOOK).lower()
     for word in ("warm", "supportive", "empathetic", "compassionate"):
         assert word not in prompt
+
+
+def earlier_entry(response, day):
+    return make_entry(created_at=datetime(2026, 11, day, tzinfo=UTC)).model_copy(
+        update={"response": response}
+    )
+
+
+def test_user_prompt_without_earlier_entries_is_unchanged():
+    assert build_user_prompt(QUESTION, ANSWER) == f"Question: {QUESTION}\n\nAnswer: {ANSWER}"
+
+
+def test_earlier_entries_are_listed_oldest_first_before_the_answer():
+    newer = earlier_entry("I called the landlord and hung up.", 20)
+    older = earlier_entry("The lease runs out soon.", 3)
+    prompt = build_user_prompt(QUESTION, ANSWER, [newer, older])
+    assert prompt.index("2026-11-03: The lease runs out soon.") < prompt.index(
+        "2026-11-20: I called"
+    )
+    assert prompt.endswith(f"Answer: {ANSWER}")
+
+
+def test_earlier_entries_reach_the_provider():
+    provider = RecordingProvider()
+    analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES, earlier=[earlier_entry("The lease.", 3)])
+    assert "2026-11-03: The lease." in provider.user
+
+
+def test_date_of_a_shown_entry_is_allowed_in_the_reply():
+    reply = fake_reply(
+        reflection="On 2026-11-03 you wrote about the lease, and now about the call."
+    )
+    shown = [earlier_entry("The lease runs out soon.", 3)]
+    analysis = analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
+    assert "2026-11-03" in analysis.reflection
+
+
+def test_date_of_an_entry_that_was_not_shown_is_rejected():
+    reply = fake_reply(
+        reflection="On 2026-11-04 you wrote about the lease, and now about the call."
+    )
+    shown = [earlier_entry("The lease runs out soon.", 3)]
+    with pytest.raises(AnalysisValidationError):
+        analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, earlier=shown)

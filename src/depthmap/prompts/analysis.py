@@ -1,6 +1,9 @@
 """The system prompt for the analysis call and its version, stored on every entry."""
 
+from collections.abc import Sequence
+
 from depthmap.codebook import Codebook
+from depthmap.models import Entry
 
 ANALYSIS_PROMPT_VERSION = "v2"
 
@@ -43,3 +46,20 @@ def build_system_prompt(codebook: Codebook) -> str:
             f'Does not fit: "{code.counter_example}"'
         )
     return SYSTEM_PROMPT + "\n" + "\n".join(lines)
+
+
+EARLIER_HEADER = """\
+Earlier entries from the same person, oldest first. You may mention one when the new answer
+is about the same thing, and only together with its date, written as it is here. Do not
+mention any entry that is not in this list."""
+
+
+def build_user_prompt(question: str, response: str, earlier: Sequence[Entry] = ()) -> str:
+    """The question and answer, after any earlier entries so the answer stays last."""
+    current = f"Question: {question}\n\nAnswer: {response}"
+    if not earlier:
+        return current
+    lines = [EARLIER_HEADER]
+    for entry in sorted(earlier, key=lambda e: e.created_at):
+        lines.append(f"{entry.created_at.date().isoformat()}: {entry.response}")
+    return "\n".join(lines) + "\n\n" + current
