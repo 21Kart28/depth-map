@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from depthmap.models import Analysis, Entry
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -78,6 +80,32 @@ def test_list_without_a_limit(repo):
     repo.add(make_entry(client_id="someone-else", created_at=NOW + timedelta(minutes=30)))
     assert repo.list(limit=None) == mine[::-1]
     assert len(repo.list()) == 20
+
+
+def test_embedding_comes_back_with_its_entry(repo):
+    entry = repo.add(make_entry(), embedding=[1.0, 0.5, 0.0, -2.0])
+    assert repo.list_with_embeddings("local") == [(entry, [1.0, 0.5, 0.0, -2.0])]
+    assert repo.get(entry.id) == entry
+
+
+def test_entries_without_an_embedding_are_left_out(repo):
+    repo.add(make_entry())
+    assert repo.list_with_embeddings("local") == []
+    assert len(repo.list()) == 1
+
+
+def test_embeddings_are_newest_first_and_per_client(repo):
+    old = repo.add(make_entry(created_at=NOW), embedding=[1.0])
+    new = repo.add(make_entry(created_at=NOW + timedelta(minutes=5)), embedding=[2.0])
+    repo.add(make_entry(client_id="other"), embedding=[3.0])
+    assert repo.list_with_embeddings("local") == [(new, [2.0]), (old, [1.0])]
+
+
+def test_embedding_keeps_about_seven_digits(repo):
+    # both stores take the number; sqlite keeps it as float32, so only close to what went in
+    repo.add(make_entry(), embedding=[0.1])
+    ((_, vector),) = repo.list_with_embeddings("local")
+    assert vector == pytest.approx([0.1], rel=1e-6)
 
 
 def test_question_history_is_oldest_first(repo):

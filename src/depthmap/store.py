@@ -1,3 +1,7 @@
+# each class below has a method named list, which hides the builtin inside the class body
+# on Python before 3.14; this keeps the annotations from being evaluated there
+from __future__ import annotations
+
 from typing import Protocol
 
 from depthmap.config import Settings
@@ -10,9 +14,13 @@ __all__ = ["InMemoryRepository", "OldSchemaError", "Repository", "get_repository
 
 
 class Repository(Protocol):
-    """Where entries are kept. For one client, list() is newest first, question_history() oldest."""
+    """Where entries are kept. For one client, list() is newest first, question_history() oldest.
 
-    def add(self, entry: Entry) -> Entry: ...
+    An entry can be stored with an embedding, the vector retrieval compares entries by.
+    list_with_embeddings() returns one client's entries that have one, newest first.
+    """
+
+    def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry: ...
 
     def get(self, entry_id: str) -> Entry | None: ...
 
@@ -20,13 +28,18 @@ class Repository(Protocol):
 
     def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]: ...
 
+    def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]: ...
+
 
 class InMemoryRepository:
     def __init__(self):
         self._entries = []
+        self._embeddings = {}
 
-    def add(self, entry: Entry) -> Entry:
+    def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
         self._entries.append(entry)
+        if embedding is not None:
+            self._embeddings[entry.id] = list(embedding)
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -42,6 +55,10 @@ class InMemoryRepository:
         # later insert ahead when two entries share a timestamp
         newest_first = sorted(reversed(mine), key=lambda e: e.created_at, reverse=True)
         return newest_first[:limit]
+
+    def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]:
+        entries = self.list(client_id, limit=None)
+        return [(e, self._embeddings[e.id]) for e in entries if e.id in self._embeddings]
 
 
 def get_repository(settings: Settings) -> Repository:

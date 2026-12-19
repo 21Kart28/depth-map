@@ -35,6 +35,7 @@ ENTRY_COLUMNS = {
     "prompt_version",
     "codebook_version",
     "provider",
+    "embedding",
 }
 
 
