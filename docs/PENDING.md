@@ -14,7 +14,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Prompt v2 rewritten against real model output | `src/depthmap/prompts/analysis.py` | P1 | open | Current prompt is a first draft that has never run against the real model. |
 | Output validator rules reviewed pattern by pattern | `src/depthmap/data/banned_terms.json` | P1 | open | Placeholder patterns for advice, diagnosis words, reassurance, praise and dates. They miss a lot and will reject some harmless sentences. |
 | Safe-template text for risk responses | `src/depthmap/safety/templates.py` | P0 | open | Must follow #chatsafe guidance and name real, locale-correct crisis resources. Placeholder text is a stub. |
-| Risk lexicon sourced from a published list | `src/depthmap/safety/lexicon.json` | P0 | open | Placeholder keywords are from memory. Replace with a cited lexicon and validate on an external annotated set. |
+| Risk lexicon sourced from a published list | `src/depthmap/data/lexicon.json` | P0 | in progress | Self-harm and abuse use eight constructs from the Suicide Risk Lexicon v1.0 (cited in the file). The choice of which single words flag alone, and all of the harm-to-others and acute-incapacity lists, are hand-made and not validated. |
 | Client-facing copy (labels, review-latency line, consent text) | client view | P0 | open | Must use the permitted-language list in `04_safety_and_regulatory.md` section 5. |
 
 ## Safety
