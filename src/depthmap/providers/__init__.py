@@ -1,7 +1,11 @@
 from depthmap.config import Settings
 from depthmap.providers.anthropic_provider import AnthropicProvider
 from depthmap.providers.base import LLMProvider, ProviderError, ProviderRefusal
-from depthmap.providers.embeddings import EmbeddingProvider, FakeEmbeddingProvider
+from depthmap.providers.embeddings import (
+    EmbeddingProvider,
+    FakeEmbeddingProvider,
+    HTTPEmbeddingProvider,
+)
 from depthmap.providers.fake import FakeProvider
 
 __all__ = [
@@ -9,6 +13,7 @@ __all__ = [
     "EmbeddingProvider",
     "FakeEmbeddingProvider",
     "FakeProvider",
+    "HTTPEmbeddingProvider",
     "LLMProvider",
     "ProviderError",
     "ProviderRefusal",
@@ -29,5 +34,12 @@ def get_provider(settings: Settings) -> LLMProvider:
 
 
 def get_embedding_provider(settings: Settings) -> EmbeddingProvider:
-    # the offline one is the only one so far; a real service is picked from settings here
-    return FakeEmbeddingProvider()
+    service = settings.embedding_provider
+    if service == "fake":
+        return FakeEmbeddingProvider()
+    key = settings.openai_api_key if service == "openai" else settings.voyage_api_key
+    if key is None:
+        raise ValueError(f"embedding provider {service} needs its API key")
+    return HTTPEmbeddingProvider(
+        service, key.get_secret_value(), model=settings.embedding_model, timeout=settings.timeout
+    )

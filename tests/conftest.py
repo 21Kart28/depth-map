@@ -12,6 +12,8 @@ from depthmap.store_sqlite import SQLiteRepository
 def offline_env(monkeypatch):
     # the suite must never reach the real API, even from a shell that has a key
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("VOYAGE_API_KEY", raising=False)
     monkeypatch.setenv("DEPTHMAP_PROVIDER", "fake")
 
 

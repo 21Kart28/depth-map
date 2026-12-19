@@ -13,7 +13,14 @@ class Settings(BaseSettings):
     )
 
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
+    voyage_api_key: SecretStr | None = Field(default=None, validation_alias="VOYAGE_API_KEY")
     provider: Literal["fake", "anthropic"] | None = None
+    # never picked from a key that happens to be set: a hosted service gets entry text, so
+    # it has to be asked for by name
+    embedding_provider: Literal["fake", "openai", "voyage"] = "fake"
+    # None means the service's default model
+    embedding_model: str | None = None
     model: str = "claude-haiku-5-5"
     timeout: float = 60.0
     log_level: str = "INFO"
