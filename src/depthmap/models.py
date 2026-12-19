@@ -70,7 +70,8 @@ class AnalysisOutput(BaseModel):
 
     # the API only enforces the field names and types; these limits reach the model as hints
     # and are checked here when the reply comes back
-    themes: list[str] = Field(min_length=1, max_length=4)
+    # none is allowed: a forced pick would put a false theme on the Map
+    themes: list[str] = Field(max_length=4)
     candidate_themes: list[Theme] = Field(max_length=2)
     # a list, not a map from id to level: the API's schema format has no free-form keys
     theme_confidence: list[ThemeConfidence]

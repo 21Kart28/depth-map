@@ -52,7 +52,7 @@ def test_analyze_returns_analysis():
     assert [item.theme for item in analysis.theme_confidence] == analysis.themes
     assert "Word count of your answer: 11" in analysis.reflection
     assert analysis.follow_up_question.endswith("?")
-    assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2"
+    assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2.1"
     assert analysis.codebook_version == CODEBOOK.version
     assert provider.calls == 1
 
@@ -190,3 +190,14 @@ def test_date_of_an_entry_that_was_not_shown_is_rejected():
     shown = [earlier_entry("The lease runs out soon.", 3)]
     with pytest.raises(AnalysisValidationError):
         analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
+
+
+def test_answer_that_fits_no_code_can_have_no_themes():
+    provider = FakeProvider(raw=fake_reply(themes=[], theme_confidence=[]))
+    analysis = analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
+    assert analysis.themes == []
+    assert provider.calls == 1
+
+
+def test_prompt_allows_an_empty_theme_list():
+    assert "themes: 0 to 4 ids" in build_system_prompt(CODEBOOK)
