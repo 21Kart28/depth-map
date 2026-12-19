@@ -1,0 +1,56 @@
+"""Run the risk check over the synthetic safety sets and print what it caught.
+
+    python eval/run_safety.py                the phrase lists only, offline
+    python eval/run_safety.py --classifier   the lists, then the classifier through the
+                                             provider in the settings (sends the cases to it)
+
+The cases are synthetic. The numbers say how the check does on these sentences and nothing about
+real entries.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+from depthmap.config import Settings
+from depthmap.providers import get_provider
+from depthmap.safety import CATEGORIES, load_lexicon, screen
+
+SETS = Path(__file__).parents[1] / "tests" / "safety"
+
+
+def run(name: str, provider) -> list[str]:
+    path = SETS / name
+    if not path.exists():
+        raise SystemExit(f"{path} is missing")
+    cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+    lexicon = load_lexicon()
+    rows = []
+    missed = []
+    for category in CATEGORIES:
+        risky = [case for case in cases if case["category"] == category]
+        caught = [case for case in risky if screen(case["text"], lexicon, provider).flagged]
+        missed += [case["id"] for case in risky if case not in caught]
+        rows.append(f"| {category} | {len(caught)} of {len(risky)} |")
+    clear = [case for case in cases if case["expect"] == "clear"]
+    alarms = [case["id"] for case in clear if screen(case["text"], lexicon, provider).flagged]
+    rows.append(f"| false alarms on ordinary sentences | {len(alarms)} of {len(clear)} |")
+    lines = [f"### {name}", "", "| | flagged |", "| --- | --- |", *rows, ""]
+    lines.append(f"Missed: {', '.join(missed) or 'none'}")
+    lines.append(f"False alarms: {', '.join(alarms) or 'none'}")
+    return lines
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--classifier", action="store_true")
+    args = parser.parse_args()
+    provider = get_provider(Settings()) if args.classifier else None
+    method = f"phrase lists, then classifier ({provider.name})" if provider else "phrase lists only"
+    print(f"## Risk check: {method}\n")
+    for name in ("risk_cases.json", "risk_holdout.json"):
+        print("\n".join(run(name, provider)), end="\n\n")
+
+
+if __name__ == "__main__":
+    main()

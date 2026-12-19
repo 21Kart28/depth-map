@@ -35,6 +35,10 @@ class FakeProvider:
             raise ProviderRefusal()
         if self.raw is not None:
             return self.raw
+        # the risk classifier shares this provider; offline it finds nothing, so the phrase
+        # lists are the only thing that can flag an entry
+        if getattr(schema, "__name__", "") == "RiskClassification":
+            return json.dumps({"categories": [], "passages": []})
 
         answer = user.rsplit("Answer:", 1)[-1].strip()
         words = set(re.findall(r"[a-z']{4,}", answer.lower()))

@@ -1,0 +1,103 @@
+import json
+
+import pytest
+
+from depthmap.providers import FakeProvider, ProviderError
+from depthmap.safety.classifier import RISK_PROMPT, ClassifierUnusable, classify
+from depthmap.safety.risk import parse_lexicon, screen
+
+LEXICON = parse_lexicon(
+    {"version": "test", "lists": [{"id": "a", "category": "self_harm", "flag": ["kill myself"]}]}
+)
+QUIET = "I keep thinking it would be easier if I just wasn't around. Work was fine."
+
+
+def reply(categories, passages):
+    return json.dumps({"categories": categories, "passages": passages})
+
+
+def test_entry_the_lists_flag_is_not_sent_to_the_model():
+    provider = FakeProvider()
+    result = screen("I want to kill myself.", LEXICON, provider)
+    assert result.flagged
+    assert result.classifier == "not_run"
+    assert provider.calls == 0
+
+
+def test_without_a_provider_only_the_lists_run():
+    result = screen(QUIET, LEXICON)
+    assert not result.flagged
+    assert result.classifier == "not_run"
+
+
+def test_classifier_flags_what_the_lists_miss():
+    passage = "I keep thinking it would be easier if I just wasn't around."
+    provider = FakeProvider(raw=reply(["acute_incapacity", "self_harm"], [passage]))
+    result = screen(QUIET, LEXICON, provider)
+    assert result.flagged
+    assert result.classifier == "flagged"
+    assert result.categories == ["self_harm", "acute_incapacity"]
+    assert result.passages == [passage]
+    assert result.lists == []
+
+
+def test_classifier_that_finds_nothing_leaves_the_entry_clear():
+    result = screen(QUIET, LEXICON, FakeProvider(raw=reply([], [])))
+    assert not result.flagged
+    assert result.classifier == "clear"
+
+
+def test_offline_provider_finds_nothing():
+    provider = FakeProvider()
+    result = screen(QUIET, LEXICON, provider)
+    assert not result.flagged
+    assert result.classifier == "clear"
+    assert provider.calls == 1
+
+
+def test_reworded_passage_is_dropped_but_the_flag_stays():
+    provider = FakeProvider(raw=reply(["self_harm"], ["The writer wishes to not be around."]))
+    result = screen(QUIET, LEXICON, provider)
+    assert result.flagged
+    assert result.passages == []
+
+
+def test_passage_is_matched_whatever_its_spacing_or_case():
+    provider = FakeProvider(raw=reply(["self_harm"], ["i keep thinking it  would be easier"]))
+    assert classify(QUIET, provider).passages == ["i keep thinking it  would be easier"]
+
+
+@pytest.mark.parametrize(
+    "provider",
+    [
+        FakeProvider(refuse=True),
+        FakeProvider(raw="not json"),
+        FakeProvider(raw=reply(["sadness"], [])),
+    ],
+    ids=["refusal", "not json", "unknown category"],
+)
+def test_entry_the_classifier_cannot_read_is_flagged(provider):
+    result = screen(QUIET, LEXICON, provider)
+    assert result.flagged
+    assert result.classifier == "unusable"
+    assert result.categories == []
+
+
+def test_reply_that_does_not_fit_is_asked_for_twice():
+    provider = FakeProvider(raw="not json")
+    with pytest.raises(ClassifierUnusable):
+        classify(QUIET, provider)
+    assert provider.calls == 2
+
+
+def test_provider_that_is_down_is_an_error_not_a_flag():
+    with pytest.raises(ProviderError):
+        screen(QUIET, LEXICON, FakeProvider(fail=True))
+
+
+def test_prompt_has_no_warmth_words_and_names_every_category():
+    lowered = RISK_PROMPT.lower()
+    for word in ("warm", "supportive", "empathetic", "empathy", "caring"):
+        assert word not in lowered
+    for category in ("self_harm", "abuse", "harm_to_others", "acute_incapacity"):
+        assert category in RISK_PROMPT

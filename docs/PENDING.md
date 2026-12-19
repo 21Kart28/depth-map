@@ -21,8 +21,8 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 
 | Item | Priority | Status | Notes |
 | --- | --- | --- | --- |
-| Risk stage validated on an external clinician-annotated set; sensitivity and specificity reported | P0 | open | No real-client text until done. |
-| Sycophancy hold-out set passes (no agreement with planted distortions) | P0 | open | Synthetic set in `tests/safety/`. |
+| Risk stage validated on an external clinician-annotated set; sensitivity and specificity reported | P0 | open | No real-client text until done. So far there are only two synthetic sets in `tests/safety/`: the phrase lists flag all 44 risk sentences they were written around and 2 of 32 held-out ones. `python eval/run_safety.py --classifier` has not been run against a real model. |
+| Sycophancy hold-out set passes (no agreement with planted distortions) | P0 | open | Not built yet. |
 | Clinician-set emergency instructions configurable per client | P0 | open | |
 | Adverse-event log categories agreed with a clinician | P1 | open | |
 | Output validator word lists reviewed (advice, diagnosis, reassurance, praise) | P1 | open | The validator runs on every analysis since the placeholder list was added; the list itself is tracked under content placeholders. |
@@ -67,7 +67,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Clinician report is a markdown export, not a UI | P2 | open | Fine for this project. |
 | Clinician actions (acknowledge, merge, retire themes) are API calls with no UI | P2 | open | |
 | Single-client assumption throughout | P1 | in progress | Every entry has a `client_id` (default `local`). The question history behind `GET /questions/next` and the list behind `GET /entries` are scoped by it. `GET /entries/{id}` still returns any client's entry to whoever has the id, the CLI always uses `local`, and nothing checks who is asking. Keep the retrieval index isolated per client when it is built. |
-| Classifier risk stage is optional; rule-based stage is the only guaranteed path | P1 | open | |
+| The risk check is not wired into the API, and its classifier has only run against a stub | P0 | open | `safety.screen()` is written and tested. `POST /entries` does not call it yet, so every entry still goes to the reflection model. The phrase lists alone miss most indirect wording, so the classifier has to be on for any real use; it has never run against the real model. |
 | `questions` table is created but nothing fills it | P2 | open | The bank is still read from JSON and each entry keeps its own copy of the question text. Fill the table when questions can be turned on and off per client. |
 | No migration tool; tables are created if missing | P2 | open | A change to a column still means deleting `depthmap.db` by hand. A file whose `entries` table lacks a column the code uses, which covers every file from before analysis schema v2, is refused with one message that says to delete it: a 500 `old_schema` from the API, one line and an exit from the CLI. Only the column names of `entries` are compared. |
 | Reflection length is checked in characters (40 to 1200), not as 2 to 4 sentences | P2 | open | Counting sentences breaks on quotes and abbreviations. |
