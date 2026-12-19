@@ -19,6 +19,7 @@
     {
       "id": "diagnosis-words",
       "category": "diagnosis",
+      "allowed_from_context": true,
       "patterns": [
         "\\bdiagnos(is|es|e|ed|tic)\\b",
         "\\bdisorders?\\b",

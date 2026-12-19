@@ -154,3 +154,29 @@ def test_rule_words_in_the_answer_pass_offline():
     answer = "My sister said you should just move out. I felt depressed all week."
     analysis = analyze(QUESTION, answer, FakeProvider(), CODEBOOK, RULES)
     assert "should" not in analysis.reflection
+
+
+def test_diagnosis_word_the_client_used_can_be_quoted_back():
+    answer = "I felt depressed all week and skipped the call."
+    output = make_output("You wrote that you felt depressed all week and skipped the call.")
+    assert find_violations(output, RULES, answer) == []
+
+
+@pytest.mark.parametrize(
+    "reflection",
+    [
+        "You wrote about depression and skipping the call this week.",
+        "You wrote that you felt depressed, which sounds like a trauma response.",
+    ],
+    ids=["another form of the word", "a second word the client did not use"],
+)
+def test_diagnosis_word_the_client_did_not_use_is_still_caught(reflection):
+    answer = "I felt depressed all week and skipped the call."
+    violations = find_violations(make_output(reflection), RULES, answer)
+    assert [v.category for v in violations] == ["diagnosis"]
+
+
+def test_diagnosis_word_as_a_tone_label_is_caught():
+    output = make_output("You wrote that you kept avoiding the call with your landlord.")
+    output.tone.labels = ["depressed"]
+    assert [v.category for v in find_violations(output, RULES, ANSWER)] == ["diagnosis"]
