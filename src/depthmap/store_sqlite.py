@@ -121,3 +121,6 @@ class SQLiteRepository:
                 (client_id,),
             ).fetchall()
         return [ThemeAction(**dict(row) | {"payload": json.loads(row["payload"])}) for row in rows]
+
+    def ping(self) -> None:
+        connect(self.path).close()

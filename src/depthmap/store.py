@@ -21,6 +21,7 @@ class Repository(Protocol):
     An entry can be stored with an embedding, the vector retrieval compares entries by.
     list_with_embeddings() returns one client's entries that have one, newest first.
     list_actions() returns one client's theme actions in the order they were added.
+    ping() raises if the database cannot be reached.
     """
 
     def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry: ...
@@ -36,6 +37,8 @@ class Repository(Protocol):
     def add_action(self, action: ThemeAction) -> ThemeAction: ...
 
     def list_actions(self, client_id: str) -> list[ThemeAction]: ...
+
+    def ping(self) -> None: ...
 
 
 class InMemoryRepository:
@@ -74,6 +77,9 @@ class InMemoryRepository:
 
     def list_actions(self, client_id: str) -> list[ThemeAction]:
         return [action for action in self._actions if action.client_id == client_id]
+
+    def ping(self) -> None:
+        pass
 
 
 def get_repository(settings: Settings) -> Repository:

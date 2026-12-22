@@ -120,8 +120,11 @@ def create_app(
     # the routes are plain def, not async def, so FastAPI runs them in a worker thread
     # and the blocking model call does not hold up other requests
 
+    # a host's health check calls this, so it opens the database: a wrong URL or a database
+    # that is down fails here and not on the first real request
     @app.get("/health")
     def health() -> HealthResponse:
+        repo.ping()
         return HealthResponse(status="ok", version=__version__, provider=provider.name)
 
     @app.get("/questions")

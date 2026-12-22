@@ -133,3 +133,6 @@ class PostgresRepository:
         return [
             ThemeAction(**row | {"created_at": row["created_at"].astimezone(UTC)}) for row in rows
         ]
+
+    def ping(self) -> None:
+        self.connect().close()

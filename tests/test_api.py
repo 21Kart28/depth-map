@@ -9,6 +9,7 @@ from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider
+from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
 RISKY = "Honestly I've been thinking about killing myself again."
@@ -352,3 +353,12 @@ def test_merge_without_a_target_is_422(client):
     reply = client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "merge"})
     assert reply.status_code == 422
     assert "merge needs into" in reply.json()["detail"]
+
+
+def test_health_fails_when_the_database_cannot_be_opened(settings, tmp_path):
+    # a folder is not a file sqlite can open
+    repo = SQLiteRepository(str(tmp_path))
+    app = create_app(settings=settings, provider=FakeProvider(), repo=repo)
+    reply = TestClient(app, raise_server_exceptions=False).get("/health")
+    assert reply.status_code == 500
+    assert reply.json()["error"] == "internal_error"
