@@ -1,0 +1,24 @@
+# Render Blueprint: one web service built from the Dockerfile and one Postgres database.
+# Render reads this file when you create a Blueprint from the repo; DEPLOY.md has the steps.
+services:
+  - type: web
+    name: depthmap-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DEPTHMAP_DATABASE_URL
+        fromDatabase:
+          name: depthmap-db
+          property: connectionString
+      # the offline provider: a public URL with no login must not spend a real API key
+      - key: DEPTHMAP_PROVIDER
+        value: fake
+
+databases:
+  - name: depthmap-db
+    plan: free
+    databaseName: depthmap
+    user: depthmap
+    # no connections from outside Render; only the web service above can reach it
+    ipAllowList: []
