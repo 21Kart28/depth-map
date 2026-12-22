@@ -362,3 +362,23 @@ def test_health_fails_when_the_database_cannot_be_opened(settings, tmp_path):
     reply = TestClient(app, raise_server_exceptions=False).get("/health")
     assert reply.status_code == 500
     assert reply.json()["error"] == "internal_error"
+
+
+def test_browser_calls_are_allowed_from_the_listed_origins(repo):
+    origins = "https://depthmap.example, http://localhost:5173"
+    settings = Settings(_env_file=None, provider="fake", cors_origins=origins)
+    client = TestClient(create_app(settings=settings, provider=FakeProvider(), repo=repo))
+    for origin in ("https://depthmap.example", "http://localhost:5173"):
+        reply = client.get("/health", headers={"Origin": origin})
+        assert reply.headers["access-control-allow-origin"] == origin
+    other = client.get("/health", headers={"Origin": "https://elsewhere.example"})
+    assert "access-control-allow-origin" not in other.headers
+    preflight = client.options(
+        "/entries",
+        headers={
+            "Origin": "https://depthmap.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert preflight.status_code == 200

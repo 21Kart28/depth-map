@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # how many earlier entries the model sees, and how alike they must be; k = 0 turns it off
     retrieval_k: int = 3
     retrieval_threshold: float = 0.3
+    # the web addresses a browser may call the API from, comma separated; the default is the
+    # Vite dev server
+    cors_origins: str = "http://localhost:5173"
 
     @field_validator("log_level")
     @classmethod
