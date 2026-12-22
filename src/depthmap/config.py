@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # shown to a client whose entry was flagged; None means the wording in safe_response.json
     review_latency: str | None = None
     emergency_instructions: str | None = None
+    # how many earlier entries the model sees, and how alike they must be; k = 0 turns it off
+    retrieval_k: int = 3
+    retrieval_threshold: float = 0.3
 
     @field_validator("log_level")
     @classmethod

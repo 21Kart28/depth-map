@@ -1,7 +1,9 @@
 import pytest
+from test_api import RecordingProvider
 
 from depthmap.cli import main
 from depthmap.codebook import load_codebook
+from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 from depthmap.questions import load_bank
 from depthmap.store_sqlite import SQLiteRepository
@@ -134,3 +136,10 @@ def test_flagged_answer_prints_the_fixed_reply(run, stored):
     (entry,) = stored.list()
     assert entry.analysis is None
     assert entry.risk.flagged
+
+
+def test_second_answer_is_analyzed_with_the_first(run):
+    provider = RecordingProvider()
+    run([ANSWER, "Still avoiding the landlord call about the lease.", "q"], provider=provider)
+    assert EARLIER_HEADER not in provider.prompts[0]
+    assert ANSWER in provider.prompts[1]

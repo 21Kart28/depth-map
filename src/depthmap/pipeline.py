@@ -1,4 +1,4 @@
-"""One answer from start to finish: the risk check, then the analysis, then storage."""
+"""One answer from start to finish: the risk check, retrieval, the analysis, then storage."""
 
 from dataclasses import dataclass, field
 
@@ -8,6 +8,7 @@ from depthmap.config import Settings
 from depthmap.models import DEFAULT_CLIENT_ID, Entry, Question, QuestionV2
 from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
 from depthmap.providers import EmbeddingProvider, LLMProvider
+from depthmap.retrieval import retrieve
 from depthmap.safety import Lexicon, SafeResponse, build_safe_response, load_lexicon, screen
 from depthmap.store import Repository
 from depthmap.validator import Rule, load_rules
@@ -57,8 +58,20 @@ class Pipeline:
             self.repo.add(entry)
             return self.safe_response
 
-        entry.analysis = analyze(
-            question.text, response, self.provider, self.codebook, self.rules, client_emotion
-        )
         (embedding,) = self.embedder.embed([response])
+        found = retrieve(
+            embedding,
+            self.repo.list_with_embeddings(client_id),
+            k=self.settings.retrieval_k,
+            threshold=self.settings.retrieval_threshold,
+        )
+        entry.analysis = analyze(
+            question.text,
+            response,
+            self.provider,
+            self.codebook,
+            self.rules,
+            client_emotion,
+            earlier=[scored.entry for scored in found],
+        )
         return self.repo.add(entry, embedding)

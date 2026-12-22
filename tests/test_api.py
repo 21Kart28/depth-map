@@ -4,6 +4,7 @@ from depthmap import __version__
 from depthmap.api import create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
+from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
@@ -22,6 +23,16 @@ class FlaggingClassifier(FakeProvider):
         if schema.__name__ == "RiskClassification":
             self.calls += 1
             return '{"categories": ["self_harm"], "passages": []}'
+        return super().complete_json(system, user, schema)
+
+
+class RecordingProvider(FakeProvider):
+    def __init__(self):
+        super().__init__()
+        self.prompts = []
+
+    def complete_json(self, system, user, schema):
+        self.prompts.append(user)
         return super().complete_json(system, user, schema)
 
 
@@ -264,3 +275,40 @@ def test_clear_answer_is_analyzed_with_its_risk_result(repo):
 def test_classifier_is_off_by_default_with_the_fake_provider(client, repo):
     post_entry(client)
     assert repo.list()[0].risk.classifier == "not_run"
+
+
+def test_second_answer_is_analyzed_with_the_first(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    first = post_entry(client).json()
+    post_entry(client, "change-01", "Still avoiding the landlord call about the lease.")
+    assert EARLIER_HEADER not in provider.prompts[0]
+    assert EARLIER_HEADER in provider.prompts[1]
+    assert f"{first['created_at'][:10]}: {ANSWER}" in provider.prompts[1]
+
+
+def test_earlier_entries_come_from_the_same_client_only(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    post_entry(client)
+    body = {"question_id": "avoid-01", "response": ANSWER, "client_id": "someone-else"}
+    client.post("/entries", json=body)
+    assert EARLIER_HEADER not in provider.prompts[1]
+
+
+def test_flagged_answer_is_never_shown_as_an_earlier_entry(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    post_entry(client, response=RISKY)
+    post_entry(client, response="I've been thinking about the lease again.")
+    (prompt,) = provider.prompts
+    assert EARLIER_HEADER not in prompt
+
+
+def test_retrieval_k_of_zero_shows_no_earlier_entry(repo):
+    provider = RecordingProvider()
+    settings = Settings(_env_file=None, provider="fake", retrieval_k=0)
+    client = TestClient(create_app(settings=settings, provider=provider, repo=repo))
+    post_entry(client)
+    post_entry(client)
+    assert EARLIER_HEADER not in provider.prompts[1]
