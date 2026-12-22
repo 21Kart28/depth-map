@@ -1,0 +1,108 @@
+"""Send the labeled answers in eval/themes.json through the API and score the themes it picks.
+
+    python eval/run_themes.py          the offline keyword provider
+    python eval/run_themes.py --real   the provider in the settings (sends every answer to it)
+
+The answers are synthetic and the labels are placeholders. The numbers say how the analysis does
+on these sentences and nothing about real entries.
+"""
+
+import argparse
+import json
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from depthmap.api import create_app
+from depthmap.codebook import load_codebook
+from depthmap.config import Settings
+from depthmap.store import InMemoryRepository
+
+CASES = Path(__file__).with_name("themes.json")
+
+
+@dataclass
+class Counts:
+    right: int = 0
+    wrong: int = 0
+    missed: int = 0
+
+    # None when there is nothing to divide by: 0.0 would say a code that was never picked
+    # was picked wrongly
+    @property
+    def precision(self) -> float | None:
+        picked = self.right + self.wrong
+        return self.right / picked if picked else None
+
+    @property
+    def recall(self) -> float | None:
+        labeled = self.right + self.missed
+        return self.right / labeled if labeled else None
+
+
+def score(pairs: list[tuple[set[str], set[str]]], codes: list[str]) -> tuple[dict, Counts]:
+    """Counts per code, and summed over every code, from (labeled, picked) theme sets."""
+    per_code = {code: Counts() for code in codes}
+    for labeled, picked in pairs:
+        for code in labeled | picked:
+            if code in labeled and code in picked:
+                per_code[code].right += 1
+            elif code in picked:
+                per_code[code].wrong += 1
+            else:
+                per_code[code].missed += 1
+    total = Counts(
+        sum(c.right for c in per_code.values()),
+        sum(c.wrong for c in per_code.values()),
+        sum(c.missed for c in per_code.values()),
+    )
+    return per_code, total
+
+
+def show(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.2f}"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--real", action="store_true")
+    args = parser.parse_args()
+    # one log line per request would bury the table
+    logging.disable(logging.INFO)
+    settings = Settings() if args.real else Settings(_env_file=None, provider="fake")
+    client = TestClient(create_app(settings, repo=InMemoryRepository()))
+    provider = client.get("/health").json()["provider"]
+
+    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    pairs = []
+    not_scored = []
+    for case in cases:
+        # one client per case, so no answer is shown to the model next to another
+        body = {
+            "question_id": case["question_id"],
+            "response": case["text"],
+            "client_id": case["id"],
+        }
+        reply = client.post("/entries", json=body).json()
+        if "analysis" not in reply:
+            not_scored.append(f"{case['id']} ({reply.get('error', 'flagged')})")
+            continue
+        pairs.append((set(case["themes"]), set(reply["analysis"]["themes"])))
+
+    per_code, total = score(pairs, load_codebook().active_ids())
+    print(f"## Theme agreement: {provider} provider, {len(pairs)} of {len(cases)} answers\n")
+    print("| code | labeled | picked | right | precision | recall |")
+    print("| --- | --- | --- | --- | --- | --- |")
+    for code, c in [*per_code.items(), ("all codes (micro)", total)]:
+        labeled, picked = c.right + c.missed, c.right + c.wrong
+        print(
+            f"| {code} | {labeled} | {picked} | {c.right} | {show(c.precision)} "
+            f"| {show(c.recall)} |"
+        )
+    print(f"\nNot scored: {', '.join(not_scored) or 'none'}")
+
+
+if __name__ == "__main__":
+    main()

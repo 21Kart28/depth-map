@@ -48,7 +48,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Item | Priority | Status | Notes |
 | --- | --- | --- | --- |
 | Retrieval evaluation with reported numbers (precision@k, recall@k, MRR) | P2 | open | V3.5. Engineering claim only. |
-| Per-theme extraction agreement against owner labels | P2 | open | V3.5. |
+| Per-theme extraction agreement against owner labels | P2 | in progress | V3.5. `python eval/run_themes.py` scores the themes `POST /entries` picks against `eval/themes.json`, per code and overall. The 25 answers are synthetic and their labels are placeholders the owner has not checked. It has only run on the offline keyword provider (precision 0.16, recall 0.14), which says nothing about the real model. Needs owner labels, then a `--real` run. |
 | Clinician perceived-accuracy study (about 20 clinicians; SUS, MARS, IUS) | P2 | open | Designed in V4.5, run later. |
 | Blinded model-vs-clinician analysis comparison | P2 | open | Later. |
 | Rumination check on the bank (R2T2 in pilot) | P2 | open | Later. |
