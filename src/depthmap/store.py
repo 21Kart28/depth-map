@@ -8,6 +8,7 @@ from depthmap.config import Settings
 from depthmap.db import OldSchemaError
 from depthmap.map import ThemeAction
 from depthmap.models import DEFAULT_CLIENT_ID, Entry
+from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
 # OldSchemaError is passed on from db.py so callers get everything about storage from here
@@ -76,4 +77,6 @@ class InMemoryRepository:
 
 
 def get_repository(settings: Settings) -> Repository:
+    if settings.database_url:
+        return PostgresRepository(settings.database_url.get_secret_value())
     return SQLiteRepository(settings.db_path)

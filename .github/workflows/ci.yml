@@ -11,6 +11,22 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.14"]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: depthmap
+          POSTGRES_PASSWORD: depthmap
+          POSTGRES_DB: depthmap_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U depthmap"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DEPTHMAP_TEST_DATABASE_URL: postgresql://depthmap:depthmap@localhost:5432/depthmap_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

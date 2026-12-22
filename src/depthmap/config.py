@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     timeout: float = 60.0
     log_level: str = "INFO"
     db_path: str = "./depthmap.db"
+    # a postgresql:// URL; when it is set, entries go to Postgres and db_path is not used
+    database_url: SecretStr | None = None
     question_bank: Literal["v1", "v2"] = "v2"
     # None means on with the anthropic provider and off with the fake one, whose classifier
     # never flags anything

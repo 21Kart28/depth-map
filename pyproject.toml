@@ -16,6 +16,7 @@ dependencies = [
     "anthropic>=2.8",
     "httpx",
     "numpy",
+    "psycopg[binary]",
 ]
 
 [project.optional-dependencies]

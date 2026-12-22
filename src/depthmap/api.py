@@ -41,7 +41,7 @@ DESCRIPTION = (
     "Depth Map asks one reflective question at a time and stores each answer with an analysis "
     "of it: themes picked from a fixed codebook, tone, a short reflection and a follow-up "
     "question. GET /map lists the themes that keep coming back. Entries are kept in a SQLite "
-    "file."
+    "file, or in PostgreSQL when DEPTHMAP_DATABASE_URL is set."
 )
 
 NOT_FOUND = {404: {"model": ErrorResponse}}
