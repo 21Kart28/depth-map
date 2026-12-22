@@ -37,6 +37,20 @@ jobs:
       - run: ruff format --check .
       - run: pytest -q
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
   smoke:
     runs-on: ubuntu-latest
     steps:

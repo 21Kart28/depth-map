@@ -24,6 +24,19 @@ Know these before you start:
 
    Every line should start with `ok`. The interactive docs are at the same URL with `/docs` on the end.
 
+## The web app on Vercel
+
+The page in `web/` is built once and served as static files. `web/vercel.json` tells Vercel how to build it.
+
+1. Sign up at https://vercel.com with your GitHub account.
+2. Choose **Add New**, then **Project**, and import the `depth-map` repository.
+3. Set **Root Directory** to `web`. Under **Environment Variables** add `VITE_API_URL` with the Render URL from step 5 above, with no `/` at the end. Choose **Deploy**.
+4. Copy the address Vercel gives the site, such as `https://depth-map-xxxx.vercel.app`.
+5. Back on Render, open `depthmap-api`, then **Environment**, and add `DEPTHMAP_CORS_ORIGINS` with that Vercel address as its value. Save; Render redeploys by itself. Without this the browser refuses the API's replies.
+6. Open the Vercel address, answer a question with something made up, and check that the analysis and the Map appear.
+
+`VITE_API_URL` is read when the page is built, so after changing it, redeploy on Vercel.
+
 ## Later
 
 - To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login.

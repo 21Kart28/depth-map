@@ -7,3 +7,5 @@ notes/
 .pytest_cache/
 .ruff_cache/
 depthmap.db
+node_modules/
+dist/
