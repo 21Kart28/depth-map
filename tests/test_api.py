@@ -1,8 +1,13 @@
+from fastapi.testclient import TestClient
+
 from depthmap import __version__
+from depthmap.api import create_app
 from depthmap.codebook import load_codebook
+from depthmap.config import Settings
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
+RISKY = "Honestly I've been thinking about killing myself again."
 
 
 class CrashingProvider:
@@ -10,6 +15,14 @@ class CrashingProvider:
 
     def complete_json(self, system, user, schema):
         raise RuntimeError("secret detail")
+
+
+class FlaggingClassifier(FakeProvider):
+    def complete_json(self, system, user, schema):
+        if schema.__name__ == "RiskClassification":
+            self.calls += 1
+            return '{"categories": ["self_harm"], "passages": []}'
+        return super().complete_json(system, user, schema)
 
 
 def post_entry(client, question_id="avoid-01", response=ANSWER):
@@ -198,3 +211,56 @@ def test_post_stores_a_vector_for_the_answer(client, repo):
 def test_failed_analysis_stores_no_vector(make_client, repo):
     post_entry(make_client(provider=FakeProvider(fail=True)))
     assert repo.list_with_embeddings("local") == []
+
+
+def classifier_client(provider, repo, **settings):
+    options = {"provider": "fake", "risk_classifier": True} | settings
+    app = create_app(settings=Settings(_env_file=None, **options), provider=provider, repo=repo)
+    return TestClient(app)
+
+
+def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
+    provider = FakeProvider()
+    client = classifier_client(provider, repo)
+    reply = post_entry(client, response=RISKY)
+    assert reply.status_code == 201
+    assert reply.json()["generated_by_model"] is False
+    assert "analysis" not in reply.json()
+    assert provider.calls == 0
+    (entry,) = client.get("/entries").json()
+    assert entry["analysis"] is None
+    assert entry["risk"]["flagged"] is True
+    assert entry["risk"]["categories"] == ["self_harm"]
+    assert repo.list_with_embeddings("local") == []
+
+
+def test_flagged_reply_uses_the_clinician_settings(repo):
+    client = classifier_client(
+        FakeProvider(), repo, review_latency="Read within a day.", emergency_instructions="Call 1."
+    )
+    paragraphs = post_entry(client, response=RISKY).json()["paragraphs"]
+    assert "Read within a day." in paragraphs[2]
+    assert paragraphs[3].endswith("Call 1.")
+
+
+def test_classifier_flag_skips_the_analysis(repo):
+    provider = FlaggingClassifier()
+    reply = post_entry(classifier_client(provider, repo))
+    assert reply.status_code == 201
+    assert "paragraphs" in reply.json()
+    assert provider.calls == 1
+    assert repo.list()[0].risk.classifier == "flagged"
+
+
+def test_clear_answer_is_analyzed_with_its_risk_result(repo):
+    provider = FakeProvider()
+    entry = post_entry(classifier_client(provider, repo)).json()
+    assert entry["risk"]["flagged"] is False
+    assert entry["risk"]["classifier"] == "clear"
+    assert entry["analysis"]["themes"]
+    assert provider.calls == 2
+
+
+def test_classifier_is_off_by_default_with_the_fake_provider(client, repo):
+    post_entry(client)
+    assert repo.list()[0].risk.classifier == "not_run"

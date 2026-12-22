@@ -2,21 +2,20 @@ import argparse
 import logging
 import sys
 
-from depthmap.analysis import AnalysisParseError, AnalysisValidationError, analyze
-from depthmap.codebook import load_codebook
+from depthmap.analysis import AnalysisParseError, AnalysisValidationError
 from depthmap.config import Settings
-from depthmap.models import DEFAULT_CLIENT_ID, Entry, QuestionV2
+from depthmap.models import DEFAULT_CLIENT_ID, QuestionV2
+from depthmap.pipeline import Pipeline
 from depthmap.providers import ProviderError, get_embedding_provider, get_provider
 from depthmap.questions import load_bank
+from depthmap.safety import SafeResponse
+from depthmap.safety.templates import as_text
 from depthmap.store import OldSchemaError, get_repository
-from depthmap.validator import load_rules
 
 
 def main():
     settings = Settings()
     bank = load_bank(settings.question_bank)
-    codebook = load_codebook()
-    rules = load_rules()
 
     parser = argparse.ArgumentParser(prog="depthmap")
     parser.add_argument("--question-id", choices=[q.id for q in bank.questions])
@@ -24,9 +23,8 @@ def main():
 
     logging.basicConfig(level=settings.log_level)
     provider = get_provider(settings)
-    embedder = get_embedding_provider(settings)
-
     repo = get_repository(settings)
+    pipeline = Pipeline(settings, provider, get_embedding_provider(settings), repo)
     try:
         history = repo.question_history(DEFAULT_CLIENT_ID)
     except OldSchemaError as error:
@@ -53,7 +51,7 @@ def main():
             continue
 
         try:
-            analysis = analyze(question.text, response, provider, codebook, rules)
+            reply = pipeline.submit(question, response)
         except AnalysisParseError as error:
             print("\nthe analysis didn't pass validation:")
             for problem in error.problems:
@@ -72,26 +70,16 @@ def main():
             break
 
         print()
-        print("Themes:")
-        for theme in analysis.themes:
-            print(f"  - {theme}: {codebook.get(theme).label}")
-        print(f"Tone: {', '.join(analysis.tone.labels)}")
-        print()
-        print(analysis.reflection)
-        print()
-        print(analysis.follow_up_question)
-
-        (embedding,) = embedder.embed([response])
-        repo.add(
-            Entry(
-                question_id=question.id,
-                question_text=question.text,
-                response=response,
-                analysis=analysis,
-                prompt_version=analysis.prompt_version,
-                codebook_version=analysis.codebook_version,
-                provider=provider.name,
-            ),
-            embedding,
-        )
+        if isinstance(reply, SafeResponse):
+            print(as_text(reply))
+        else:
+            analysis = reply.analysis
+            print("Themes:")
+            for theme in analysis.themes:
+                print(f"  - {theme}: {pipeline.codebook.get(theme).label}")
+            print(f"Tone: {', '.join(analysis.tone.labels)}")
+            print()
+            print(analysis.reflection)
+            print()
+            print(analysis.follow_up_question)
         question = bank.next(repo.question_history(DEFAULT_CLIENT_ID))

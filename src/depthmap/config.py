@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     db_path: str = "./depthmap.db"
     question_bank: Literal["v1", "v2"] = "v2"
+    # None means on with the anthropic provider and off with the fake one, whose classifier
+    # never flags anything
+    risk_classifier: bool | None = None
+    # shown to a client whose entry was flagged; None means the wording in safe_response.json
+    review_latency: str | None = None
+    emergency_instructions: str | None = None
 
     @field_validator("log_level")
     @classmethod
@@ -40,4 +46,6 @@ class Settings(BaseSettings):
     def default_provider(self):
         if self.provider is None:
             self.provider = "anthropic" if self.anthropic_api_key else "fake"
+        if self.risk_classifier is None:
+            self.risk_classifier = self.provider == "anthropic"
         return self

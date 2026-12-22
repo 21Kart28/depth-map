@@ -43,3 +43,12 @@ def test_get_provider_follows_settings():
     assert isinstance(fake, FakeProvider)
     assert isinstance(real, AnthropicProvider)
     assert real.model == "some-model"
+
+
+def test_risk_classifier_follows_the_provider():
+    assert Settings(_env_file=None, provider="fake").risk_classifier is False
+    assert Settings(_env_file=None, provider="anthropic").risk_classifier is True
+    assert (
+        Settings(_env_file=None, provider="anthropic", risk_classifier=False).risk_classifier
+        is False
+    )

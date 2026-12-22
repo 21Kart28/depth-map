@@ -1,0 +1,64 @@
+"""One answer from start to finish: the risk check, then the analysis, then storage."""
+
+from dataclasses import dataclass, field
+
+from depthmap.analysis import analyze
+from depthmap.codebook import Codebook, load_codebook
+from depthmap.config import Settings
+from depthmap.models import DEFAULT_CLIENT_ID, Entry, Question, QuestionV2
+from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
+from depthmap.providers import EmbeddingProvider, LLMProvider
+from depthmap.safety import Lexicon, SafeResponse, build_safe_response, load_lexicon, screen
+from depthmap.store import Repository
+from depthmap.validator import Rule, load_rules
+
+
+@dataclass
+class Pipeline:
+    """The services an answer passes through. The API and the CLI each build one."""
+
+    settings: Settings
+    provider: LLMProvider
+    embedder: EmbeddingProvider
+    repo: Repository
+    codebook: Codebook = field(default_factory=load_codebook)
+    rules: list[Rule] = field(default_factory=load_rules)
+    lexicon: Lexicon = field(default_factory=load_lexicon)
+
+    def __post_init__(self):
+        # built once at startup, so a broken template stops the app instead of failing the
+        # person the reply is for
+        self.safe_response = build_safe_response(
+            self.settings.review_latency, self.settings.emergency_instructions
+        )
+
+    def submit(
+        self,
+        question: Question | QuestionV2,
+        response: str,
+        client_id: str = DEFAULT_CLIENT_ID,
+        client_emotion: str | None = None,
+    ) -> Entry | SafeResponse:
+        """Check, analyze and store one answer. A flagged answer gets the fixed reply instead."""
+        classifier = self.provider if self.settings.risk_classifier else None
+        risk = screen(response, self.lexicon, classifier)
+        entry = Entry(
+            client_id=client_id,
+            question_id=question.id,
+            question_text=question.text,
+            response=response,
+            risk=risk,
+            prompt_version=ANALYSIS_PROMPT_VERSION,
+            codebook_version=self.codebook.version,
+            provider=self.provider.name,
+        )
+        if risk.flagged:
+            # stored with no analysis and no vector, so no model and no later prompt sees it
+            self.repo.add(entry)
+            return self.safe_response
+
+        entry.analysis = analyze(
+            question.text, response, self.provider, self.codebook, self.rules, client_emotion
+        )
+        (embedding,) = self.embedder.embed([response])
+        return self.repo.add(entry, embedding)

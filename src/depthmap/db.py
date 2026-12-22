@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS entries (
     prompt_version TEXT NOT NULL,
     codebook_version TEXT NOT NULL,
     provider TEXT NOT NULL,
-    embedding BLOB
+    embedding BLOB,
+    risk TEXT
 );
 CREATE TABLE IF NOT EXISTS analyses (
     entry_id TEXT PRIMARY KEY REFERENCES entries (id),
@@ -36,6 +37,7 @@ ENTRY_COLUMNS = {
     "codebook_version",
     "provider",
     "embedding",
+    "risk",
 }
 
 

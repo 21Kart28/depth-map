@@ -124,3 +124,13 @@ def test_answer_is_stored_with_a_vector(run, stored):
     ((entry, vector),) = stored.list_with_embeddings("local")
     assert entry.response == ANSWER
     assert vector == FakeEmbeddingProvider().embed([ANSWER])[0]
+
+
+def test_flagged_answer_prints_the_fixed_reply(run, stored):
+    out = run(["I've been thinking about killing myself again.", "q"])
+    assert "This message was written in advance" in out
+    assert "988" in out
+    assert "Themes:" not in out
+    (entry,) = stored.list()
+    assert entry.analysis is None
+    assert entry.risk.flagged
