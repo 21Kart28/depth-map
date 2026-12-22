@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 import pytest
 from test_api import RecordingProvider
+from test_store import NOW, make_entry
 
 from depthmap.cli import main
 from depthmap.codebook import load_codebook
@@ -143,3 +146,14 @@ def test_second_answer_is_analyzed_with_the_first(run):
     run([ANSWER, "Still avoiding the landlord call about the lease.", "q"], provider=provider)
     assert EARLIER_HEADER not in provider.prompts[0]
     assert ANSWER in provider.prompts[1]
+
+
+def test_map_flag_prints_recurring_themes(run, stored):
+    for day in (0, 7, 14):
+        stored.add(make_entry(created_at=NOW + timedelta(days=day)))
+    out = run([], "--map")
+    assert "  - Putting off a task: 3 entries, 2026-01-01 to 2026-01-15" in out
+
+
+def test_map_flag_without_themes(run):
+    assert "No theme has come back" in run([], "--map")

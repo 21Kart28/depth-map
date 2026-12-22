@@ -4,6 +4,7 @@ import sys
 
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError
 from depthmap.config import Settings
+from depthmap.map import compute
 from depthmap.models import DEFAULT_CLIENT_ID, QuestionV2
 from depthmap.pipeline import Pipeline
 from depthmap.providers import ProviderError, get_embedding_provider, get_provider
@@ -19,6 +20,7 @@ def main():
 
     parser = argparse.ArgumentParser(prog="depthmap")
     parser.add_argument("--question-id", choices=[q.id for q in bank.questions])
+    parser.add_argument("--map", action="store_true", help="print the recurring themes and quit")
     args = parser.parse_args()
 
     logging.basicConfig(level=settings.log_level)
@@ -29,6 +31,15 @@ def main():
         history = repo.question_history(DEFAULT_CLIENT_ID)
     except OldSchemaError as error:
         sys.exit(str(error))
+    if args.map:
+        entries = repo.list(DEFAULT_CLIENT_ID, limit=None)
+        result = compute(entries, repo.list_actions(DEFAULT_CLIENT_ID), pipeline.codebook, bank)
+        if not result.themes:
+            print("No theme has come back in 3 entries over 14 days yet.")
+        for theme in result.themes:
+            first, last = theme.first_seen.date(), theme.last_seen.date()
+            print(f"  - {theme.label}: {theme.count} entries, {first} to {last}")
+        return
     question = bank.next(history, pinned_id=args.question_id)
 
     print(f"Provider: {provider.name}")

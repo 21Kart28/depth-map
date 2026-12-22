@@ -23,6 +23,14 @@ CREATE TABLE IF NOT EXISTS analyses (
     entry_id TEXT PRIMARY KEY REFERENCES entries (id),
     payload TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS theme_actions (
+    id INTEGER PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    theme_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 # the entries columns the queries in store_sqlite.py read and write

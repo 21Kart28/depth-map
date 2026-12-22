@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
+from test_store import NOW, make_entry
 
 from depthmap import __version__
 from depthmap.api import create_app
@@ -312,3 +315,40 @@ def test_retrieval_k_of_zero_shows_no_earlier_entry(repo):
     post_entry(client)
     post_entry(client)
     assert EARLIER_HEADER not in provider.prompts[1]
+
+
+def add_dated_entries(repo):
+    for day in (0, 7, 14):
+        repo.add(make_entry(created_at=NOW + timedelta(days=day)))
+
+
+def test_map_is_empty_without_entries(client):
+    reply = client.get("/map")
+    assert reply.status_code == 200
+    assert reply.json()["themes"] == []
+
+
+def test_map_shows_a_theme_from_three_entries_over_two_weeks(client, repo):
+    add_dated_entries(repo)
+    (theme,) = client.get("/map").json()["themes"]
+    assert (theme["id"], theme["label"], theme["count"]) == (
+        "putting-off-task",
+        "Putting off a task",
+        3,
+    )
+    assert client.get("/map", params={"client_id": "someone-else"}).json()["themes"] == []
+
+
+def test_rename_then_acknowledge_a_theme(client, repo):
+    add_dated_entries(repo)
+    body = {"theme_id": "putting-off-task", "action": "rename", "label": "The lease call"}
+    assert client.post("/map/actions", json=body).status_code == 201
+    assert client.get("/map").json()["themes"][0]["label"] == "The lease call"
+    client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "acknowledge"})
+    assert client.get("/map").json()["themes"] == []
+
+
+def test_merge_without_a_target_is_422(client):
+    reply = client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "merge"})
+    assert reply.status_code == 422
+    assert "merge needs into" in reply.json()["detail"]

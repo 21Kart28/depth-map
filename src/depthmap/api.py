@@ -11,6 +11,7 @@ from depthmap import __version__
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError, problem_text
 from depthmap.config import Settings
 from depthmap.docs import add_docs_page
+from depthmap.map import MapResponse, ThemeAction, ThemeActionRequest, compute
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
     ClientId,
@@ -39,7 +40,8 @@ logger = logging.getLogger(__name__)
 DESCRIPTION = (
     "Depth Map asks one reflective question at a time and stores each answer with an analysis "
     "of it: themes picked from a fixed codebook, tone, a short reflection and a follow-up "
-    "question. Entries are kept in a SQLite file."
+    "question. GET /map lists the themes that keep coming back. Entries are kept in a SQLite "
+    "file."
 )
 
 NOT_FOUND = {404: {"model": ErrorResponse}}
@@ -162,6 +164,19 @@ def create_app(
         if entry is None:
             raise HTTPException(404, "entry not found")
         return entry
+
+    @app.get("/map")
+    def get_map(client_id: ClientId = DEFAULT_CLIENT_ID) -> MapResponse:
+        entries = repo.list(client_id, limit=None)
+        return compute(entries, repo.list_actions(client_id), pipeline.codebook, bank)
+
+    @app.post("/map/actions", status_code=201)
+    def add_theme_action(body: ThemeActionRequest) -> ThemeAction:
+        payload = body.model_dump(include={"into", "label", "entry_ids"}, exclude_none=True)
+        action = ThemeAction(
+            client_id=body.client_id, theme_id=body.theme_id, action=body.action, payload=payload
+        )
+        return repo.add_action(action)
 
     return app
 

@@ -2,11 +2,13 @@
 # on Python before 3.14; this keeps the annotations from being evaluated there
 from __future__ import annotations
 
+import json
 from array import array
 from contextlib import closing
 from datetime import UTC
 
 from depthmap.db import connect
+from depthmap.map import ThemeAction
 from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult
 
 SELECT_ENTRY = """
@@ -95,3 +97,27 @@ class SQLiteRepository:
                 (client_id,),
             ).fetchall()
         return [(to_entry(row), array("f", row["embedding"]).tolist()) for row in rows]
+
+    def add_action(self, action: ThemeAction) -> ThemeAction:
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "INSERT INTO theme_actions (client_id, theme_id, action, payload, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (
+                    action.client_id,
+                    action.theme_id,
+                    action.action,
+                    json.dumps(action.payload),
+                    action.created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+                ),
+            )
+        return action
+
+    def list_actions(self, client_id: str) -> list[ThemeAction]:
+        with closing(connect(self.path)) as db:
+            rows = db.execute(
+                "SELECT client_id, theme_id, action, payload, created_at FROM theme_actions"
+                " WHERE client_id = ? ORDER BY id",
+                (client_id,),
+            ).fetchall()
+        return [ThemeAction(**dict(row) | {"payload": json.loads(row["payload"])}) for row in rows]

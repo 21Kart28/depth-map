@@ -39,7 +39,7 @@ def old_path(tmp_path):
 def test_new_file_gets_the_tables(tmp_path):
     with closing(connect(str(tmp_path / "new.db"))) as db:
         rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
-    assert {row["name"] for row in rows} == {"questions", "entries", "analyses"}
+    assert {row["name"] for row in rows} == {"questions", "entries", "analyses", "theme_actions"}
 
 
 def test_analysis_needs_its_entry(tmp_path):
