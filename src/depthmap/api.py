@@ -22,6 +22,7 @@ from depthmap.models import (
     HealthResponse,
     Question,
     QuestionV2,
+    Usage,
 )
 from depthmap.pipeline import Pipeline
 from depthmap.providers import (
@@ -133,6 +134,10 @@ def create_app(
     def health() -> HealthResponse:
         repo.ping()
         return HealthResponse(status="ok", version=__version__, provider=provider.name)
+
+    @app.get("/usage")
+    def get_usage() -> Usage:
+        return repo.usage()
 
     @app.get("/questions")
     def list_questions() -> list[Question] | list[QuestionV2]:

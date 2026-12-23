@@ -7,7 +7,7 @@ from typing import Protocol
 from depthmap.config import Settings
 from depthmap.db import OldSchemaError
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, Entry
+from depthmap.models import DEFAULT_CLIENT_ID, Entry, Usage
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -21,6 +21,7 @@ class Repository(Protocol):
     An entry can be stored with an embedding, the vector retrieval compares entries by.
     list_with_embeddings() returns one client's entries that have one, newest first.
     list_actions() returns one client's theme actions in the order they were added.
+    usage() counts clients and entries, leaving out the smoke script's own.
     ping() raises if the database cannot be reached.
     """
 
@@ -37,6 +38,8 @@ class Repository(Protocol):
     def add_action(self, action: ThemeAction) -> ThemeAction: ...
 
     def list_actions(self, client_id: str) -> list[ThemeAction]: ...
+
+    def usage(self) -> Usage: ...
 
     def ping(self) -> None: ...
 
@@ -77,6 +80,10 @@ class InMemoryRepository:
 
     def list_actions(self, client_id: str) -> list[ThemeAction]:
         return [action for action in self._actions if action.client_id == client_id]
+
+    def usage(self) -> Usage:
+        clients = [e.client_id for e in self._entries if not e.client_id.startswith("smoke-")]
+        return Usage(sessions=len(set(clients)), answers=len(clients))
 
     def ping(self) -> None:
         pass

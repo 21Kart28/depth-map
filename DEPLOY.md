@@ -38,6 +38,10 @@ The page in `web/` is built once and served as static files. `web/vercel.json` t
 
 `VITE_API_URL` is read when the page is built, so after changing it, redeploy on Vercel.
 
+## How many people used it
+
+Open the API's address with `/usage` on the end. `sessions` is the number of browsers that sent at least one answer and `answers` is the number of answers. One person on a phone and a laptop is two sessions, your own visits count too, and someone who only looked is not counted. The smoke script's answers are left out.
+
 ## Later
 
 - To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login.

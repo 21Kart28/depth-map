@@ -169,6 +169,13 @@ class HealthResponse(BaseModel):
     provider: str
 
 
+class Usage(BaseModel):
+    """Body of GET /usage. A session is one client_id with at least one answer."""
+
+    sessions: int
+    answers: int
+
+
 class ErrorResponse(BaseModel):
     """Body of every error reply."""
 
