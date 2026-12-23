@@ -9,7 +9,7 @@ from datetime import UTC
 
 from depthmap.db import connect
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult
+from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult, Usage
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
@@ -121,6 +121,14 @@ class SQLiteRepository:
                 (client_id,),
             ).fetchall()
         return [ThemeAction(**dict(row) | {"payload": json.loads(row["payload"])}) for row in rows]
+
+    def usage(self) -> Usage:
+        with closing(connect(self.path)) as db:
+            row = db.execute(
+                "SELECT COUNT(DISTINCT client_id) AS sessions, COUNT(*) AS answers"
+                " FROM entries WHERE client_id NOT LIKE 'smoke-%'"
+            ).fetchone()
+        return Usage(**row)
 
     def ping(self) -> None:
         connect(self.path).close()

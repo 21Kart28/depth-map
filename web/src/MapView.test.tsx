@@ -4,7 +4,7 @@ import { MapView } from "./MapView";
 
 test("says so when no theme has come back", () => {
   render(<MapView map={{ themes: [] }} />);
-  expect(screen.getByText(/No theme has come back/)).toBeTruthy();
+  expect(screen.getByText(/Nothing here yet/)).toBeTruthy();
 });
 
 test("lists each theme with its count, dates and passages", () => {

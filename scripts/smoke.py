@@ -32,12 +32,13 @@ def check(name: str, passed: bool, detail: object = "") -> None:
         sys.exit(1)
 
 
-# the server may still be starting, so the first call gets a few tries
+# the server may still be starting, so the first call gets a few tries; a sleeping one on
+# Render can time out (an OSError) or get an HTML error page from the host (a ValueError)
 for _ in range(30):
     try:
         status, health = call("GET", "/health")
         break
-    except (urllib.error.URLError, ConnectionError):
+    except (OSError, ValueError):
         time.sleep(1)
 else:
     check("server answers", False, f"nothing at {BASE}")

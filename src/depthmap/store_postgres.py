@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 
 from depthmap.map import ThemeAction
 from depthmap.migrate import migrate_postgres
-from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult
+from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult, Usage
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
@@ -133,6 +133,14 @@ class PostgresRepository:
         return [
             ThemeAction(**row | {"created_at": row["created_at"].astimezone(UTC)}) for row in rows
         ]
+
+    def usage(self) -> Usage:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT COUNT(DISTINCT client_id) AS sessions, COUNT(*) AS answers"
+                " FROM entries WHERE client_id NOT LIKE 'smoke-%'"
+            ).fetchone()
+        return Usage(**row)
 
     def ping(self) -> None:
         self.connect().close()

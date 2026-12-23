@@ -50,6 +50,12 @@ def test_health_shape(client):
     assert reply.json() == {"status": "ok", "version": __version__, "provider": "fake"}
 
 
+def test_usage_counts_flagged_answers_too(client):
+    post_entry(client)
+    post_entry(client, response=RISKY)
+    assert client.get("/usage").json() == {"sessions": 1, "answers": 2}
+
+
 def test_questions_count(client):
     assert len(client.get("/questions").json()) == 23
 

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from depthmap.map import ThemeAction
-from depthmap.models import Analysis, Entry, RiskResult
+from depthmap.models import Analysis, Entry, RiskResult, Usage
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -158,3 +158,10 @@ def test_actions_come_back_in_order_per_client(repo):
     )
     repo.add_action(ThemeAction(client_id="someone-else", theme_id="went-well", action="retire"))
     assert repo.list_actions("local") == [first, second]
+
+
+def test_usage_counts_clients_and_answers(repo):
+    assert repo.usage() == Usage(sessions=0, answers=0)
+    for client_id in ("a", "a", "b", "smoke-1766371200"):
+        repo.add(make_entry(client_id=client_id))
+    assert repo.usage() == Usage(sessions=2, answers=3)

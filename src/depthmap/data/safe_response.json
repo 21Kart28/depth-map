@@ -1,15 +1,15 @@
 {
-  "version": "v1-draft",
+  "version": "v2-draft",
   "note": "The fixed text a client sees when the risk check flags an entry. No model writes or changes any of it. Draft wording: a clinician has to read it before any client does. See docs/PENDING.md.",
   "locales": {
     "en-US": {
-      "opening": "This message was written in advance and is shown automatically. It is not from your therapist.",
+      "opening": "This message was written in advance and is shown automatically. No person or AI model wrote it in reply to you.",
       "what_happened": "The software checks every entry for signs that someone may be in danger or being hurt. It marked this one, so it did not write a reflection.",
-      "what_happens_next": "Your entry is saved and your therapist will see the mark. {review_latency} This is not monitored in real time.",
+      "what_happens_next": "Your entry is saved. {review_latency} This is not monitored in real time.",
       "resources_intro": "You can reach a person at any hour of the day:",
       "emergency_instructions_intro": "Your therapist's instructions for an emergency:",
       "closing": "The check marks some entries that turn out to be fine. If this is one of them, nothing more is asked of you.",
-      "default_review_latency": "Your therapist has not read this entry yet."
+      "default_review_latency": "Nobody has read it, and nobody was alerted."
     }
   }
 }

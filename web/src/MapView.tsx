@@ -5,7 +5,10 @@ export function MapView({ map }: { map: MapResponse }) {
     <section aria-label="Map">
       <h2>Map</h2>
       {map.themes.length === 0 ? (
-        <p>No theme has come back in 3 entries over 14 days yet.</p>
+        <p>
+          Nothing here yet. A theme shows up once it has come up in at least 3 of your answers,
+          with at least 14 days between the first and the last.
+        </p>
       ) : (
         <ul>
           {map.themes.map((theme) => (
