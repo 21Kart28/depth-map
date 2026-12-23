@@ -33,10 +33,20 @@ export type MapTheme = {
 export type MapResponse = { themes: MapTheme[] };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const reply = await fetch(API_URL + path, init);
-  const body = await reply.json();
-  if (!reply.ok) throw new Error(body.detail ?? `request failed with ${reply.status}`);
-  return body;
+  let reply: Response;
+  try {
+    reply = await fetch(API_URL + path, init);
+  } catch {
+    throw new Error("Could not reach the server. Check your connection and try again.");
+  }
+  if (reply.ok) return reply.json();
+  // the host can send a 502 of its own, as an HTML page; the API's means the analysis failed
+  if (reply.status === 502 && reply.headers.get("content-type")?.includes("json")) {
+    throw new Error(
+      "The analysis failed, so your answer was not saved. It is still in the box, and you can send it again.",
+    );
+  }
+  throw new Error("Something went wrong on the server. Try again in a minute.");
 }
 
 export function getNextQuestion(clientId: string): Promise<Question> {

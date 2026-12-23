@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
@@ -41,6 +41,7 @@ function fakeApi(entryReply: object, status = 201) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function answer(text: string) {
@@ -79,10 +80,43 @@ test("a flagged answer shows the fixed reply and no analysis", async () => {
   expect(screen.queryByText("Themes")).toBeNull();
 });
 
-test("an error from the API is shown", async () => {
+test("a failed analysis is explained and the answer stays in the box", async () => {
   fakeApi({ error: "provider_error", detail: "provider failed: timeout" }, 502);
   render(<App />);
   await answer("Something happened.");
 
-  expect((await screen.findByRole("alert")).textContent).toBe("provider failed: timeout");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/your answer was not saved/);
+  expect(screen.getByDisplayValue("Something happened.")).toBeTruthy();
+});
+
+test("an HTML error page from the host is not blamed on the analysis", async () => {
+  fakeApi({});
+  render(<App />);
+  await screen.findByLabelText(QUESTION.text);
+  vi.stubGlobal("fetch", async () => new Response("<h1>Bad Gateway</h1>", { status: 502 }));
+  await answer("Something happened.");
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/went wrong on the server/);
+});
+
+test("when the first question does not load, it can be tried again", async () => {
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Could not reach the server/);
+
+  fakeApi(ENTRY);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByLabelText(QUESTION.text)).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a long wait is explained", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  render(<App />);
+  expect(screen.getByRole("status").textContent).toBe("One moment...");
+  act(() => vi.advanceTimersByTime(4000));
+  expect(screen.getByRole("status").textContent).toMatch(/goes to sleep/);
 });

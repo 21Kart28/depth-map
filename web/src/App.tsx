@@ -12,6 +12,7 @@ import {
 } from "./api";
 import { MapView } from "./MapView";
 import { SafeReply } from "./SafeReply";
+import { Waiting } from "./Waiting";
 
 // there is no login, so each browser keeps its own client id and sees only its own entries
 function browserClientId(): string {
@@ -47,6 +48,7 @@ export function App() {
   function nextQuestion() {
     return run(async () => {
       setReply(null);
+      setQuestion(null);
       setAnswer("");
       setQuestion(await getNextQuestion(clientId));
       setMap(await getMap(clientId));
@@ -72,7 +74,6 @@ export function App() {
       <p className="note">
         A demo with no login. Answers are stored on the server, so type made-up ones only.
       </p>
-      {error && <p role="alert">{error}</p>}
       {question && !reply && (
         <form onSubmit={submit}>
           {question.framing && <p className="framing">{question.framing}</p>}
@@ -80,11 +81,12 @@ export function App() {
           <textarea
             id="answer"
             rows={6}
+            maxLength={5000}
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
           />
           <button type="submit" disabled={busy || !answer.trim()}>
-            {busy ? "Sending..." : "Send"}
+            Send
           </button>
         </form>
       )}
@@ -92,6 +94,13 @@ export function App() {
       {reply && (
         <button type="button" onClick={nextQuestion} disabled={busy}>
           Next question
+        </button>
+      )}
+      {busy && <Waiting />}
+      {error && <p role="alert">{error}</p>}
+      {error && !question && (
+        <button type="button" onClick={nextQuestion}>
+          Try again
         </button>
       )}
       {map && <MapView map={map} />}
