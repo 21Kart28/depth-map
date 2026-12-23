@@ -16,6 +16,7 @@ dependencies = [
     "anthropic>=2.8",
     "httpx",
     "numpy",
+    "psycopg[binary]",
 ]
 
 [project.optional-dependencies]
@@ -33,3 +34,4 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["eval"]

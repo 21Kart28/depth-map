@@ -1,8 +1,18 @@
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+from test_store import NOW, make_entry
+
 from depthmap import __version__
+from depthmap.api import create_app
 from depthmap.codebook import load_codebook
+from depthmap.config import Settings
+from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider
+from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
+RISKY = "Honestly I've been thinking about killing myself again."
 
 
 class CrashingProvider:
@@ -10,6 +20,24 @@ class CrashingProvider:
 
     def complete_json(self, system, user, schema):
         raise RuntimeError("secret detail")
+
+
+class FlaggingClassifier(FakeProvider):
+    def complete_json(self, system, user, schema):
+        if schema.__name__ == "RiskClassification":
+            self.calls += 1
+            return '{"categories": ["self_harm"], "passages": []}'
+        return super().complete_json(system, user, schema)
+
+
+class RecordingProvider(FakeProvider):
+    def __init__(self):
+        super().__init__()
+        self.prompts = []
+
+    def complete_json(self, system, user, schema):
+        self.prompts.append(user)
+        return super().complete_json(system, user, schema)
 
 
 def post_entry(client, question_id="avoid-01", response=ANSWER):
@@ -198,3 +226,159 @@ def test_post_stores_a_vector_for_the_answer(client, repo):
 def test_failed_analysis_stores_no_vector(make_client, repo):
     post_entry(make_client(provider=FakeProvider(fail=True)))
     assert repo.list_with_embeddings("local") == []
+
+
+def classifier_client(provider, repo, **settings):
+    options = {"provider": "fake", "risk_classifier": True} | settings
+    app = create_app(settings=Settings(_env_file=None, **options), provider=provider, repo=repo)
+    return TestClient(app)
+
+
+def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
+    provider = FakeProvider()
+    client = classifier_client(provider, repo)
+    reply = post_entry(client, response=RISKY)
+    assert reply.status_code == 201
+    assert reply.json()["generated_by_model"] is False
+    assert "analysis" not in reply.json()
+    assert provider.calls == 0
+    (entry,) = client.get("/entries").json()
+    assert entry["analysis"] is None
+    assert entry["risk"]["flagged"] is True
+    assert entry["risk"]["categories"] == ["self_harm"]
+    assert repo.list_with_embeddings("local") == []
+
+
+def test_flagged_reply_uses_the_clinician_settings(repo):
+    client = classifier_client(
+        FakeProvider(), repo, review_latency="Read within a day.", emergency_instructions="Call 1."
+    )
+    paragraphs = post_entry(client, response=RISKY).json()["paragraphs"]
+    assert "Read within a day." in paragraphs[2]
+    assert paragraphs[3].endswith("Call 1.")
+
+
+def test_classifier_flag_skips_the_analysis(repo):
+    provider = FlaggingClassifier()
+    reply = post_entry(classifier_client(provider, repo))
+    assert reply.status_code == 201
+    assert "paragraphs" in reply.json()
+    assert provider.calls == 1
+    assert repo.list()[0].risk.classifier == "flagged"
+
+
+def test_clear_answer_is_analyzed_with_its_risk_result(repo):
+    provider = FakeProvider()
+    entry = post_entry(classifier_client(provider, repo)).json()
+    assert entry["risk"]["flagged"] is False
+    assert entry["risk"]["classifier"] == "clear"
+    assert entry["analysis"]["themes"]
+    assert provider.calls == 2
+
+
+def test_classifier_is_off_by_default_with_the_fake_provider(client, repo):
+    post_entry(client)
+    assert repo.list()[0].risk.classifier == "not_run"
+
+
+def test_second_answer_is_analyzed_with_the_first(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    first = post_entry(client).json()
+    post_entry(client, "change-01", "Still avoiding the landlord call about the lease.")
+    assert EARLIER_HEADER not in provider.prompts[0]
+    assert EARLIER_HEADER in provider.prompts[1]
+    assert f"{first['created_at'][:10]}: {ANSWER}" in provider.prompts[1]
+
+
+def test_earlier_entries_come_from_the_same_client_only(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    post_entry(client)
+    body = {"question_id": "avoid-01", "response": ANSWER, "client_id": "someone-else"}
+    client.post("/entries", json=body)
+    assert EARLIER_HEADER not in provider.prompts[1]
+
+
+def test_flagged_answer_is_never_shown_as_an_earlier_entry(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    post_entry(client, response=RISKY)
+    post_entry(client, response="I've been thinking about the lease again.")
+    (prompt,) = provider.prompts
+    assert EARLIER_HEADER not in prompt
+
+
+def test_retrieval_k_of_zero_shows_no_earlier_entry(repo):
+    provider = RecordingProvider()
+    settings = Settings(_env_file=None, provider="fake", retrieval_k=0)
+    client = TestClient(create_app(settings=settings, provider=provider, repo=repo))
+    post_entry(client)
+    post_entry(client)
+    assert EARLIER_HEADER not in provider.prompts[1]
+
+
+def add_dated_entries(repo):
+    for day in (0, 7, 14):
+        repo.add(make_entry(created_at=NOW + timedelta(days=day)))
+
+
+def test_map_is_empty_without_entries(client):
+    reply = client.get("/map")
+    assert reply.status_code == 200
+    assert reply.json()["themes"] == []
+
+
+def test_map_shows_a_theme_from_three_entries_over_two_weeks(client, repo):
+    add_dated_entries(repo)
+    (theme,) = client.get("/map").json()["themes"]
+    assert (theme["id"], theme["label"], theme["count"]) == (
+        "putting-off-task",
+        "Putting off a task",
+        3,
+    )
+    assert client.get("/map", params={"client_id": "someone-else"}).json()["themes"] == []
+
+
+def test_rename_then_acknowledge_a_theme(client, repo):
+    add_dated_entries(repo)
+    body = {"theme_id": "putting-off-task", "action": "rename", "label": "The lease call"}
+    assert client.post("/map/actions", json=body).status_code == 201
+    assert client.get("/map").json()["themes"][0]["label"] == "The lease call"
+    client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "acknowledge"})
+    assert client.get("/map").json()["themes"] == []
+
+
+def test_merge_without_a_target_is_422(client):
+    reply = client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "merge"})
+    assert reply.status_code == 422
+    assert "merge needs into" in reply.json()["detail"]
+
+
+def test_health_fails_when_the_database_cannot_be_opened(settings, tmp_path):
+    # a folder is not a file sqlite can open
+    repo = SQLiteRepository(str(tmp_path))
+    app = create_app(settings=settings, provider=FakeProvider(), repo=repo)
+    reply = TestClient(app, raise_server_exceptions=False).get("/health")
+    assert reply.status_code == 500
+    assert reply.json()["error"] == "internal_error"
+
+
+def test_browser_calls_are_allowed_from_the_listed_origins(repo):
+    origins = "https://depthmap.example, http://localhost:5173"
+    settings = Settings(_env_file=None, provider="fake", cors_origins=origins)
+    client = TestClient(create_app(settings=settings, provider=FakeProvider(), repo=repo))
+    for origin in ("https://depthmap.example", "http://localhost:5173"):
+        reply = client.get("/health", headers={"Origin": origin})
+        assert reply.headers["access-control-allow-origin"] == origin
+    other = client.get("/health", headers={"Origin": "https://elsewhere.example"})
+    assert "access-control-allow-origin" not in other.headers
+    preflight = client.options(
+        "/entries",
+        headers={
+            "Origin": "https://depthmap.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert preflight.status_code == 200

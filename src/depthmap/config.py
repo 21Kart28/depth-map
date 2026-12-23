@@ -25,7 +25,21 @@ class Settings(BaseSettings):
     timeout: float = 60.0
     log_level: str = "INFO"
     db_path: str = "./depthmap.db"
+    # a postgresql:// URL; when it is set, entries go to Postgres and db_path is not used
+    database_url: SecretStr | None = None
     question_bank: Literal["v1", "v2"] = "v2"
+    # None means on with the anthropic provider and off with the fake one, whose classifier
+    # never flags anything
+    risk_classifier: bool | None = None
+    # shown to a client whose entry was flagged; None means the wording in safe_response.json
+    review_latency: str | None = None
+    emergency_instructions: str | None = None
+    # how many earlier entries the model sees, and how alike they must be; k = 0 turns it off
+    retrieval_k: int = 3
+    retrieval_threshold: float = 0.3
+    # the web addresses a browser may call the API from, comma separated; the default is the
+    # Vite dev server
+    cors_origins: str = "http://localhost:5173"
 
     @field_validator("log_level")
     @classmethod
@@ -40,4 +54,6 @@ class Settings(BaseSettings):
     def default_provider(self):
         if self.provider is None:
             self.provider = "anthropic" if self.anthropic_api_key else "fake"
+        if self.risk_classifier is None:
+            self.risk_classifier = self.provider == "anthropic"
         return self

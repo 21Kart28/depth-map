@@ -1,0 +1,88 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { App } from "./App";
+
+const QUESTION = { id: "avoid-01", text: "What did you put off this week?" };
+const ENTRY = {
+  id: "e1",
+  created_at: "2026-12-01T09:00:00Z",
+  analysis: {
+    themes: ["putting-off-task"],
+    tone: { labels: ["uneasy"] },
+    reflection: "You wrote that you put off the landlord call.",
+    follow_up_question: "What happened right after that?",
+  },
+};
+const MAP = {
+  themes: [
+    {
+      id: "putting-off-task",
+      label: "Putting off a task",
+      count: 3,
+      first_seen: "2026-11-01T09:00:00Z",
+      last_seen: "2026-12-01T09:00:00Z",
+      passages: [],
+    },
+  ],
+};
+
+// answers each request by its path, the way the API would
+function fakeApi(entryReply: object, status = 201) {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (path === "/entries" && init?.method === "POST") {
+      return Response.json(entryReply, { status });
+    }
+    return Response.json(path === "/map" ? MAP : QUESTION);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+async function answer(text: string) {
+  fireEvent.change(await screen.findByLabelText(QUESTION.text), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+}
+
+test("sends the answer and shows the analysis and the map", async () => {
+  const fetch = fakeApi(ENTRY);
+  render(<App />);
+  await answer("I put off the landlord call again.");
+
+  expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
+  expect(screen.getByText("putting off task")).toBeTruthy();
+  expect(screen.getByText("Putting off a task")).toBeTruthy();
+  const [, init] = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(JSON.parse(init!.body as string)).toMatchObject({
+    question_id: "avoid-01",
+    response: "I put off the landlord call again.",
+  });
+});
+
+test("a flagged answer shows the fixed reply and no analysis", async () => {
+  fakeApi({
+    generated_by_model: false,
+    paragraphs: ["This message was written in advance."],
+    emergency: "If you are in danger now, call 911.",
+    resources_intro: "You can reach a person at any hour of the day:",
+    resources: [{ name: "988 Lifeline", contact: "call or text 988" }],
+    closing: "Nothing more is asked of you.",
+  });
+  render(<App />);
+  await answer("I have been thinking about killing myself.");
+
+  expect(await screen.findByText("This message was written in advance.")).toBeTruthy();
+  expect(screen.queryByText("Themes")).toBeNull();
+});
+
+test("an error from the API is shown", async () => {
+  fakeApi({ error: "provider_error", detail: "provider failed: timeout" }, 502);
+  render(<App />);
+  await answer("Something happened.");
+
+  expect((await screen.findByRole("alert")).textContent).toBe("provider failed: timeout");
+});

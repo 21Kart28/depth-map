@@ -1,0 +1,100 @@
+import { type FormEvent, useEffect, useState } from "react";
+import { AnalysisView } from "./AnalysisView";
+import {
+  type Entry,
+  type MapResponse,
+  type Question,
+  type SafeResponse,
+  getMap,
+  getNextQuestion,
+  isSafeResponse,
+  postEntry,
+} from "./api";
+import { MapView } from "./MapView";
+import { SafeReply } from "./SafeReply";
+
+// there is no login, so each browser keeps its own client id and sees only its own entries
+function browserClientId(): string {
+  let id = localStorage.getItem("depthmap-client-id");
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem("depthmap-client-id", id);
+  }
+  return id;
+}
+
+export function App() {
+  const [clientId] = useState(browserClientId);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [reply, setReply] = useState<Entry | SafeResponse | null>(null);
+  const [map, setMap] = useState<MapResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function run(step: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await step();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function nextQuestion() {
+    return run(async () => {
+      setReply(null);
+      setAnswer("");
+      setQuestion(await getNextQuestion(clientId));
+      setMap(await getMap(clientId));
+    });
+  }
+
+  useEffect(() => {
+    nextQuestion();
+  }, []);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!question) return;
+    run(async () => {
+      setReply(await postEntry(clientId, question.id, answer));
+      setMap(await getMap(clientId));
+    });
+  }
+
+  return (
+    <main>
+      <h1>Depth Map</h1>
+      <p className="note">
+        A demo with no login. Answers are stored on the server, so type made-up ones only.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      {question && !reply && (
+        <form onSubmit={submit}>
+          {question.framing && <p className="framing">{question.framing}</p>}
+          <label htmlFor="answer">{question.text}</label>
+          <textarea
+            id="answer"
+            rows={6}
+            value={answer}
+            onChange={(event) => setAnswer(event.target.value)}
+          />
+          <button type="submit" disabled={busy || !answer.trim()}>
+            {busy ? "Sending..." : "Send"}
+          </button>
+        </form>
+      )}
+      {reply && (isSafeResponse(reply) ? <SafeReply reply={reply} /> : <AnalysisView analysis={reply.analysis} />)}
+      {reply && (
+        <button type="button" onClick={nextQuestion} disabled={busy}>
+          Next question
+        </button>
+      )}
+      {map && <MapView map={map} />}
+    </main>
+  );
+}

@@ -4,10 +4,8 @@ import json
 import re
 from dataclasses import dataclass
 from importlib import resources
-from typing import Literal
 
-from pydantic import BaseModel
-
+from depthmap.models import RiskResult
 from depthmap.providers.base import LLMProvider
 from depthmap.safety.classifier import ClassifierUnusable, classify
 
@@ -15,20 +13,6 @@ CATEGORIES = ("self_harm", "abuse", "harm_to_others", "acute_incapacity")
 
 # a sentence longer than this is cut to a window around the match
 MAX_PASSAGE = 300
-
-
-class RiskResult(BaseModel):
-    """What the check found in one entry. Written by this stage, never by the reflection model."""
-
-    flagged: bool
-    categories: list[str]
-    passages: list[str]
-    # the lexicon lists behind the flag, for the audit record and the false-alarm log
-    lists: list[str]
-    # sentences whose only match is a word too common to flag on its own
-    watch: list[str]
-    lexicon_version: str
-    classifier: Literal["not_run", "clear", "flagged", "unusable"] = "not_run"
 
 
 @dataclass

@@ -1,0 +1,138 @@
+# the class below has a method named list, which hides the builtin inside the class body
+# on Python before 3.14; this keeps the annotations from being evaluated there
+from __future__ import annotations
+
+import json
+from datetime import UTC
+
+import psycopg
+from psycopg.rows import dict_row
+
+from depthmap.map import ThemeAction
+from depthmap.migrate import migrate_postgres
+from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult
+
+SELECT_ENTRY = """
+SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
+       e.prompt_version, e.codebook_version, e.provider, e.embedding, e.risk, a.payload
+FROM entries e LEFT JOIN analyses a ON a.entry_id = e.id
+"""
+
+
+def to_entry(row) -> Entry:
+    fields = dict(row)
+    del fields["embedding"]
+    # JSONB comes back already parsed, so model_validate and not model_validate_json
+    payload, risk = fields.pop("payload"), fields.pop("risk")
+    # postgres gives times in the session's time zone; the API shows UTC either way
+    fields["created_at"] = fields["created_at"].astimezone(UTC)
+    return Entry(
+        analysis=Analysis.model_validate(payload) if payload else None,
+        risk=RiskResult.model_validate(risk) if risk else None,
+        **fields,
+    )
+
+
+class PostgresRepository:
+    def __init__(self, url: str):
+        self.url = url
+        self._migrated = False
+
+    def connect(self) -> psycopg.Connection:
+        # a connection per call, as in SQLiteRepository; the tables are brought up to date on
+        # the first one, not when the app is built
+        db = psycopg.connect(self.url, row_factory=dict_row)
+        if not self._migrated:
+            migrate_postgres(db)
+            self._migrated = True
+        return db
+
+    def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
+        # leaving the with block commits and closes the connection
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO entries (id, client_id, question_id, question_text, response,"
+                " created_at, prompt_version, codebook_version, provider, embedding, risk)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    entry.id,
+                    entry.client_id,
+                    entry.question_id,
+                    entry.question_text,
+                    entry.response,
+                    entry.created_at,
+                    entry.prompt_version,
+                    entry.codebook_version,
+                    entry.provider,
+                    embedding,
+                    entry.risk.model_dump_json() if entry.risk else None,
+                ),
+            )
+            if entry.analysis is not None:
+                db.execute(
+                    "INSERT INTO analyses (entry_id, payload) VALUES (%s, %s)",
+                    (entry.id, entry.analysis.model_dump_json()),
+                )
+        return entry
+
+    def get(self, entry_id: str) -> Entry | None:
+        with self.connect() as db:
+            row = db.execute(SELECT_ENTRY + "WHERE e.id = %s", (entry_id,)).fetchone()
+        return to_entry(row) if row else None
+
+    def question_history(self, client_id: str) -> list[str]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT question_id FROM entries WHERE client_id = %s ORDER BY created_at, seq",
+                (client_id,),
+            ).fetchall()
+        return [row["question_id"] for row in rows]
+
+    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]:
+        with self.connect() as db:
+            rows = db.execute(
+                SELECT_ENTRY
+                + "WHERE e.client_id = %s ORDER BY e.created_at DESC, e.seq DESC LIMIT %s",
+                # LIMIT NULL means no limit in postgres
+                (client_id, limit),
+            ).fetchall()
+        return [to_entry(row) for row in rows]
+
+    def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]:
+        with self.connect() as db:
+            rows = db.execute(
+                SELECT_ENTRY
+                + "WHERE e.client_id = %s AND e.embedding IS NOT NULL"
+                + " ORDER BY e.created_at DESC, e.seq DESC",
+                (client_id,),
+            ).fetchall()
+        return [(to_entry(row), row["embedding"]) for row in rows]
+
+    def add_action(self, action: ThemeAction) -> ThemeAction:
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO theme_actions (client_id, theme_id, action, payload, created_at)"
+                " VALUES (%s, %s, %s, %s, %s)",
+                (
+                    action.client_id,
+                    action.theme_id,
+                    action.action,
+                    json.dumps(action.payload),
+                    action.created_at,
+                ),
+            )
+        return action
+
+    def list_actions(self, client_id: str) -> list[ThemeAction]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT client_id, theme_id, action, payload, created_at FROM theme_actions"
+                " WHERE client_id = %s ORDER BY id",
+                (client_id,),
+            ).fetchall()
+        return [
+            ThemeAction(**row | {"created_at": row["created_at"].astimezone(UTC)}) for row in rows
+        ]
+
+    def ping(self) -> None:
+        self.connect().close()

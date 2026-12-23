@@ -6,7 +6,9 @@ from typing import Protocol
 
 from depthmap.config import Settings
 from depthmap.db import OldSchemaError
+from depthmap.map import ThemeAction
 from depthmap.models import DEFAULT_CLIENT_ID, Entry
+from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
 # OldSchemaError is passed on from db.py so callers get everything about storage from here
@@ -18,6 +20,8 @@ class Repository(Protocol):
 
     An entry can be stored with an embedding, the vector retrieval compares entries by.
     list_with_embeddings() returns one client's entries that have one, newest first.
+    list_actions() returns one client's theme actions in the order they were added.
+    ping() raises if the database cannot be reached.
     """
 
     def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry: ...
@@ -30,11 +34,18 @@ class Repository(Protocol):
 
     def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]: ...
 
+    def add_action(self, action: ThemeAction) -> ThemeAction: ...
+
+    def list_actions(self, client_id: str) -> list[ThemeAction]: ...
+
+    def ping(self) -> None: ...
+
 
 class InMemoryRepository:
     def __init__(self):
         self._entries = []
         self._embeddings = {}
+        self._actions = []
 
     def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
         self._entries.append(entry)
@@ -60,6 +71,18 @@ class InMemoryRepository:
         entries = self.list(client_id, limit=None)
         return [(e, self._embeddings[e.id]) for e in entries if e.id in self._embeddings]
 
+    def add_action(self, action: ThemeAction) -> ThemeAction:
+        self._actions.append(action)
+        return action
+
+    def list_actions(self, client_id: str) -> list[ThemeAction]:
+        return [action for action in self._actions if action.client_id == client_id]
+
+    def ping(self) -> None:
+        pass
+
 
 def get_repository(settings: Settings) -> Repository:
+    if settings.database_url:
+        return PostgresRepository(settings.database_url.get_secret_value())
     return SQLiteRepository(settings.db_path)

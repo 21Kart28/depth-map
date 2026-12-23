@@ -8,10 +8,10 @@ from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 from depthmap.codebook import Codebook
-from depthmap.models import Entry
+from depthmap.models import DEFAULT_CLIENT_ID, ClientId, Entry, Theme
 from depthmap.questions import QuestionBank
 
 PASSAGE_LENGTH = 240
@@ -26,7 +26,28 @@ class ThemeAction(BaseModel):
     # merge: {"into": theme id}. rename: {"label": text}.
     # add: {"label": text, "entry_ids": [ids]}, a theme the clinician saw and the model did not
     payload: dict = {}
-    created_at: datetime
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class ThemeActionRequest(BaseModel):
+    """Body of POST /map/actions. into is for merge, label for rename and add."""
+
+    client_id: ClientId = DEFAULT_CLIENT_ID
+    theme_id: Theme
+    action: Literal["acknowledge", "merge", "rename", "retire", "add"]
+    into: str | None = None
+    label: str | None = None
+    entry_ids: list[str] = []
+
+    # the log is replayed on every GET /map, so an action missing its field would break the
+    # Map for good if it were stored
+    @model_validator(mode="after")
+    def has_what_the_action_needs(self):
+        if self.action == "merge" and not self.into:
+            raise ValueError("merge needs into")
+        if self.action == "rename" and not self.label:
+            raise ValueError("rename needs label")
+        return self
 
 
 class Passage(BaseModel):

@@ -1,0 +1,6 @@
+# only what the image needs is sent to docker, so .env, .venv and notes stay out
+*
+!pyproject.toml
+!README.md
+!src/
+**/__pycache__

@@ -1,7 +1,12 @@
+from datetime import timedelta
+
 import pytest
+from test_api import RecordingProvider
+from test_store import NOW, make_entry
 
 from depthmap.cli import main
 from depthmap.codebook import load_codebook
+from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 from depthmap.questions import load_bank
 from depthmap.store_sqlite import SQLiteRepository
@@ -124,3 +129,31 @@ def test_answer_is_stored_with_a_vector(run, stored):
     ((entry, vector),) = stored.list_with_embeddings("local")
     assert entry.response == ANSWER
     assert vector == FakeEmbeddingProvider().embed([ANSWER])[0]
+
+
+def test_flagged_answer_prints_the_fixed_reply(run, stored):
+    out = run(["I've been thinking about killing myself again.", "q"])
+    assert "This message was written in advance" in out
+    assert "988" in out
+    assert "Themes:" not in out
+    (entry,) = stored.list()
+    assert entry.analysis is None
+    assert entry.risk.flagged
+
+
+def test_second_answer_is_analyzed_with_the_first(run):
+    provider = RecordingProvider()
+    run([ANSWER, "Still avoiding the landlord call about the lease.", "q"], provider=provider)
+    assert EARLIER_HEADER not in provider.prompts[0]
+    assert ANSWER in provider.prompts[1]
+
+
+def test_map_flag_prints_recurring_themes(run, stored):
+    for day in (0, 7, 14):
+        stored.add(make_entry(created_at=NOW + timedelta(days=day)))
+    out = run([], "--map")
+    assert "  - Putting off a task: 3 entries, 2026-01-01 to 2026-01-15" in out
+
+
+def test_map_flag_without_themes(run):
+    assert "No theme has come back" in run([], "--map")

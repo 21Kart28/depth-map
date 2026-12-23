@@ -1,0 +1,39 @@
+name: depthmap
+
+services:
+  app:
+    build: .
+    environment:
+      DEPTHMAP_DATABASE_URL: postgresql://depthmap:depthmap@db:5432/depthmap
+      # empty unless it is set in the shell that runs docker compose; empty means offline
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: depthmap
+      POSTGRES_PASSWORD: depthmap
+      POSTGRES_DB: depthmap
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "depthmap", "-d", "depthmap"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  pgdata:

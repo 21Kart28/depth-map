@@ -1,5 +1,6 @@
 import sqlite3
 from contextlib import closing
+from importlib.resources import files
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,6 +29,14 @@ CREATE TABLE entries (
 """
 
 
+# the tables as they were just before migrations, with one entry in them
+BEFORE_MIGRATIONS = files("depthmap").joinpath("migrations/sqlite/0001_initial.sql").read_text()
+ONE_ENTRY = """
+INSERT INTO entries VALUES ('e1', 'local', 'avoid-01', 'What did you put off?', 'The call.',
+    '2026-01-01T00:00:00.000000+00:00', 'v2', 'test', 'fake', NULL);
+"""
+
+
 @pytest.fixture
 def old_path(tmp_path):
     path = str(tmp_path / "old.db")
@@ -39,7 +48,13 @@ def old_path(tmp_path):
 def test_new_file_gets_the_tables(tmp_path):
     with closing(connect(str(tmp_path / "new.db"))) as db:
         rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
-    assert {row["name"] for row in rows} == {"questions", "entries", "analyses"}
+    assert {row["name"] for row in rows} == {
+        "questions",
+        "entries",
+        "analyses",
+        "theme_actions",
+        "schema_migrations",
+    }
 
 
 def test_analysis_needs_its_entry(tmp_path):
@@ -82,3 +97,26 @@ def test_building_the_app_does_not_create_the_file(tmp_path):
     path = tmp_path / "unused.db"
     create_app(settings=Settings(_env_file=None, provider="fake", db_path=str(path)))
     assert not path.exists()
+
+
+def test_file_from_before_migrations_is_upgraded(tmp_path):
+    path = str(tmp_path / "before.db")
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(BEFORE_MIGRATIONS + ONE_ENTRY)
+        db.execute(
+            "INSERT INTO analyses VALUES ('e1', ?)",
+            (make_entry().analysis.model_dump_json(),),
+        )
+        db.commit()
+    (entry,) = SQLiteRepository(path).list()
+    assert entry.id == "e1"
+    assert entry.risk is None
+    assert entry.analysis == make_entry().analysis
+
+
+def test_each_migration_runs_once(tmp_path):
+    path = str(tmp_path / "new.db")
+    connect(path).close()
+    with closing(connect(path)) as db:
+        names = [row["name"] for row in db.execute("SELECT name FROM schema_migrations")]
+    assert names == ["0001_initial.sql", "0002_risk_and_theme_actions.sql"]

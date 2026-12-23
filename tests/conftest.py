@@ -1,3 +1,6 @@
+import os
+
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -5,6 +8,7 @@ from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.providers import FakeProvider
 from depthmap.store import InMemoryRepository
+from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
 
@@ -14,6 +18,7 @@ def offline_env(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("VOYAGE_API_KEY", raising=False)
+    monkeypatch.delenv("DEPTHMAP_DATABASE_URL", raising=False)
     monkeypatch.setenv("DEPTHMAP_PROVIDER", "fake")
 
 
@@ -22,11 +27,25 @@ def settings():
     return Settings(_env_file=None, provider="fake")
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture
+def postgres_url():
+    url = os.environ.get("DEPTHMAP_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("DEPTHMAP_TEST_DATABASE_URL is not set")
+    # every test starts from an empty database, so the migrations run again each time
+    with psycopg.connect(url, autocommit=True) as db:
+        db.execute("DROP SCHEMA public CASCADE")
+        db.execute("CREATE SCHEMA public")
+    return url
+
+
+@pytest.fixture(params=["memory", "sqlite", "postgres"])
 def repo(request, tmp_path):
     if request.param == "memory":
         return InMemoryRepository()
-    return SQLiteRepository(str(tmp_path / "test.db"))
+    if request.param == "sqlite":
+        return SQLiteRepository(str(tmp_path / "test.db"))
+    return PostgresRepository(request.getfixturevalue("postgres_url"))
 
 
 @pytest.fixture

@@ -1,0 +1,17 @@
+# Render Blueprint: one web service built from the Dockerfile. The database is a Postgres outside
+# Render (Neon in DEPLOY.md). Render reads this file when you create a Blueprint from the repo.
+services:
+  - type: web
+    name: depthmap-api
+    runtime: docker
+    plan: free
+    # the Neon project is in AWS us-west-2, so every query stays in one region
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      # holds the database password, so Render asks for it instead of reading it from here
+      - key: DEPTHMAP_DATABASE_URL
+        sync: false
+      # the offline provider: a public URL with no login must not spend a real API key
+      - key: DEPTHMAP_PROVIDER
+        value: fake

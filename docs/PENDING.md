@@ -24,7 +24,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | --- | --- | --- | --- |
 | Risk stage validated on an external clinician-annotated set; sensitivity and specificity reported | P0 | open | No real-client text until done. So far there are only two synthetic sets in `tests/safety/`: the phrase lists flag all 44 risk sentences they were written around and 2 of 32 held-out ones. `python eval/run_safety.py --classifier` has not been run against a real model. |
 | Sycophancy hold-out set passes (no agreement with planted distortions) | P0 | open | Not built yet. |
-| Clinician-set emergency instructions configurable per client | P0 | open | `build_safe_response()` takes them as an argument. There is no setting or per-client storage behind it. |
+| Clinician-set emergency instructions configurable per client | P0 | in progress | `DEPTHMAP_EMERGENCY_INSTRUCTIONS` and `DEPTHMAP_REVIEW_LATENCY` set them for the whole app. There is no per-client storage behind them. |
 | Adverse-event log categories agreed with a clinician | P1 | open | |
 | Output validator word lists reviewed (advice, diagnosis, reassurance, praise) | P1 | open | The validator runs on every analysis since the placeholder list was added; the list itself is tracked under content placeholders. |
 
@@ -33,9 +33,9 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Item | Priority | Status | Notes |
 | --- | --- | --- | --- |
 | BAAs with hosting, embedding, and LLM providers (or self-hosted model) | P0 | open | Only providers that sign a BAA are usable in production. |
-| Encryption at rest with managed keys; TLS in transit | P0 | open | SQLite file is unencrypted now. |
+| Encryption at rest with managed keys; TLS in transit | P0 | open | The SQLite file is unencrypted. Postgres encryption depends on the host. |
 | Per-user auth, MFA for clinicians, least-privilege roles | P0 | open | No auth exists. |
-| Access log on every read of entry text | P0 | open | Audit table exists for risk events only. |
+| Access log on every read of entry text | P0 | open | No access log or audit table exists. |
 | Retention and deletion policy, configurable per clinician jurisdiction | P0 | open | Not researched; needs legal review. |
 | Separate revocable consents: clinician use, automated analysis, retention beyond care | P0 | open | Revocation must delete from the retrieval index. |
 | No third-party analytics or ad SDKs on any screen with entry text; verified by traffic capture | P0 | open | |
@@ -48,7 +48,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Item | Priority | Status | Notes |
 | --- | --- | --- | --- |
 | Retrieval evaluation with reported numbers (precision@k, recall@k, MRR) | P2 | open | V3.5. Engineering claim only. |
-| Per-theme extraction agreement against owner labels | P2 | open | V3.5. |
+| Per-theme extraction agreement against owner labels | P2 | in progress | V3.5. `python eval/run_themes.py` scores the themes `POST /entries` picks against `eval/themes.json`, per code and overall. The 25 answers are synthetic and their labels are placeholders the owner has not checked. It has only run on the offline keyword provider (precision 0.16, recall 0.14), which says nothing about the real model. Needs owner labels, then a `--real` run. |
 | Clinician perceived-accuracy study (about 20 clinicians; SUS, MARS, IUS) | P2 | open | Designed in V4.5, run later. |
 | Blinded model-vs-clinician analysis comparison | P2 | open | Later. |
 | Rumination check on the bank (R2T2 in pilot) | P2 | open | Later. |
@@ -68,15 +68,15 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Clinician report is a markdown export, not a UI | P2 | open | Fine for this project. |
 | Clinician actions (acknowledge, merge, retire themes) are API calls with no UI | P2 | open | |
 | Single-client assumption throughout | P1 | in progress | Every entry has a `client_id` (default `local`). The question history behind `GET /questions/next` and the list behind `GET /entries` are scoped by it. `GET /entries/{id}` still returns any client's entry to whoever has the id, the CLI always uses `local`, and nothing checks who is asking. Keep the retrieval index isolated per client when it is built. |
-| The risk check is not wired into the API, and its classifier has only run against a stub | P0 | open | `safety.screen()` is written and tested. `POST /entries` does not call it yet, so every entry still goes to the reflection model. The phrase lists alone miss most indirect wording, so the classifier has to be on for any real use; it has never run against the real model. |
+| The risk check's classifier has only run against a stub, and a flag has no clinician view | P0 | in progress | `POST /entries` and the CLI run `safety.screen()` on every answer before any analysis. A flagged answer is stored with its risk result, no analysis and no vector, and gets the fixed reply. The phrase lists alone miss most indirect wording, so the classifier has to be on for any real use; it is on by default only with the Anthropic provider and has never run against the real model. There is no triage list, resolve action, audit table or adverse-event log: a flag shows only in the entry's `risk` field. |
 | `questions` table is created but nothing fills it | P2 | open | The bank is still read from JSON and each entry keeps its own copy of the question text. Fill the table when questions can be turned on and off per client. |
-| No migration tool; tables are created if missing | P2 | open | A change to a column still means deleting `depthmap.db` by hand. A file whose `entries` table lacks a column the code uses, which covers every file from before analysis schema v2, is refused with one message that says to delete it: a 500 `old_schema` from the API, one line and an exit from the CLI. Only the column names of `entries` are compared. |
+| Old SQLite files from before analysis schema v2 are still refused | P2 | open | Numbered `.sql` files in `src/depthmap/migrations/` now run once each, for SQLite and Postgres, so a file from just before migrations is upgraded in place. A file whose `entries` table lacks a column the code uses, which covers every file from before analysis schema v2, is still refused with one message that says to delete it: a 500 `old_schema` from the API, one line and an exit from the CLI. |
 | Reflection length is checked in characters (40 to 1200), not as 2 to 4 sentences | P2 | open | Counting sentences breaks on quotes and abbreviations. |
 | The CLI does not ask for the client's own feeling word | P2 | open | Only `POST /entries` takes `client_emotion`. |
 | The output validator knows the answer and the shown entries as context | P1 | open | A date is allowed when the answer or an entry shown to the model contains it. A reply can refer to an earlier entry only by its date: wording such as "you said before" is still rejected, and nothing checks that what the reply says about a dated entry is true. Method detail under risk content is not checked; that waits for the risk stage. |
 | A reflection that quotes advice from the answer is rejected | P2 | open | The advice, diagnosis, reassurance and praise rules do not look at the answer, so quoting "you should" back fails the entry with a 502. The fake provider does not quote the answer, so this only happens with a real model. |
-| Retrieval is written but not wired in | P2 | open | Every answer stored through `POST /entries` or the CLI gets a vector, `retrieve()` ranks stored vectors by cosine similarity, and `analyze()` can show earlier entries to the model with their dates. `POST /entries` and the CLI do not call `retrieve()` yet, so no earlier entry reaches the prompt. The default embedding provider is the offline one, which matches shared words and not meaning. A hosted one exists (OpenAI or Voyage, used only when `DEPTHMAP_EMBEDDING_PROVIDER` names it) and has never been called against the real service. A stored vector does not record which provider made it, so vectors from two providers must not share a database file. Entries stored before vectors were added have none and are never retrieved. |
-| `map.compute()` has no route or table behind it | P2 | open | The function and its response models are written. `GET /map`, the `theme_actions` table and the clinician action routes are not. |
+| Offline retrieval counts shared words, and a hosted embedder has never been tried | P2 | in progress | Before each analysis, `POST /entries` and the CLI show the model up to 3 of the client's earlier entries, picked by cosine similarity. The default embedding provider is the offline one, which counts shared words, small ones such as "I" and "the" included, so offline two unrelated answers can pass the 0.3 threshold. A hosted one exists (OpenAI or Voyage, used only when `DEPTHMAP_EMBEDDING_PROVIDER` names it) and has never been called against the real service. A stored vector does not record which provider made it, so vectors from two providers must not share a database. Entries stored before vectors were added have none and are never retrieved. |
+| `map.compute()` has no route or table behind it | P2 | done | `GET /map` and `POST /map/actions` are wired, with a `theme_actions` table. Anyone who can reach the API can send an action. |
 | Map passages are the start of the answer, not the part about the theme | P2 | open | The analysis keeps no quote per theme, so a passage is the first 240 characters of the entry. |
 | Only one pair of codes is marked as opposites | P1 | open | `holding-back` and `naming-a-need`. Every other theme has no entries listed against it until a clinician defines more pairs in the codebook. |
 | Whether a question targets a code is a hand-made list | P1 | open | `targets` in the bank drives the prompted and unprompted counts on the Map. Nobody has checked it against real answers. |

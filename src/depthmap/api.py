@@ -4,14 +4,15 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from depthmap import __version__
-from depthmap.analysis import AnalysisParseError, AnalysisValidationError, analyze, problem_text
-from depthmap.codebook import load_codebook
+from depthmap.analysis import AnalysisParseError, AnalysisValidationError, problem_text
 from depthmap.config import Settings
 from depthmap.docs import add_docs_page
+from depthmap.map import MapResponse, ThemeAction, ThemeActionRequest, compute
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
     ClientId,
@@ -22,6 +23,7 @@ from depthmap.models import (
     Question,
     QuestionV2,
 )
+from depthmap.pipeline import Pipeline
 from depthmap.providers import (
     EmbeddingProvider,
     LLMProvider,
@@ -31,15 +33,16 @@ from depthmap.providers import (
     get_provider,
 )
 from depthmap.questions import load_bank
+from depthmap.safety import SafeResponse
 from depthmap.store import OldSchemaError, Repository, get_repository
-from depthmap.validator import load_rules
 
 logger = logging.getLogger(__name__)
 
 DESCRIPTION = (
     "Depth Map asks one reflective question at a time and stores each answer with an analysis "
     "of it: themes picked from a fixed codebook, tone, a short reflection and a follow-up "
-    "question. Entries are kept in a SQLite file."
+    "question. GET /map lists the themes that keep coming back. Entries are kept in a SQLite "
+    "file, or in PostgreSQL when DEPTHMAP_DATABASE_URL is set."
 )
 
 NOT_FOUND = {404: {"model": ErrorResponse}}
@@ -66,13 +69,18 @@ def create_app(
     if embedder is None:
         embedder = get_embedding_provider(settings)
     bank = load_bank(settings.question_bank)
-    codebook = load_codebook()
-    rules = load_rules()
+    pipeline = Pipeline(settings, provider, embedder, repo)
 
     app = FastAPI(
         title="Depth Map API", version=__version__, description=DESCRIPTION, docs_url=None
     )
     add_docs_page(app)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[origin.strip() for origin in settings.cors_origins.split(",")],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, error: StarletteHTTPException):
@@ -119,8 +127,11 @@ def create_app(
     # the routes are plain def, not async def, so FastAPI runs them in a worker thread
     # and the blocking model call does not hold up other requests
 
+    # a host's health check calls this, so it opens the database: a wrong URL or a database
+    # that is down fails here and not on the first real request
     @app.get("/health")
     def health() -> HealthResponse:
+        repo.ping()
         return HealthResponse(status="ok", version=__version__, provider=provider.name)
 
     @app.get("/questions")
@@ -140,31 +151,16 @@ def create_app(
         return question
 
     @app.post("/entries", status_code=201, responses=NOT_FOUND | ANALYSIS_FAILED)
-    def create_entry(body: CreateEntryRequest) -> Entry:
+    def create_entry(body: CreateEntryRequest) -> Entry | SafeResponse:
         question = bank.get(body.question_id)
         if question is None:
             raise HTTPException(404, "question not found")
-
-        analysis = analyze(
-            question.text, body.response, provider, codebook, rules, body.client_emotion
-        )
-        # nothing is stored unless the analysis succeeded
-        (embedding,) = embedder.embed([body.response])
-        entry = repo.add(
-            Entry(
-                client_id=body.client_id,
-                question_id=question.id,
-                question_text=question.text,
-                response=body.response,
-                analysis=analysis,
-                prompt_version=analysis.prompt_version,
-                codebook_version=analysis.codebook_version,
-                provider=provider.name,
-            ),
-            embedding,
-        )
-        logger.info("stored entry %s for question %s", entry.id, question.id)
-        return entry
+        reply = pipeline.submit(question, body.response, body.client_id, body.client_emotion)
+        if isinstance(reply, Entry):
+            logger.info("stored entry %s for question %s", reply.id, question.id)
+        else:
+            logger.info("an answer to question %s was flagged", question.id)
+        return reply
 
     @app.get("/entries")
     def list_entries(
@@ -178,6 +174,19 @@ def create_app(
         if entry is None:
             raise HTTPException(404, "entry not found")
         return entry
+
+    @app.get("/map")
+    def get_map(client_id: ClientId = DEFAULT_CLIENT_ID) -> MapResponse:
+        entries = repo.list(client_id, limit=None)
+        return compute(entries, repo.list_actions(client_id), pipeline.codebook, bank)
+
+    @app.post("/map/actions", status_code=201)
+    def add_theme_action(body: ThemeActionRequest) -> ThemeAction:
+        payload = body.model_dump(include={"into", "label", "entry_ids"}, exclude_none=True)
+        action = ThemeAction(
+            client_id=body.client_id, theme_id=body.theme_id, action=body.action, payload=payload
+        )
+        return repo.add_action(action)
 
     return app
 

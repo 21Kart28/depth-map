@@ -2,25 +2,32 @@
 # on Python before 3.14; this keeps the annotations from being evaluated there
 from __future__ import annotations
 
+import json
 from array import array
 from contextlib import closing
 from datetime import UTC
 
 from depthmap.db import connect
-from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry
+from depthmap.map import ThemeAction
+from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
-       e.prompt_version, e.codebook_version, e.provider, e.embedding, a.payload
-FROM entries e JOIN analyses a ON a.entry_id = e.id
+       e.prompt_version, e.codebook_version, e.provider, e.embedding, e.risk, a.payload
+FROM entries e LEFT JOIN analyses a ON a.entry_id = e.id
 """
 
 
 def to_entry(row) -> Entry:
     fields = dict(row)
     del fields["embedding"]
-    analysis = Analysis.model_validate_json(fields.pop("payload"))
-    return Entry(analysis=analysis, **fields)
+    # a flagged entry has no analyses row, and an entry from before the risk check has no risk
+    payload, risk = fields.pop("payload"), fields.pop("risk")
+    return Entry(
+        analysis=Analysis.model_validate_json(payload) if payload else None,
+        risk=RiskResult.model_validate_json(risk) if risk else None,
+        **fields,
+    )
 
 
 class SQLiteRepository:
@@ -33,8 +40,8 @@ class SQLiteRepository:
         with closing(connect(self.path)) as db, db:
             db.execute(
                 "INSERT INTO entries (id, client_id, question_id, question_text, response,"
-                " created_at, prompt_version, codebook_version, provider, embedding)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " created_at, prompt_version, codebook_version, provider, embedding, risk)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     entry.id,
                     entry.client_id,
@@ -48,12 +55,14 @@ class SQLiteRepository:
                     entry.provider,
                     # packed as float32, 4 bytes per number
                     None if embedding is None else array("f", embedding).tobytes(),
+                    entry.risk.model_dump_json() if entry.risk else None,
                 ),
             )
-            db.execute(
-                "INSERT INTO analyses (entry_id, payload) VALUES (?, ?)",
-                (entry.id, entry.analysis.model_dump_json()),
-            )
+            if entry.analysis is not None:
+                db.execute(
+                    "INSERT INTO analyses (entry_id, payload) VALUES (?, ?)",
+                    (entry.id, entry.analysis.model_dump_json()),
+                )
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -88,3 +97,30 @@ class SQLiteRepository:
                 (client_id,),
             ).fetchall()
         return [(to_entry(row), array("f", row["embedding"]).tolist()) for row in rows]
+
+    def add_action(self, action: ThemeAction) -> ThemeAction:
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "INSERT INTO theme_actions (client_id, theme_id, action, payload, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (
+                    action.client_id,
+                    action.theme_id,
+                    action.action,
+                    json.dumps(action.payload),
+                    action.created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+                ),
+            )
+        return action
+
+    def list_actions(self, client_id: str) -> list[ThemeAction]:
+        with closing(connect(self.path)) as db:
+            rows = db.execute(
+                "SELECT client_id, theme_id, action, payload, created_at FROM theme_actions"
+                " WHERE client_id = ? ORDER BY id",
+                (client_id,),
+            ).fetchall()
+        return [ThemeAction(**dict(row) | {"payload": json.loads(row["payload"])}) for row in rows]
+
+    def ping(self) -> None:
+        connect(self.path).close()

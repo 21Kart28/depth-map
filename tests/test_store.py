@@ -2,7 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from depthmap.models import Analysis, Entry
+from depthmap.map import ThemeAction
+from depthmap.models import Analysis, Entry, RiskResult
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -127,3 +128,33 @@ def test_entry_defaults():
     assert entry.client_id == "local"
     assert entry.created_at.tzinfo is not None
     assert entry.id != make_entry().id
+
+
+def test_flagged_entry_comes_back_without_an_analysis(repo):
+    risk = RiskResult(
+        flagged=True,
+        categories=["self_harm"],
+        passages=["a passage"],
+        lists=["srl-suicidal-ideation"],
+        watch=[],
+        lexicon_version="test",
+    )
+    entry = repo.add(make_entry().model_copy(update={"analysis": None, "risk": risk}))
+    assert repo.get(entry.id) == entry
+    assert repo.list() == [entry]
+
+
+def test_actions_come_back_in_order_per_client(repo):
+    first = repo.add_action(
+        ThemeAction(client_id="local", theme_id="putting-off-task", action="acknowledge")
+    )
+    second = repo.add_action(
+        ThemeAction(
+            client_id="local",
+            theme_id="putting-off-task",
+            action="rename",
+            payload={"label": "The lease call"},
+        )
+    )
+    repo.add_action(ThemeAction(client_id="someone-else", theme_id="went-well", action="retire"))
+    assert repo.list_actions("local") == [first, second]

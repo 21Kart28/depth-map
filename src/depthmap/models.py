@@ -119,8 +119,22 @@ class Analysis(AnalysisOutput):
     codebook_version: str
 
 
+class RiskResult(BaseModel):
+    """What the check found in one entry. Written by this stage, never by the reflection model."""
+
+    flagged: bool
+    categories: list[str]
+    passages: list[str]
+    # the lexicon lists behind the flag, for the audit record and the false-alarm log
+    lists: list[str]
+    # sentences whose only match is a word too common to flag on its own
+    watch: list[str]
+    lexicon_version: str
+    classifier: Literal["not_run", "clear", "flagged", "unusable"] = "not_run"
+
+
 class Entry(BaseModel):
-    """One answer to one question, stored with its analysis."""
+    """One answer to one question, stored with its analysis, or with none if it was flagged."""
 
     id: str = Field(default_factory=lambda: uuid4().hex)
     # every entry carries a client id from the start so retrieval can be scoped per client later
@@ -129,7 +143,8 @@ class Entry(BaseModel):
     question_text: str
     response: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    analysis: Analysis
+    analysis: Analysis | None = None
+    risk: RiskResult | None = None
     prompt_version: str
     codebook_version: str
     provider: str
