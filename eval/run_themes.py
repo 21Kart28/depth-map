@@ -2,6 +2,10 @@
 
     python eval/run_themes.py          the offline keyword provider
     python eval/run_themes.py --real   the provider in the settings (sends every answer to it)
+    python eval/run_themes.py --url https://...   a running API, whichever provider it has
+
+A running API stores the 25 answers. Their client ids start with smoke-, so its usage counts
+leave them out.
 
 The answers are synthetic and the labels are placeholders. The numbers say how the analysis does
 on these sentences and nothing about real entries.
@@ -10,9 +14,11 @@ on these sentences and nothing about real entries.
 import argparse
 import json
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
 from fastapi.testclient import TestClient
 
 from depthmap.api import create_app
@@ -67,15 +73,22 @@ def show(value: float | None) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--real", action="store_true")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--real", action="store_true")
+    target.add_argument("--url")
     args = parser.parse_args()
     # one log line per request would bury the table
     logging.disable(logging.INFO)
-    settings = Settings() if args.real else Settings(_env_file=None, provider="fake")
-    client = TestClient(create_app(settings, repo=InMemoryRepository()))
+    if args.url:
+        # a sleeping Render service takes about half a minute to answer
+        client = httpx.Client(base_url=args.url, timeout=120)
+    else:
+        settings = Settings() if args.real else Settings(_env_file=None, provider="fake")
+        client = TestClient(create_app(settings, repo=InMemoryRepository()))
     provider = client.get("/health").json()["provider"]
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    run = f"smoke-eval-{int(time.time())}"
     pairs = []
     not_scored = []
     for case in cases:
@@ -83,7 +96,7 @@ def main() -> None:
         body = {
             "question_id": case["question_id"],
             "response": case["text"],
-            "client_id": case["id"],
+            "client_id": f"{run}-{case['id']}",
         }
         reply = client.post("/entries", json=body).json()
         if "analysis" not in reply:
