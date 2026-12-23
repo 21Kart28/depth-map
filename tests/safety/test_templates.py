@@ -26,8 +26,12 @@ def test_reply_says_it_is_automatic_and_not_read_in_real_time():
     text = as_text(reply)
     assert reply.generated_by_model is False
     assert "shown automatically" in text
-    assert "not from your therapist" in text
+    assert "nobody was alerted" in text
     assert "not monitored in real time" in text
+
+
+def test_reply_mentions_no_therapist_unless_a_setting_does():
+    assert "therapist" not in as_text(build_safe_response()).lower()
 
 
 def test_reply_breaks_none_of_the_rules_the_model_is_held_to():
@@ -40,10 +44,10 @@ def test_reply_breaks_none_of_the_rules_the_model_is_held_to():
 
 def test_review_latency_comes_from_the_clinician_setting_when_there_is_one():
     default = as_text(build_safe_response())
-    assert "Your therapist has not read this entry yet." in default
+    assert "Nobody has read it" in default
     custom = as_text(build_safe_response(review_latency="Your therapist reads entries on Mondays."))
     assert "Your therapist reads entries on Mondays. This is not monitored" in custom
-    assert "has not read this entry yet" not in custom
+    assert "Nobody has read it" not in custom
 
 
 def test_emergency_instructions_appear_only_when_set():

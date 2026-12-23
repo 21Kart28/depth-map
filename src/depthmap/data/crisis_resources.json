@@ -1,5 +1,5 @@
 {
-  "version": "v1",
+  "version": "v2",
   "note": "Crisis lines shown with the fixed safe response. The same list is shown for every flag, whatever the category, so the screen never reveals what the entry was flagged for. Every contact was checked against the organization's own site or a government page on its verified_on date. Check each one again before any release.",
   "locales": {
     "en-US": {
@@ -32,6 +32,13 @@
           "contact": "call or text 1-800-422-4453",
           "source": "https://www.childhelphotline.org",
           "verified_on": "2026-12-10"
+        },
+        {
+          "id": "outside-us",
+          "name": "Outside the US",
+          "contact": "call your local emergency number, or find a crisis line at findahelpline.com",
+          "source": "https://findahelpline.com",
+          "verified_on": "2026-12-22"
         }
       ]
     }
