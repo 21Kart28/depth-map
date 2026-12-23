@@ -9,7 +9,7 @@ from datetime import UTC
 
 from depthmap.db import connect
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult, Usage
+from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, Feedback, RiskResult, Usage
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
@@ -121,6 +121,18 @@ class SQLiteRepository:
                 (client_id,),
             ).fetchall()
         return [ThemeAction(**dict(row) | {"payload": json.loads(row["payload"])}) for row in rows]
+
+    def add_feedback(self, feedback: Feedback) -> Feedback:
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "INSERT INTO feedback (client_id, text, created_at) VALUES (?, ?, ?)",
+                (
+                    feedback.client_id,
+                    feedback.text,
+                    feedback.created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+                ),
+            )
+        return feedback
 
     def usage(self) -> Usage:
         with closing(connect(self.path)) as db:

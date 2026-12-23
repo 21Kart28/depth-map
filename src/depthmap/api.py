@@ -19,6 +19,8 @@ from depthmap.models import (
     CreateEntryRequest,
     Entry,
     ErrorResponse,
+    Feedback,
+    FeedbackRequest,
     HealthResponse,
     Question,
     QuestionV2,
@@ -192,6 +194,10 @@ def create_app(
             client_id=body.client_id, theme_id=body.theme_id, action=body.action, payload=payload
         )
         return repo.add_action(action)
+
+    @app.post("/feedback", status_code=201)
+    def add_feedback(body: FeedbackRequest) -> Feedback:
+        return repo.add_feedback(Feedback(client_id=body.client_id, text=body.text))
 
     return app
 

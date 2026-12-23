@@ -169,6 +169,21 @@ class HealthResponse(BaseModel):
     provider: str
 
 
+class FeedbackRequest(BaseModel):
+    """Body of POST /feedback."""
+
+    client_id: ClientId = DEFAULT_CLIENT_ID
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class Feedback(BaseModel):
+    """What someone wrote about the app itself. Never analyzed."""
+
+    client_id: str
+    text: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
 class Usage(BaseModel):
     """Body of GET /usage. A session is one client_id with at least one answer."""
 

@@ -7,7 +7,7 @@ from typing import Protocol
 from depthmap.config import Settings
 from depthmap.db import OldSchemaError
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, Entry, Usage
+from depthmap.models import DEFAULT_CLIENT_ID, Entry, Feedback, Usage
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -39,6 +39,8 @@ class Repository(Protocol):
 
     def list_actions(self, client_id: str) -> list[ThemeAction]: ...
 
+    def add_feedback(self, feedback: Feedback) -> Feedback: ...
+
     def usage(self) -> Usage: ...
 
     def ping(self) -> None: ...
@@ -49,6 +51,7 @@ class InMemoryRepository:
         self._entries = []
         self._embeddings = {}
         self._actions = []
+        self._feedback = []
 
     def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
         self._entries.append(entry)
@@ -80,6 +83,10 @@ class InMemoryRepository:
 
     def list_actions(self, client_id: str) -> list[ThemeAction]:
         return [action for action in self._actions if action.client_id == client_id]
+
+    def add_feedback(self, feedback: Feedback) -> Feedback:
+        self._feedback.append(feedback)
+        return feedback
 
     def usage(self) -> Usage:
         clients = [e.client_id for e in self._entries if not e.client_id.startswith("smoke-")]

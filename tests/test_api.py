@@ -388,3 +388,11 @@ def test_browser_calls_are_allowed_from_the_listed_origins(repo):
         },
     )
     assert preflight.status_code == 200
+
+
+def test_feedback_is_stored_and_blank_feedback_is_422(client):
+    body = {"client_id": "a", "text": " The Map confused me. "}
+    reply = client.post("/feedback", json=body)
+    assert reply.status_code == 201
+    assert reply.json()["text"] == "The Map confused me."
+    assert client.post("/feedback", json={"text": "  "}).status_code == 422
