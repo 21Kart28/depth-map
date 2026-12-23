@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from test_store import NOW, make_entry
 
@@ -396,3 +397,27 @@ def test_feedback_is_stored_and_blank_feedback_is_422(client):
     assert reply.status_code == 201
     assert reply.json()["text"] == "The Map confused me."
     assert client.post("/feedback", json={"text": "  "}).status_code == 422
+
+
+@pytest.mark.parametrize("token", [None, ""])
+def test_admin_stats_is_404_without_a_token_in_the_settings(repo, token):
+    settings = Settings(_env_file=None, provider="fake", admin_token=token)
+    client = TestClient(create_app(settings=settings, repo=repo))
+    assert client.get("/admin/stats", headers={"Authorization": "Bearer "}).status_code == 404
+
+
+def test_admin_stats_needs_the_token(repo):
+    settings = Settings(_env_file=None, provider="fake", admin_token="test-token")
+    client = TestClient(create_app(settings=settings, repo=repo))
+    post_entry(client)
+    client.post("/feedback", json={"text": "The Map confused me."})
+
+    assert client.get("/admin/stats").status_code == 401
+    wrong = client.get("/admin/stats", headers={"Authorization": "Bearer nope"})
+    assert wrong.status_code == 401
+    reply = client.get("/admin/stats", headers={"Authorization": "Bearer test-token"})
+    assert reply.status_code == 200
+    body = reply.json()
+    assert (body["sessions"], body["answers"], body["feedback"]) == (1, 1, 1)
+    assert len(body["days"]) == 1
+    assert "The Map confused me." not in reply.text

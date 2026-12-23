@@ -191,6 +191,27 @@ class Usage(BaseModel):
     answers: int
 
 
+class DayCounts(BaseModel):
+    """One UTC day. Sessions are the clients that answered that day."""
+
+    day: str
+    sessions: int
+    answers: int
+    feedback: int
+
+
+class AdminStats(BaseModel):
+    """Body of GET /admin/stats.
+
+    sessions counts each client once, so it can be lower than the days added up.
+    """
+
+    sessions: int
+    answers: int
+    feedback: int
+    days: list[DayCounts]
+
+
 class ErrorResponse(BaseModel):
     """Body of every error reply."""
 

@@ -1,9 +1,9 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
 from depthmap.map import ThemeAction
-from depthmap.models import Analysis, Entry, RiskResult, Usage
+from depthmap.models import Analysis, DayCounts, Entry, Feedback, RiskResult, Usage
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -165,3 +165,20 @@ def test_usage_counts_clients_and_answers(repo):
     for client_id in ("a", "a", "b", "smoke-1766371200"):
         repo.add(make_entry(client_id=client_id))
     assert repo.usage() == Usage(sessions=2, answers=3)
+
+
+def test_usage_by_day(repo):
+    assert repo.usage_by_day() == []
+    late = datetime(2026, 1, 1, 23, 30, tzinfo=UTC)
+    # half past midnight on the 2nd in Berlin is still the 1st in UTC
+    berlin = datetime(2026, 1, 2, 0, 30, tzinfo=timezone(timedelta(hours=1)))
+    for client_id, at in (("a", late), ("a", berlin), ("b", late), ("a", NOW + timedelta(days=2))):
+        repo.add(make_entry(client_id=client_id, created_at=at))
+    repo.add(make_entry(client_id="smoke-1", created_at=NOW))
+    repo.add_feedback(Feedback(client_id="b", text="ok", created_at=NOW + timedelta(days=1)))
+    repo.add_feedback(Feedback(client_id="smoke-1", text="ok", created_at=NOW))
+    assert repo.usage_by_day() == [
+        DayCounts(day="2026-01-01", sessions=2, answers=3, feedback=0),
+        DayCounts(day="2026-01-02", sessions=0, answers=0, feedback=1),
+        DayCounts(day="2026-01-03", sessions=1, answers=1, feedback=0),
+    ]

@@ -1,8 +1,9 @@
 import logging
+import secrets
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -15,6 +16,7 @@ from depthmap.docs import add_docs_page
 from depthmap.map import MapResponse, ThemeAction, ThemeActionRequest, compute
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
+    AdminStats,
     ClientId,
     CreateEntryRequest,
     Entry,
@@ -50,6 +52,7 @@ DESCRIPTION = (
 
 NOT_FOUND = {404: {"model": ErrorResponse}}
 ANALYSIS_FAILED = {502: {"model": ErrorResponse}}
+TOKEN_NEEDED = {401: {"model": ErrorResponse}} | NOT_FOUND
 
 
 def error_response(status_code: int, error: str, detail: str) -> JSONResponse:
@@ -140,6 +143,22 @@ def create_app(
     @app.get("/usage")
     def get_usage() -> Usage:
         return repo.usage()
+
+    @app.get("/admin/stats", responses=TOKEN_NEEDED)
+    def admin_stats(authorization: Annotated[str, Header()] = "") -> AdminStats:
+        if not settings.admin_token:
+            raise HTTPException(404, "no admin token is set")
+        expected = f"Bearer {settings.admin_token.get_secret_value()}"
+        # compared as bytes: compare_digest refuses a str with letters outside ASCII
+        if not secrets.compare_digest(authorization.encode(), expected.encode()):
+            raise HTTPException(401, "wrong admin token")
+        usage, days = repo.usage(), repo.usage_by_day()
+        return AdminStats(
+            sessions=usage.sessions,
+            answers=usage.answers,
+            feedback=sum(day.feedback for day in days),
+            days=days,
+        )
 
     @app.get("/questions")
     def list_questions() -> list[Question] | list[QuestionV2]:

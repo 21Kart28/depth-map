@@ -9,12 +9,34 @@ from datetime import UTC
 
 from depthmap.db import connect
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, Feedback, RiskResult, Usage
+from depthmap.models import (
+    DEFAULT_CLIENT_ID,
+    Analysis,
+    DayCounts,
+    Entry,
+    Feedback,
+    RiskResult,
+    Usage,
+)
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
        e.prompt_version, e.codebook_version, e.provider, e.embedding, e.risk, a.payload
 FROM entries e LEFT JOIN analyses a ON a.entry_id = e.id
+"""
+
+USAGE_BY_DAY = """
+SELECT substr(created_at, 1, 10) AS day,
+       COUNT(DISTINCT answered_by) AS sessions,
+       COUNT(answered_by) AS answers,
+       COUNT(*) - COUNT(answered_by) AS feedback
+FROM (
+    SELECT created_at, client_id, client_id AS answered_by FROM entries
+    UNION ALL
+    SELECT created_at, client_id, NULL FROM feedback
+) AS sent
+WHERE client_id NOT LIKE 'smoke-%'
+GROUP BY day ORDER BY day
 """
 
 
@@ -141,6 +163,11 @@ class SQLiteRepository:
                 " FROM entries WHERE client_id NOT LIKE 'smoke-%'"
             ).fetchone()
         return Usage(**row)
+
+    def usage_by_day(self) -> list[DayCounts]:
+        with closing(connect(self.path)) as db:
+            rows = db.execute(USAGE_BY_DAY).fetchall()
+        return [DayCounts(**row) for row in rows]
 
     def ping(self) -> None:
         connect(self.path).close()
