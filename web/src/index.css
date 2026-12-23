@@ -10,6 +10,7 @@ main {
   max-width: 40rem;
   margin: 0 auto;
   padding: 2rem 1rem 4rem;
+  overflow-wrap: anywhere;
 }
 
 .note {
@@ -60,4 +61,33 @@ dt {
 
 dd {
   margin: 0 0 0.5rem;
+}
+
+summary {
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+ul {
+  padding-left: 1.25rem;
+}
+
+form {
+  margin-top: 1.5rem;
+}
+
+footer {
+  margin-top: 2rem;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 30rem) {
+  main {
+    padding-top: 1rem;
+  }
+
+  button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
 }
