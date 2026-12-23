@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { About } from "./About";
 import { AnalysisView } from "./AnalysisView";
 import {
   type Entry,
@@ -70,10 +71,7 @@ export function App() {
 
   return (
     <main>
-      <h1>Depth Map</h1>
-      <p className="note">
-        A demo with no login. Answers are stored on the server, so type made-up ones only.
-      </p>
+      <About />
       {question && !reply && (
         <form onSubmit={submit}>
           {question.framing && <p className="framing">{question.framing}</p>}
@@ -104,6 +102,10 @@ export function App() {
         </button>
       )}
       {map && <MapView map={map} />}
+      <footer>
+        <a href="https://github.com/21Kart28/depth-map/issues/new">Send feedback</a> as a GitHub
+        issue. Issues are public, so leave your answers out.
+      </footer>
     </main>
   );
 }

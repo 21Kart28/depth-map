@@ -49,6 +49,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   throw new Error("Something went wrong on the server. Try again in a minute.");
 }
 
+export function getHealth(): Promise<{ provider: string }> {
+  return call("/health");
+}
+
 export function getNextQuestion(clientId: string): Promise<Question> {
   return call(`/questions/next?client_id=${encodeURIComponent(clientId)}`);
 }

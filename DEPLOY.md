@@ -44,6 +44,6 @@ Open the API's address with `/usage` on the end. `sessions` is the number of bro
 
 ## Later
 
-- To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login.
+- To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login. The page then says by itself that answers go to Anthropic; check that the rest of "What is stored" in `web/src/About.tsx` is still true.
 - To move to another database, change `DEPTHMAP_DATABASE_URL` under **Environment**. The tables are made on the first request; the old entries stay in the old database.
 - Every push to the deployed branch redeploys the web service.
