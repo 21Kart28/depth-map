@@ -1,58 +1,98 @@
 # Depth Map
 
-A reflective-questioning tool in two parts. Depth asks specific, open questions and analyzes each answer: it picks themes from a fixed list in `src/depthmap/data/codebook.json`, reads the tone, and writes a short reflection and one follow-up question. Map lists the themes that recur across answers and links each one back to the entries it came from.
+Depth Map asks one specific question at a time, finds the themes in each answer, and shows which themes keep coming back over the weeks, with a link to every answer behind them.
+
+**Try it: https://depth-map-gray.vercel.app** (type made-up answers only). The free server sleeps when nobody is using it, so the first question can take about half a minute.
+
+The live copy runs on a keyword program instead of an AI model, because it has no login and anyone could spend the API key. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model.
+
+| A question | The reply and the Map |
+| --- | --- |
+| ![A question with an answer typed in](docs/images/question.jpg) | ![The themes found, and the Map listing one theme from four answers](docs/images/map.jpg) |
+
+The answers in the screenshots are made up.
+
+## How it works
+
+```mermaid
+flowchart TD
+    web["Web page<br>React, on Vercel"] -->|"POST /entries"| api["API<br>FastAPI, on Render"]
+    api --> screen{"Risk check"}
+    screen -->|flagged| fixed["Fixed reply<br>with crisis lines"]
+    screen -->|clear| earlier["Up to 3 similar<br>earlier answers"]
+    earlier --> model["Model or<br>keyword program"]
+    model --> rules["Wording rules:<br>no advice, no diagnosis"]
+    rules --> db[("Postgres<br>on Neon")]
+    fixed --> db
+    db -->|"GET /map"| map["Themes in 3 or more answers<br>over 14 or more days"]
+```
+
+- The risk check runs before anything else. A flagged answer never reaches the model that writes reflections, and its reply is fixed text.
+- The model picks themes only from a fixed list of 22 (`src/depthmap/data/codebook.json`), so the same theme has the same name every time and can be counted.
+- A reply that breaks the wording rules is asked for once more. A second failure is an error, and nothing is stored.
+- The Map only counts. Every theme on it lists the answers it came from.
+- Storage sits behind one interface with three versions: in memory, SQLite and Postgres. The same tests run on all three.
+
+## How the eval works
+
+`eval/themes.json` holds 25 made-up answers, each labeled with the themes it should get, 38 labels in all. `eval/run_themes.py` sends every answer through `POST /entries` and compares. Precision is the share of picked themes that were right, and recall is the share of labeled themes that were found.
+
+Run on 2026-12-22 against the live API at commit `9c06170`, with the keyword program and the labels in this repo: **precision 0.16 (5 of 32), recall 0.13 (5 of 38)**. The keyword program is a stand-in that matches words in a theme's name, so this is a baseline to compare a model with. The set has not been run on the real model.
+
+<details>
+<summary>Every theme</summary>
+
+| code | labeled | picked | right | precision | recall |
+| --- | --- | --- | --- | --- | --- |
+| holding-back | 3 | 5 | 1 | 0.20 | 0.33 |
+| seeking-reassurance | 2 | 0 | 0 | n/a | 0.00 |
+| withdrawing-after-conflict | 1 | 1 | 0 | 0.00 | 0.00 |
+| anticipating-rejection | 3 | 0 | 0 | n/a | 0.00 |
+| caretaking-at-cost | 1 | 1 | 0 | 0.00 | 0.00 |
+| wanting-acknowledgment | 1 | 0 | 0 | n/a | 0.00 |
+| putting-off-task | 1 | 0 | 0 | n/a | 0.00 |
+| distracting-from-feeling | 1 | 1 | 0 | 0.00 | 0.00 |
+| avoiding-person | 1 | 1 | 0 | 0.00 | 0.00 |
+| avoiding-decision | 1 | 0 | 0 | n/a | 0.00 |
+| replaying-conversation | 1 | 1 | 0 | 0.00 | 0.00 |
+| rehearsing-failure | 1 | 0 | 0 | n/a | 0.00 |
+| self-criticism-after-mistake | 1 | 2 | 0 | 0.00 | 0.00 |
+| friendships | 2 | 0 | 0 | n/a | 0.00 |
+| work-or-school | 4 | 4 | 1 | 0.25 | 0.25 |
+| routine-and-sleep | 1 | 1 | 0 | 0.00 | 0.00 |
+| activity-dropped-or-resumed | 2 | 1 | 0 | 0.00 | 0.00 |
+| wanting-change | 2 | 2 | 0 | 0.00 | 0.00 |
+| reasons-to-stay | 1 | 0 | 0 | n/a | 0.00 |
+| went-well | 4 | 7 | 2 | 0.29 | 0.50 |
+| own-contribution | 3 | 2 | 0 | 0.00 | 0.00 |
+| naming-a-need | 1 | 3 | 1 | 0.33 | 1.00 |
+| all codes (micro) | 38 | 32 | 5 | 0.16 | 0.13 |
+
+`n/a` means the theme was never picked.
+
+</details>
+
+## Known limits
+
+- The real model has not been scored, so there is no accuracy number for it.
+- The eval answers are synthetic. The labels were written for this project and no clinician has checked them. Most themes have one or two labels, too few to say anything about a single theme.
+- The risk check's phrase lists miss most indirect wording: 2 of 32 held-out risk sentences are flagged. The second check, a model call, is off on the live copy.
+- There is no login. Anyone who has a browser's random ID can read that browser's answers, and there is no way to delete them from the page.
+- Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
+
+`docs/PENDING.md` lists everything that would have to change before real use.
 
 ## Run it
 
-Needs Python 3.11+. An Anthropic API key is optional.
+Needs Python 3.11+. Without an API key it runs offline on the keyword program.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate             # PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-export ANTHROPIC_API_KEY=your-key     # PowerShell: $env:ANTHROPIC_API_KEY = "your-key"
-python -m depthmap
+python -m depthmap                    # in the terminal
+uvicorn depthmap.api:app              # or the API, on port 8000
+pytest
 ```
 
-To keep entries in PostgreSQL instead, start the database from `docker-compose.yml` and point `DEPTHMAP_DATABASE_URL` at it:
-
-```bash
-docker compose up -d db
-export DEPTHMAP_DATABASE_URL=postgresql://depthmap:depthmap@localhost:5432/depthmap
-```
-
-The tables are made, or brought up to date, the first time the app opens the database. Each file in `src/depthmap/migrations/sqlite/` or `src/depthmap/migrations/postgres/` runs once, in name order, and is recorded in a `schema_migrations` table. With `DEPTHMAP_TEST_DATABASE_URL=postgresql://depthmap:depthmap@localhost:5432/depthmap_test` set, `pytest` runs every storage test against Postgres as well; the compose file creates that database and the tests empty it. Without the variable those cases are skipped.
-
-To run the API and Postgres in containers instead, with Docker installed:
-
-```bash
-docker compose up --build
-python scripts/smoke.py
-```
-
-The API is then at `http://localhost:8000`. The smoke script checks it end to end: health, the next question, one clear and one flagged answer, the entry list and the Map. It uses only the standard library and takes another base URL as its argument. The container reads every setting from environment variables; `.env.example` lists them all. It uses the offline provider unless `ANTHROPIC_API_KEY` is set in the shell that runs `docker compose`. `DEPLOY.md` has the steps to put the same image on Render.
-
-The web app in `web/` (React, TypeScript, Vite) shows one question, sends the answer, and shows the analysis or the fixed reply, then the Map. With the API running and Node installed (CI uses Node 24):
-
-```bash
-cd web
-npm install
-npm run dev        # http://localhost:5173
-npm test
-```
-
-It calls the API at `VITE_API_URL`, `http://localhost:8000` unless `web/.env.local` says otherwise. Each browser keeps a random `client_id` in local storage, so it sees only its own entries.
-
-It asks one question at a time until you type `q`, each one after a framing sentence. Entries are saved in `depthmap.db`, a SQLite file in the folder you run it from (`DEPTHMAP_DB_PATH` moves it), so they are still there the next time you start it. The next question is the one you've answered least among those the rules allow: never two `disclosure` questions in a row, never two from the same domain in a row, and none marked `clinician_gated`. Ties go to whichever comes first in `src/depthmap/data/questions.v2.json`. Pass `--question-id well-01` (or any other id in that file) to start with a different question.
-
-The key can also go in a `.env` file in the folder you run it from. Without a key, or with `DEPTHMAP_PROVIDER=fake`, it runs offline on a fake provider that builds its reply from your answer; the first line it prints says which provider is active. `DEPTHMAP_MODEL` picks the model. `DEPTHMAP_QUESTION_BANK=v1` switches back to the first bank in `questions.json`, which has no framing sentences and only the least-answered rule.
-
-The same loop is available over HTTP:
-
-```bash
-uvicorn depthmap.api:app
-```
-
-`GET /questions/next` returns the next question (add `?client_id=...` to pick for another client). `POST /entries` takes `{"question_id": "...", "response": "..."}` and returns the stored entry with its analysis. Two more fields are optional: `client_id`, and `client_emotion`, the person's own word for how they felt, which is stored as given and never written by the model. `GET /entries` lists one client's entries newest first (the same `?client_id=...`). `GET /usage` returns two numbers, how many clients have answered and how many answers there are, without the smoke script's. `POST /feedback` stores a note about the app itself. `GET /admin/stats` gives sessions, answers and feedback per day to whoever sends the token in `DEPTHMAP_ADMIN_TOKEN`. Every answer goes through a risk check before anything else: the phrase lists in `src/depthmap/data/lexicon.json`, then a separate model call that is on with the Anthropic provider and off with the fake one (`DEPTHMAP_RISK_CLASSIFIER` overrides that). A flagged answer is never analyzed. It is stored with what the check found, and the reply is the fixed text in `safe_response.json` with the crisis lines in `crisis_resources.json`; `DEPTHMAP_REVIEW_LATENCY` and `DEPTHMAP_EMERGENCY_INSTRUCTIONS` fill in the two parts a clinician sets. Before an analysis is stored, its wording is checked against the patterns in `src/depthmap/data/banned_terms.json` (advice, diagnosis words, reassurance, praise, dates that are not in the answer); if a reply fails, the model is asked once more, and a second failure returns a 502. Each stored answer also gets a vector, a list of numbers used to compare answers, made offline from its words unless `DEPTHMAP_EMBEDDING_PROVIDER` names a hosted service. Before a new answer is analyzed, the model is shown up to `DEPTHMAP_RETRIEVAL_K` (3) of the same client's earlier answers, with their dates, picked by cosine similarity of the vectors and only when it is at least `DEPTHMAP_RETRIEVAL_THRESHOLD` (0.3). `GET /map` (or `python -m depthmap --map`) lists the themes that came up in at least 3 of a client's entries spanning at least 14 days, each with its entries and the first part of each answer. `POST /map/actions` records what a clinician did to a theme (`acknowledge`, `merge`, `rename`, `retire` or `add`), and the Map replays those actions in order. A browser may call the API only from the addresses in `DEPTHMAP_CORS_ORIGINS`, comma separated, which is `http://localhost:5173` (the web app's dev server) by default. The interactive docs are at `http://127.0.0.1:8000/docs`. The server reads and writes the same `depthmap.db`.
-
-`python eval/run_themes.py` sends the 25 answers in `eval/themes.json` through `POST /entries` and compares the themes it picks with hand labels, code by code and over all codes. The answers are synthetic, and the labels are placeholders written by the author; no clinician has checked them. With the offline keyword provider, 5 of its 32 picks match a label and it finds 5 of the 37 labeled themes: precision 0.16 and recall 0.14. That provider picks a code only when a word from the code's id is in the answer, and picks one anyway when none is, so these numbers say nothing about the real model. `--real` runs the same set through the provider in the settings; that has not been done.
+`docs/RUNNING.md` covers the API, the web app, Postgres, Docker and every setting. `DEPLOY.md` has the hosting steps.
