@@ -1,10 +1,12 @@
-"""What the evals share when they run on the real model: the settings check and the result file."""
+"""What the evals share when they run on a real model: the settings, the result file, the calls."""
 
+import hashlib
 import subprocess
 from datetime import datetime
 from pathlib import Path
 
 from depthmap.config import Settings
+from depthmap.models import StepStats
 
 RESULTS = Path(__file__).with_name("results")
 
@@ -13,8 +15,28 @@ def real_settings() -> Settings:
     """The app's own settings, or a stop with a message when they would pick the offline program."""
     settings = Settings()
     if settings.provider == "fake":
-        raise SystemExit("this run needs the real model: set ANTHROPIC_API_KEY first")
+        raise SystemExit(
+            "this run needs a real model: set ANTHROPIC_API_KEY, or DEPTHMAP_PROVIDER=local"
+        )
     return settings
+
+
+def prompt_label(name: str, version: str, prompt: str) -> str:
+    """A prompt's version and a short hash of its text, so a changed word shows as a new prompt."""
+    return f"{name} {version} {hashlib.sha256(prompt.encode()).hexdigest()[:8]}"
+
+
+def call_table(stats: list[StepStats]) -> list[str]:
+    lines = [
+        "| step | calls | failed | asked again | median s | 95% within | tokens in | tokens out |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for s in stats:
+        lines.append(
+            f"| {s.step} | {s.calls} | {s.failed} | {s.asked_again} | {s.median_seconds:.1f} "
+            f"| {s.p95_seconds:.1f} | {s.input_tokens} | {s.output_tokens} |"
+        )
+    return lines
 
 
 def save(name: str, model: str, prompts: str, text: str) -> Path:

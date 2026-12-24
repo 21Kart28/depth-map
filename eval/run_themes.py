@@ -21,14 +21,15 @@ from pathlib import Path
 
 import httpx
 from fastapi.testclient import TestClient
-from real_run import real_settings, save
+from real_run import call_table, prompt_label, real_settings, save
 
 from depthmap.api import create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
-from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
-from depthmap.safety.classifier import RISK_PROMPT_VERSION
+from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION, build_system_prompt
+from depthmap.safety.classifier import RISK_PROMPT, RISK_PROMPT_VERSION
 from depthmap.store import InMemoryRepository
+from depthmap.trace import summarize
 
 CASES = Path(__file__).with_name("themes.json")
 
@@ -88,7 +89,8 @@ def main() -> None:
         client = httpx.Client(base_url=args.url, timeout=120)
     else:
         settings = real_settings() if args.real else Settings(_env_file=None, provider="fake")
-        client = TestClient(create_app(settings, repo=InMemoryRepository()))
+        repo = InMemoryRepository()
+        client = TestClient(create_app(settings, repo=repo))
     provider = client.get("/health").json()["provider"]
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
@@ -104,12 +106,13 @@ def main() -> None:
         }
         reply = client.post("/entries", json=body).json()
         if "analysis" not in reply:
-            not_scored.append(f"{case['id']} ({reply.get('error', 'flagged')})")
+            why = f"{reply['error']}: {reply['detail']}" if "error" in reply else "flagged as risk"
+            not_scored.append(f"- {case['id']}: {why}")
             continue
         pairs.append((set(case["themes"]), set(reply["analysis"]["themes"])))
 
     if not pairs:
-        raise SystemExit(f"no answer was scored, nothing saved: {', '.join(not_scored)}")
+        raise SystemExit("no answer was scored, nothing saved")
     per_code, total = score(pairs, load_codebook().active_ids())
     lines = [
         f"## Theme agreement: {provider} provider, {len(pairs)} of {len(cases)} answers",
@@ -123,13 +126,17 @@ def main() -> None:
             f"| {code} | {labeled} | {picked} | {c.right} | {show(c.precision)} "
             f"| {show(c.recall)} |"
         )
-    lines += ["", f"Not scored: {', '.join(not_scored) or 'none'}"]
+    lines += ["", "Not scored:", *(not_scored or ["none"])]
+    if not args.url:
+        lines += ["", *call_table(summarize(repo.list_model_calls(limit=1000)))]
     text = "\n".join(lines)
     print(text)
     if args.real:
-        prompts = f"analysis {ANALYSIS_PROMPT_VERSION}"
+        prompts = prompt_label(
+            "analysis", ANALYSIS_PROMPT_VERSION, build_system_prompt(load_codebook())
+        )
         if settings.risk_classifier:
-            prompts += f", risk check {RISK_PROMPT_VERSION}"
+            prompts += ", " + prompt_label("risk check", RISK_PROMPT_VERSION, RISK_PROMPT)
         print(f"\nsaved {save('themes', settings.model, prompts, text)}")
 
 

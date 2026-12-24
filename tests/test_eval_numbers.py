@@ -1,0 +1,20 @@
+"""The scores the README gives. A change that moves one, up or down, has to change it here too."""
+
+import json
+
+import numpy as np
+from run_retrieval import CASES, WORDS, look_up, pick_threshold, recall, reciprocal_rank, shown
+
+from depthmap.config import Settings
+
+
+def test_lookup_by_shared_words():
+    # the development people only: the held-out ones are scored once, not on every push
+    lookups = look_up(json.loads(CASES.read_text(encoding="utf-8"))["dev"])
+    some = [lookup for lookup in lookups if lookup.relevant]
+    recalls = [recall(shown(lookup, WORDS), lookup.relevant) for lookup in some]
+    ranks = [reciprocal_rank(shown(lookup, WORDS), lookup.relevant) for lookup in some]
+    assert len(some) == 47
+    assert round(float(np.mean(recalls)), 2) == 0.48
+    assert round(float(np.mean(ranks)), 2) == 0.51
+    assert pick_threshold(lookups, WORDS) == Settings(_env_file=None).retrieval_threshold
