@@ -52,7 +52,7 @@ flowchart TD
 - A reply that breaks the wording rules is asked for once more. A second failure is an error, and nothing is stored.
 - The Map only counts. Every theme on it lists the answers it came from.
 - Each model call leaves a record of its seconds, tokens and outcome, never its text. `GET /admin/stats` sums them up.
-- Three limits keep one visitor from using up the model for everyone. A flagged answer gets the crisis lines whatever the limits say.
+- Three limits keep one visitor from using up the model for everyone. An answer the phrase lists flag gets the crisis lines whatever the limits say.
 - Storage sits behind one interface with three versions: in memory, SQLite and Postgres. The same tests run on all three.
 
 ## Known limits
