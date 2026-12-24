@@ -12,14 +12,17 @@ The live copy runs on a keyword program instead of an AI model, because it has n
 
 The Map needs answers at least 14 days apart, so a first visit shows an example. Its answers and their themes were written by hand (`scripts/example_map.py`); the counts and dates come from the same `compute()` the API uses.
 
-Results so far, all on made-up text and all from the offline keyword program. The real model has not been scored.
+Results so far. The real model has not been scored.
 
-| what | result |
-| --- | --- |
-| Picking themes, 25 labeled answers | precision 0.16, recall 0.13 |
-| Risk check, published phrase lists | caught 11 of 44 direct sentences, 0 of 32 indirect ones |
-| Risk check, with this project's own lists added | caught 2 of the 32 indirect ones (the lists were written around the direct ones) |
-| Finding related earlier answers, 16 lookups | recall@3 0.23; 3 picked at random average 0.17 |
+| what | scored on | result |
+| --- | --- | --- |
+| Finding related earlier answers, by meaning (a small model that runs offline) | 61 lookups, 4 held-out made-up people | recall@3 0.72 |
+| The same, by shared words (the default) | the same | recall@3 0.39; 3 picked at random average 0.15 |
+| Risk check, phrase lists | 153 held-out Reddit users, real posts | caught 81 of 91 at risk, and flagged 41 of the 62 others |
+| Risk check, phrase lists | 56 made-up sentences, indirect wording | caught 2 of 32, and flagged 2 of the 24 others |
+| Picking themes, keyword program | 25 made-up answers | precision 0.16, recall 0.13 |
+
+The risk check is the weak part: on the Reddit users it does no better than flagging everyone.
 
 ## How it works
 
@@ -28,7 +31,7 @@ flowchart TD
     web["Web page<br>React, on Vercel"] -->|"POST /entries"| api["API<br>FastAPI, on Render"]
     api --> screen{"Risk check"}
     screen -->|flagged| fixed["Fixed reply<br>with crisis lines"]
-    screen -->|clear| earlier["Up to 3 earlier answers<br>with the most shared words"]
+    screen -->|clear| earlier["Up to 3 related<br>earlier answers"]
     earlier --> model["Model or<br>keyword program"]
     model --> rules["Wording rules:<br>no advice, no diagnosis"]
     rules --> db[("Postgres<br>on Neon")]
@@ -85,29 +88,43 @@ Run on 2026-12-22 against the live API at commit `9c06170`, with the keyword pro
 
 ### Earlier answers
 
-Before each analysis the app looks up to 3 of the same person's earlier answers to show the model. Offline it compares the words two answers share and knows nothing about meaning. `eval/run_retrieval.py` checks that lookup on 32 made-up answers in `eval/retrieval.json`. 22 of them are looked up against the ones before them: 16 have an earlier answer about the same ongoing situation and 6 have none.
+Before each analysis the app looks up to 3 of the same person's earlier answers to show the model. `eval/run_retrieval.py` checks that lookup on the answers of 7 made-up people. Every choice was made on 3 of them: the methods, their settings, and the score an answer needs to be shown. The other 4 were scored once, after that.
 
-| shown to the model | recall@3 | precision@3 | MRR@3 | shown something when nothing was relevant |
+| the 3 shown, held-out people | recall@3 | MRR@3 |
+| --- | --- | --- |
+| by meaning, all-MiniLM-L6-v2 on this machine (optional) | 0.72 (0.63 to 0.81) | 0.78 (0.67 to 0.88) |
+| by shared words, rare ones count more (the default) | 0.39 (0.28 to 0.50) | 0.35 (0.24 to 0.46) |
+| by shared words, all counting the same | 0.26 (0.15 to 0.37) | 0.24 (0.14 to 0.36) |
+| by shared words, hashed into 64 counts (used until December 2026) | 0.18 (0.09 to 0.28) | 0.17 (0.08 to 0.28) |
+| 3 at random, on average | 0.15 | |
+
+Recall@3 is the share of the relevant answers that made it into the 3 shown. MRR@3 is 1 when the first answer shown is relevant, 1/2 when it is the second, 1/3 when it is the third, and 0 when none is. The brackets are 95% intervals. They come from drawing whole situations again and again, because two answers about the same situation tend to be found or missed together.
+
+- Meaning beats shared words by 0.33 (0.21 to 0.46). For "The radiator is warm again", the model finds "The heater in my flat stopped working on Monday", and shared words do not.
+- Neither knows when to stay quiet. In 35 lookups nothing earlier was relevant, and shared words showed something in all 35, meaning in 30.
+- All 7 people come from one project and tell similar stories, such as a broken heater or a dentist visit. The intervals say how the numbers move with other situations like these, not with other people. Every scored lookup had at least 10 earlier answers to choose from, so a new user is not measured.
+
+### Risk check
+
+The phrase lists run first on every answer. Two scripts compare them with a small trained model (TF-IDF and logistic regression) that is not in the app. `eval/run_risk_baseline.py` trains it on 86 made-up sentences and scores 56 others. `eval/cssrs.py` does the same on real posts, the public [Reddit C-SSRS dataset](https://zenodo.org/records/2667859): 347 users to train on and 153 others to score.
+
+| | made-up, risky caught | made-up, false alarms | Reddit, at risk caught | Reddit, false alarms |
 | --- | --- | --- | --- | --- |
-| most shared words (the app) | 0.23 | 0.15 | 0.31 | 6 of 6 |
-| the 3 newest | 0.03 | 0.02 | 0.03 | 6 of 6 |
-| best possible | 0.98 | 0.58 | 1.00 | 0 of 6 |
+| published Suicide Risk Lexicon | 0 of 32 | 2 of 24 | 79 of 91 | 38 of 62 |
+| the app's phrase lists | 2 of 32 | 2 of 24 | 81 of 91 | 41 of 62 |
+| trained model | 31 of 32 | 16 of 24 | 88 of 91 | 51 of 62 |
+| the same model, given only small words | 29 of 32 | 13 of 24 | 86 of 91 | 42 of 62 |
 
-Recall@3 is the share of the relevant answers that made it into the 3 shown, and precision@3 is the share of the 3 places that held a relevant one. MRR@3 is 1 when the first answer shown is relevant, 1/2 when it is the second, 1/3 when it is the third, and 0 when none is.
-
-Picking 3 at random averages recall@3 0.17, and on only 16 lookups it does as well as the app about one time in five, so this does not show that the lookup beats chance. The 3 newest do badly partly because this set rarely puts two answers about one situation close together. The similarity threshold of 0.3 lets through 89% of all pairs here (441 of 496), and 99% (297 of 300) of the pairs in the theme set, so it filters out almost nothing: words like "I" and "the" are enough to pass it.
+- The trained model catches more by flagging more. F2 is one score for both kinds of mistake, and it counts a miss as worse than a false alarm. On Reddit the model gets 0.87 (0.84 to 0.90), and flagging everyone gets 0.88.
+- It learned writing style more than risk. Given only words like "been", "again" and "me", it does about as well.
+- The phrase lists look better on Reddit because each user is judged on about 31 posts at once, and one matching phrase in any of them is enough. The app judges one answer at a time.
+- The made-up sentences were written as wording the lists had not been tuned for, which counts against the lists.
 
 ## Known limits
 
 - The real model has not been scored, so there is no accuracy number for it.
 - The eval answers are synthetic. Their labels were written for this project and no clinician has checked them. Most themes have one or two labels, too few to say anything about a single theme.
-- The risk check's phrase lists miss most indirect wording. The table has the counts from `eval/run_safety.py`, on made-up sentences. The project's own lists were written around the direct ones, so 44 of 44 says nothing about new wording. The published lexicon has no lists for harm to others or acute incapacity, which are 18 of the 44; it catches 11 of the other 26. The second check, a model call, is off on the live copy and has not been measured.
-
-  | phrase lists | direct sentences | held-out indirect sentences |
-  | --- | --- | --- |
-  | published Suicide Risk Lexicon only (`--published`) | 11 of 44 | 0 of 32 |
-  | with the lists written for this project | 44 of 44 | 2 of 32 |
-
+- The risk check's phrase lists miss most indirect wording (2 of 32). They catch 44 of 44 direct sentences, but the project's own lists were written around those, so that says nothing about new wording. The second check, a model call, is off on the live copy and has not been measured.
 - There is no login. Anyone who has a browser's random ID can read that browser's answers, and there is no way to delete them from the page.
 - Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
 
