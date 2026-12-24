@@ -6,11 +6,20 @@ Depth Map asks one specific question at a time, finds the themes in each answer,
 
 The live copy runs on a keyword program instead of an AI model, because it has no login and anyone could spend the API key. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model.
 
-| A question | The Map |
+| The Map | A question |
 | --- | --- |
-| ![A question with an answer typed in](docs/images/question.jpg) | ![The Map: three themes, each with its answers as dots on a shared timeline](docs/images/map.jpg) |
+| ![The Map: three themes, each with its answers as dots on a shared timeline](docs/images/map.jpg) | ![A question with an answer typed in](docs/images/question.jpg) |
 
 The Map needs answers at least 14 days apart, so a first visit shows an example. Its answers and their themes were written by hand (`scripts/example_map.py`); the counts and dates come from the same `compute()` the API uses.
+
+Results so far, all on made-up text and all from the offline keyword program. The real model has not been scored.
+
+| what | result |
+| --- | --- |
+| Picking themes, 25 labeled answers | precision 0.16, recall 0.13 |
+| Risk check, published phrase lists | caught 11 of 44 direct sentences, 0 of 32 indirect ones |
+| Risk check, with this project's own lists added | caught 2 of the 32 indirect ones (the lists were written around the direct ones) |
+| Finding related earlier answers, 16 lookups | recall@3 0.23; 3 picked at random average 0.17 |
 
 ## How it works
 
@@ -19,7 +28,7 @@ flowchart TD
     web["Web page<br>React, on Vercel"] -->|"POST /entries"| api["API<br>FastAPI, on Render"]
     api --> screen{"Risk check"}
     screen -->|flagged| fixed["Fixed reply<br>with crisis lines"]
-    screen -->|clear| earlier["Up to 3 similar<br>earlier answers"]
+    screen -->|clear| earlier["Up to 3 earlier answers<br>with the most shared words"]
     earlier --> model["Model or<br>keyword program"]
     model --> rules["Wording rules:<br>no advice, no diagnosis"]
     rules --> db[("Postgres<br>on Neon")]
@@ -33,7 +42,9 @@ flowchart TD
 - The Map only counts. Every theme on it lists the answers it came from.
 - Storage sits behind one interface with three versions: in memory, SQLite and Postgres. The same tests run on all three.
 
-## How the eval works
+## How the evals work
+
+### Themes
 
 `eval/themes.json` holds 25 made-up answers, each labeled with the themes it should get, 38 labels in all. `eval/run_themes.py` sends every answer through `POST /entries` and compares. Precision is the share of picked themes that were right, and recall is the share of labeled themes that were found.
 
@@ -72,10 +83,24 @@ Run on 2026-12-22 against the live API at commit `9c06170`, with the keyword pro
 
 </details>
 
+### Earlier answers
+
+Before each analysis the app looks up to 3 of the same person's earlier answers to show the model. Offline it compares the words two answers share and knows nothing about meaning. `eval/run_retrieval.py` checks that lookup on 32 made-up answers in `eval/retrieval.json`. 22 of them are looked up against the ones before them: 16 have an earlier answer about the same ongoing situation and 6 have none.
+
+| shown to the model | recall@3 | precision@3 | MRR@3 | shown something when nothing was relevant |
+| --- | --- | --- | --- | --- |
+| most shared words (the app) | 0.23 | 0.15 | 0.31 | 6 of 6 |
+| the 3 newest | 0.03 | 0.02 | 0.03 | 6 of 6 |
+| best possible | 0.98 | 0.58 | 1.00 | 0 of 6 |
+
+Recall@3 is the share of the relevant answers that made it into the 3 shown, and precision@3 is the share of the 3 places that held a relevant one. MRR@3 is 1 when the first answer shown is relevant, 1/2 when it is the second, 1/3 when it is the third, and 0 when none is.
+
+Picking 3 at random averages recall@3 0.17, and on only 16 lookups it does as well as the app about one time in five, so this does not show that the lookup beats chance. The 3 newest do badly partly because this set rarely puts two answers about one situation close together. The similarity threshold of 0.3 lets through 89% of all pairs here (441 of 496), and 99% (297 of 300) of the pairs in the theme set, so it filters out almost nothing: words like "I" and "the" are enough to pass it.
+
 ## Known limits
 
 - The real model has not been scored, so there is no accuracy number for it.
-- The eval answers are synthetic. The labels were written for this project and no clinician has checked them. Most themes have one or two labels, too few to say anything about a single theme.
+- The eval answers are synthetic. Their labels were written for this project and no clinician has checked them. Most themes have one or two labels, too few to say anything about a single theme.
 - The risk check's phrase lists miss most indirect wording. The table has the counts from `eval/run_safety.py`, on made-up sentences. The project's own lists were written around the direct ones, so 44 of 44 says nothing about new wording. The published lexicon has no lists for harm to others or acute incapacity, which are 18 of the 44; it catches 11 of the other 26. The second check, a model call, is off on the live copy and has not been measured.
 
   | phrase lists | direct sentences | held-out indirect sentences |
