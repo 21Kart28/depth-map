@@ -10,7 +10,7 @@ from typing import Protocol
 from depthmap.config import Settings
 from depthmap.db import OldSchemaError
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, DayCounts, Entry, Feedback, Usage
+from depthmap.models import DEFAULT_CLIENT_ID, DayCounts, Entry, Feedback, ModelCall, Usage
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -29,6 +29,7 @@ class Repository(Protocol):
     first, with feedback. Both leave out the smoke script's own.
     claim_model_answer() counts one answer against a day's limit and returns False once the
     limit is used up.
+    list_model_calls() is newest first.
     ping() raises if the database cannot be reached.
     """
 
@@ -61,6 +62,10 @@ class Repository(Protocol):
 
     def claim_model_answer(self, day: str, limit: int) -> bool: ...
 
+    def add_model_calls(self, calls: list[ModelCall]) -> None: ...
+
+    def list_model_calls(self, limit: int) -> list[ModelCall]: ...
+
     def ping(self) -> None: ...
 
 
@@ -70,6 +75,7 @@ class InMemoryRepository:
         self._embeddings = {}
         self._actions = []
         self._feedback = []
+        self._model_calls = []
         self._model_use = defaultdict(int)
         self._model_use_lock = Lock()
 
@@ -146,6 +152,12 @@ class InMemoryRepository:
                 return False
             self._model_use[day] += 1
             return True
+
+    def add_model_calls(self, calls: list[ModelCall]) -> None:
+        self._model_calls.extend(calls)
+
+    def list_model_calls(self, limit: int) -> list[ModelCall]:
+        return self._model_calls[::-1][:limit]
 
     def ping(self) -> None:
         pass

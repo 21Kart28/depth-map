@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from depthmap.map import ThemeAction
-from depthmap.models import Analysis, DayCounts, Entry, Feedback, RiskResult, Usage
+from depthmap.models import Analysis, DayCounts, Entry, Feedback, ModelCall, RiskResult, Usage
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -130,6 +130,27 @@ def test_question_history_ignores_other_clients(repo):
     repo.add(make_entry("desire-01", client_id="someone-else"))
     repo.add(make_entry("avoidance-01"))
     assert repo.question_history("local") == ["avoidance-01", "avoidance-01"]
+
+
+def make_call(**changes):
+    call = {
+        "answer_id": "e1",
+        "step": "AnalysisOutput",
+        "model": "m",
+        "created_at": NOW,
+        "seconds": 1.5,
+        "input_tokens": 1000,
+        "output_tokens": 200,
+        "outcome": "replied",
+    }
+    return ModelCall(**call | changes)
+
+
+def test_model_calls_come_back_newest_first(repo):
+    first, second, third = (make_call(answer_id=name) for name in "abc")
+    repo.add_model_calls([first, second])
+    repo.add_model_calls([third])
+    assert repo.list_model_calls(limit=2) == [third, second]
 
 
 def test_entry_defaults():

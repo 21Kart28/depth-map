@@ -1,5 +1,6 @@
 """One answer from start to finish: the risk check, retrieval, the analysis, then storage."""
 
+import logging
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from threading import Lock
@@ -7,7 +8,7 @@ from threading import Lock
 from depthmap.analysis import analyze
 from depthmap.codebook import Codebook, load_codebook
 from depthmap.config import Settings
-from depthmap.models import DEFAULT_CLIENT_ID, Entry, Question, QuestionV2
+from depthmap.models import DEFAULT_CLIENT_ID, Entry, ModelCall, Question, QuestionV2
 from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
 from depthmap.providers import EmbeddingProvider, LLMProvider
 from depthmap.retrieval import best, vector_scores, word_scores
@@ -20,7 +21,10 @@ from depthmap.safety import (
     screen,
 )
 from depthmap.store import Repository
+from depthmap.trace import TracedProvider
 from depthmap.validator import Rule, load_rules
+
+logger = logging.getLogger(__name__)
 
 # every lookup reads these answers word by word, so thousands sent under one client id would
 # slow the server down for everyone
@@ -77,34 +81,51 @@ class Pipeline:
         ):
             raise DailyLimitReached
 
-        classifier = self.provider if self.settings.risk_classifier else None
-        risk = screen(response, self.lexicon, classifier)
         entry = Entry(
             client_id=client_id,
             question_id=question.id,
             question_text=question.text,
             response=response,
-            risk=risk,
             prompt_version=ANALYSIS_PROMPT_VERSION,
             codebook_version=self.codebook.version,
             provider=self.provider.name,
         )
-        if risk.flagged:
+        provider = TracedProvider(self.provider, entry.id)
+        try:
+            return self._answer(entry, provider, client_emotion)
+        finally:
+            self._save_calls(provider.calls)
+
+    def _answer(
+        self, entry: Entry, provider: LLMProvider, client_emotion: str | None
+    ) -> Entry | SafeResponse:
+        classifier = provider if self.settings.risk_classifier else None
+        entry.risk = screen(entry.response, self.lexicon, classifier)
+        if entry.risk.flagged:
             # stored with no analysis and no vector, so no model and no later prompt sees it
             self.repo.add(entry)
             return self.safe_response
 
-        embedding = self.embedder.embed([response])[0] if self.embedder else None
+        embedding = self.embedder.embed([entry.response])[0] if self.embedder else None
         entry.analysis = analyze(
-            question.text,
-            response,
-            self.provider,
+            entry.question_text,
+            entry.response,
+            provider,
             self.codebook,
             self.rules,
             client_emotion,
-            earlier=self.earlier_entries(response, embedding, client_id),
+            earlier=self.earlier_entries(entry.response, embedding, entry.client_id),
         )
         return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
+
+    def _save_calls(self, calls: list[ModelCall]) -> None:
+        if not calls:
+            return
+        try:
+            self.repo.add_model_calls(calls)
+        except Exception:
+            # losing the record must not cost someone the reply they are waiting for
+            logger.exception("the record of %d model calls was not stored", len(calls))
 
     def may_be_shown(self, entry: Entry) -> bool:
         """Whether an earlier entry passed every part of the risk check that is on now.

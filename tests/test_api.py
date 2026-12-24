@@ -20,6 +20,7 @@ RISKY = "Honestly I've been thinking about killing myself again."
 
 class CrashingProvider:
     name = "crashing"
+    model = "crashing"
 
     def complete_json(self, system, user, schema):
         raise RuntimeError("secret detail")

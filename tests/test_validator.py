@@ -30,6 +30,7 @@ def make_output(reflection, follow_up="What happened right after that?"):
 
 class CleanSecondTryProvider:
     name = "clean-second-try"
+    model = "clean-second-try"
 
     def __init__(self):
         self.prompts = []

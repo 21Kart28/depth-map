@@ -16,6 +16,7 @@ from depthmap.models import (
     DayCounts,
     Entry,
     Feedback,
+    ModelCall,
     RiskResult,
     Usage,
 )
@@ -47,6 +48,19 @@ CLAIM_MODEL_ANSWER = """
 INSERT INTO model_use (day, answers) VALUES (%s, 1)
 ON CONFLICT (day) DO UPDATE SET answers = model_use.answers + 1 WHERE model_use.answers < %s
 RETURNING answers
+"""
+
+
+ADD_MODEL_CALL = """
+INSERT INTO model_calls
+    (answer_id, step, model, created_at, seconds, input_tokens, output_tokens, outcome)
+VALUES (%(answer_id)s, %(step)s, %(model)s, %(created_at)s, %(seconds)s,
+        %(input_tokens)s, %(output_tokens)s, %(outcome)s)
+"""
+
+NEWEST_MODEL_CALLS = """
+SELECT answer_id, step, model, created_at, seconds, input_tokens, output_tokens, outcome
+FROM model_calls ORDER BY id DESC LIMIT %s
 """
 
 
@@ -198,6 +212,17 @@ class PostgresRepository:
     def claim_model_answer(self, day: str, limit: int) -> bool:
         with self.connect() as db:
             return db.execute(CLAIM_MODEL_ANSWER, (day, limit)).fetchone() is not None
+
+    def add_model_calls(self, calls: list[ModelCall]) -> None:
+        with self.connect() as db, db.cursor() as cursor:
+            cursor.executemany(ADD_MODEL_CALL, [call.model_dump() for call in calls])
+
+    def list_model_calls(self, limit: int) -> list[ModelCall]:
+        with self.connect() as db:
+            rows = db.execute(NEWEST_MODEL_CALLS, (limit,)).fetchall()
+        return [
+            ModelCall(**row | {"created_at": row["created_at"].astimezone(UTC)}) for row in rows
+        ]
 
     def ping(self) -> None:
         self.connect().close()

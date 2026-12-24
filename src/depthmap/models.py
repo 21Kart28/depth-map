@@ -200,16 +200,52 @@ class DayCounts(BaseModel):
     feedback: int
 
 
+class ModelCall(BaseModel):
+    """One call to a model. It holds no text."""
+
+    # the entry's id, also when the analysis failed and no entry was stored
+    answer_id: str
+    # the name of the schema the reply had to fit, which says what the call was for
+    step: str
+    model: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    seconds: float
+    input_tokens: int
+    output_tokens: int
+    outcome: Literal["replied", "refused", "failed"]
+
+
+class StepStats(BaseModel):
+    """The calls one model got for one step."""
+
+    step: str
+    model: str
+    calls: int
+    # refused, cut off, timed out, or the provider was down
+    failed: int
+    # answers the model was asked about twice, because its first reply could not be used
+    asked_again: int
+    median_seconds: float
+    # 95 of 100 calls took this long or less
+    p95_seconds: float
+    input_tokens: int
+    output_tokens: int
+    # None when the model's price is not in trace.PRICES
+    dollars: float | None
+
+
 class AdminStats(BaseModel):
     """Body of GET /admin/stats.
 
     sessions counts each client once, so it can be lower than the days added up.
+    model_calls covers the newest 2,000 calls.
     """
 
     sessions: int
     answers: int
     feedback: int
     days: list[DayCounts]
+    model_calls: list[StepStats]
 
 
 class ErrorResponse(BaseModel):

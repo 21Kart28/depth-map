@@ -57,6 +57,7 @@ def test_new_file_gets_the_tables(tmp_path):
         "theme_actions",
         "feedback",
         "model_use",
+        "model_calls",
         "schema_migrations",
     }
 
@@ -149,6 +150,7 @@ def test_each_migration_runs_once(tmp_path):
         "0003_feedback.sql",
         "0004_model_use.sql",
         "0005_embedding_model.sql",
+        "0006_model_calls.sql",
     ]
 
 

@@ -27,6 +27,7 @@ def fake_reply(**changes):
 
 class SecondTryProvider:
     name = "second-try"
+    model = "second-try"
 
     def __init__(self):
         self.calls = 0

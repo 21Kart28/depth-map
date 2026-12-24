@@ -42,6 +42,7 @@ from depthmap.providers import (
 from depthmap.questions import load_bank
 from depthmap.safety import SafeResponse
 from depthmap.store import OldSchemaError, Repository, get_repository
+from depthmap.trace import summarize
 
 logger = logging.getLogger(__name__)
 
@@ -191,6 +192,7 @@ def create_app(
             answers=usage.answers,
             feedback=sum(day.feedback for day in days),
             days=days,
+            model_calls=summarize(repo.list_model_calls(limit=2000)),
         )
 
     @app.get("/questions")

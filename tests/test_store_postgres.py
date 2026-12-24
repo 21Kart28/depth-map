@@ -40,6 +40,7 @@ def test_each_migration_runs_once(postgres_url):
         "0002_feedback.sql",
         "0003_model_use.sql",
         "0004_embedding_model.sql",
+        "0005_model_calls.sql",
     ]
 
 
