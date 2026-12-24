@@ -71,6 +71,13 @@ python eval/run_safety.py
 python eval/run_retrieval.py              # add --held-out for the people kept aside
 ```
 
+`eval/run_risk_baseline.py` compares the phrase lists with a small trained model. It needs scikit-learn, which the app does not, and Python 3.12 or newer:
+
+```bash
+pip install -e ".[eval]"
+python eval/run_risk_baseline.py
+```
+
 Two scripts can score the real model. Each run spends money on your key and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above.
 
 ```bash
