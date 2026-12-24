@@ -1,4 +1,4 @@
-"""The scores the README gives. A change that moves one, up or down, has to change it here too."""
+"""The scores docs/EVALS.md gives. A change that moves one, up or down, has to change it here too."""
 
 import json
 
