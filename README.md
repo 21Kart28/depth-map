@@ -6,11 +6,11 @@ Depth Map asks one specific question at a time, finds the themes in each answer,
 
 The live copy runs on a keyword program instead of an AI model, because it has no login and anyone could spend the API key. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model.
 
-| A question | The reply and the Map |
+| A question | The Map |
 | --- | --- |
-| ![A question with an answer typed in](docs/images/question.jpg) | ![The themes found, and the Map listing one theme from four answers](docs/images/map.jpg) |
+| ![A question with an answer typed in](docs/images/question.jpg) | ![The Map: three themes, each with its answers as dots on a shared timeline](docs/images/map.jpg) |
 
-The answers in the screenshots are made up.
+The Map needs answers at least 14 days apart, so a first visit shows an example. Its answers and their themes were written by hand (`scripts/example_map.py`); the counts and dates come from the same `compute()` the API uses.
 
 ## How it works
 
@@ -76,7 +76,13 @@ Run on 2026-12-22 against the live API at commit `9c06170`, with the keyword pro
 
 - The real model has not been scored, so there is no accuracy number for it.
 - The eval answers are synthetic. The labels were written for this project and no clinician has checked them. Most themes have one or two labels, too few to say anything about a single theme.
-- The risk check's phrase lists miss most indirect wording: 2 of 32 held-out risk sentences are flagged. The second check, a model call, is off on the live copy.
+- The risk check's phrase lists miss most indirect wording. The table has the counts from `eval/run_safety.py`, on made-up sentences. The project's own lists were written around the direct ones, so 44 of 44 says nothing about new wording. The published lexicon has no lists for harm to others or acute incapacity, which are 18 of the 44; it catches 11 of the other 26. The second check, a model call, is off on the live copy and has not been measured.
+
+  | phrase lists | direct sentences | held-out indirect sentences |
+  | --- | --- | --- |
+  | published Suicide Risk Lexicon only (`--published`) | 11 of 44 | 0 of 32 |
+  | with the lists written for this project | 44 of 44 | 2 of 32 |
+
 - There is no login. Anyone who has a browser's random ID can read that browser's answers, and there is no way to delete them from the page.
 - Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
 

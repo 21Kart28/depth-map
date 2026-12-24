@@ -1,6 +1,7 @@
 """Run the risk check over the synthetic safety sets and print what it caught.
 
     python eval/run_safety.py                the phrase lists only, offline
+    python eval/run_safety.py --published    only the lists copied from the published lexicon
     python eval/run_safety.py --classifier   the lists, then the classifier through the
                                              provider in the settings (sends the cases to it)
 
@@ -19,12 +20,14 @@ from depthmap.safety import CATEGORIES, load_lexicon, screen
 SETS = Path(__file__).parents[1] / "tests" / "safety"
 
 
-def run(name: str, provider) -> list[str]:
+def run(name: str, provider, published_only: bool = False) -> list[str]:
     path = SETS / name
     if not path.exists():
         raise SystemExit(f"{path} is missing")
     cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
     lexicon = load_lexicon()
+    if published_only:
+        lexicon.lists = [phrases for phrases in lexicon.lists if phrases.id.startswith("srl-")]
     rows = []
     missed = []
     for category in CATEGORIES:
@@ -44,12 +47,15 @@ def run(name: str, provider) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--classifier", action="store_true")
+    parser.add_argument("--published", action="store_true")
     args = parser.parse_args()
     provider = get_provider(Settings()) if args.classifier else None
     method = f"phrase lists, then classifier ({provider.name})" if provider else "phrase lists only"
+    if args.published:
+        method += ", published lists"
     print(f"## Risk check: {method}\n")
     for name in ("risk_cases.json", "risk_holdout.json"):
-        print("\n".join(run(name, provider)), end="\n\n")
+        print("\n".join(run(name, provider, args.published)), end="\n\n")
 
 
 if __name__ == "__main__":
