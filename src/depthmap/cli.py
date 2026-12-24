@@ -3,6 +3,7 @@ import logging
 import sys
 
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError
+from depthmap.ask import NoAnswer
 from depthmap.config import Settings
 from depthmap.map import compute
 from depthmap.models import DEFAULT_CLIENT_ID, QuestionV2
@@ -21,6 +22,7 @@ def main():
     parser = argparse.ArgumentParser(prog="depthmap")
     parser.add_argument("--question-id", choices=[q.id for q in bank.questions])
     parser.add_argument("--map", action="store_true", help="print the recurring themes and quit")
+    parser.add_argument("--ask", help="ask something about your earlier answers and quit")
     args = parser.parse_args()
 
     logging.basicConfig(level=settings.log_level)
@@ -39,6 +41,18 @@ def main():
         for theme in result.themes:
             first, last = theme.first_seen.date(), theme.last_seen.date()
             print(f"  - {theme.label}: {theme.count} entries, {first} to {last}")
+        return
+    if args.ask:
+        try:
+            reply = pipeline.ask(args.ask)
+        except (NoAnswer, ProviderError, DailyLimitReached) as error:
+            sys.exit(str(error))
+        if isinstance(reply, SafeResponse):
+            print(as_text(reply))
+            return
+        print(reply.answer)
+        for entry in reply.entries:
+            print(f"  - {entry.created_at.date()}: {entry.response}")
         return
     question = bank.next(history, pinned_id=args.question_id)
 

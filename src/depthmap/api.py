@@ -1,5 +1,6 @@
 import logging
 import secrets
+from contextlib import contextmanager
 from http import HTTPStatus
 from threading import BoundedSemaphore
 from typing import Annotated
@@ -12,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from depthmap import __version__
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError, problem_text
+from depthmap.ask import NoAnswer
 from depthmap.config import Settings
 from depthmap.docs import add_docs_page
 from depthmap.limits import WINDOW_SECONDS, RateLimiter, client_key
@@ -19,6 +21,8 @@ from depthmap.map import MapResponse, ThemeAction, ThemeActionRequest, compute
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
     AdminStats,
+    AskReply,
+    AskRequest,
     ClientId,
     CreateEntryRequest,
     Entry,
@@ -111,6 +115,31 @@ def create_app(
             return error_response(413, "content_too_large", "the request is too large")
         return await call_next(request)
 
+    @contextmanager
+    def place(request: Request, text: str):
+        """Let one text through to the model, or turn it away when a limit is reached."""
+        host = request.client.host
+        if settings.client_ip_header:
+            host = request.headers.get(settings.client_ip_header, host)
+        # someone the phrase lists flag gets the crisis lines however many answers came before
+        flagged = pipeline.phrase_lists_flag(text)
+        if not limiter.allow(client_key(host)) and not flagged:
+            raise HTTPException(
+                429,
+                "too many answers, try again in 10 minutes",
+                {"Retry-After": str(WINDOW_SECONDS)},
+            )
+        if flagged:
+            yield
+            return
+        # half the threads stay free of model calls, so the crisis lines never wait for one
+        if not model_places.acquire(blocking=False):
+            raise HTTPException(503, "too busy, try again in a minute", {"Retry-After": "60"})
+        try:
+            yield
+        finally:
+            model_places.release()
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, error: StarletteHTTPException):
         name = HTTPStatus(error.status_code).phrase.lower().replace(" ", "_")
@@ -141,6 +170,11 @@ def create_app(
     async def analysis_validation_error(request: Request, error: AnalysisValidationError):
         logger.error("analysis was rejected twice: %s", error)
         return error_response(502, "analysis_validation_error", str(error))
+
+    @app.exception_handler(NoAnswer)
+    async def no_answer(request: Request, error: NoAnswer):
+        logger.error("%s", error)
+        return error_response(502, "no_answer", str(error))
 
     @app.exception_handler(DailyLimitReached)
     async def daily_limit_reached(request: Request, error: DailyLimitReached):
@@ -220,30 +254,18 @@ def create_app(
         question = bank.get(body.question_id)
         if question is None:
             raise HTTPException(404, "question not found")
-        host = request.client.host
-        if settings.client_ip_header:
-            host = request.headers.get(settings.client_ip_header, host)
-        # someone the phrase lists flag gets the crisis lines however many answers came before
-        flagged = pipeline.phrase_lists_flag(body.response)
-        if not limiter.allow(client_key(host)) and not flagged:
-            raise HTTPException(
-                429,
-                "too many answers, try again in 10 minutes",
-                {"Retry-After": str(WINDOW_SECONDS)},
-            )
-        # half the threads stay free of model calls, so the crisis lines never wait for one
-        if not flagged and not model_places.acquire(blocking=False):
-            raise HTTPException(503, "too busy, try again in a minute", {"Retry-After": "60"})
-        try:
+        with place(request, body.response):
             reply = pipeline.submit(question, body.response, body.client_id, body.client_emotion)
-        finally:
-            if not flagged:
-                model_places.release()
         if isinstance(reply, Entry):
             logger.info("stored entry %s for question %s", reply.id, question.id)
         else:
             logger.info("an answer to question %s was flagged", question.id)
         return reply
+
+    @app.post("/ask", responses=ANALYSIS_FAILED | OVER_A_LIMIT | BUSY)
+    def ask_about_entries(body: AskRequest, request: Request) -> AskReply | SafeResponse:
+        with place(request, body.question):
+            return pipeline.ask(body.question, body.client_id)
 
     @app.get("/entries")
     def list_entries(

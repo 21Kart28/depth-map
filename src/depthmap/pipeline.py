@@ -6,9 +6,10 @@ from datetime import UTC, datetime
 from threading import Lock
 
 from depthmap.analysis import analyze
+from depthmap.ask import ENTRIES_SHOWN, ask
 from depthmap.codebook import Codebook, load_codebook
 from depthmap.config import Settings
-from depthmap.models import DEFAULT_CLIENT_ID, Entry, ModelCall, Question, QuestionV2
+from depthmap.models import DEFAULT_CLIENT_ID, AskReply, Entry, ModelCall, Question, QuestionV2
 from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
 from depthmap.providers import EmbeddingProvider, LLMProvider
 from depthmap.retrieval import best, vector_scores, word_scores
@@ -70,40 +71,70 @@ class Pipeline:
         client_emotion: str | None = None,
     ) -> Entry | SafeResponse:
         """Check, analyze and store one answer. A flagged answer gets the fixed reply instead."""
-        limit = self.settings.daily_model_answers
-        today = datetime.now(UTC).date().isoformat()
-        # claimed before the first model call and once per answer: the second half of the risk
-        # check is a model call too, and an answer must not lose it halfway
-        if (
-            limit
-            and not self.phrase_lists_flag(response)
-            and not self.repo.claim_model_answer(today, limit)
-        ):
-            raise DailyLimitReached
-
-        entry = Entry(
-            client_id=client_id,
-            question_id=question.id,
-            question_text=question.text,
-            response=response,
-            prompt_version=ANALYSIS_PROMPT_VERSION,
-            codebook_version=self.codebook.version,
-            provider=self.provider.name,
-        )
+        self._claim_place(response)
+        entry = self._new_entry(client_id, question.id, question.text, response)
         provider = TracedProvider(self.provider, entry.id)
         try:
             return self._answer(entry, provider, client_emotion)
         finally:
             self._save_calls(provider.calls)
 
-    def _answer(
-        self, entry: Entry, provider: LLMProvider, client_emotion: str | None
-    ) -> Entry | SafeResponse:
+    def ask(self, question: str, client_id: str = DEFAULT_CLIENT_ID) -> AskReply | SafeResponse:
+        """Answer a question about the client's earlier entries. A flagged one is not answered."""
+        self._claim_place(question)
+        entry = self._new_entry(client_id, "ask", "A question about earlier answers", question)
+        provider = TracedProvider(self.provider, entry.id)
+        try:
+            if self._flagged(entry, provider):
+                return self.safe_response
+            embedding = self.embedder.embed([question])[0] if self.embedder else None
+            # no threshold: the model reads what is found and says when it settles nothing
+            found = self.closest(question, embedding, client_id, ENTRIES_SHOWN, threshold=-1.0)
+            if not found:
+                return AskReply(answer="There are no earlier answers to look through.", entries=[])
+            output = ask(question, found, provider, self.rules)
+        finally:
+            self._save_calls(provider.calls)
+        used = [entry for entry in found if entry.id in output.entry_ids]
+        return AskReply(answer=output.answer, entries=sorted(used, key=lambda e: e.created_at))
+
+    def _claim_place(self, text: str) -> None:
+        """Count one use of the model against the day's limit."""
+        limit = self.settings.daily_model_answers
+        today = datetime.now(UTC).date().isoformat()
+        # claimed before the first model call and once per answer: the second half of the risk
+        # check is a model call too, and an answer must not lose it halfway
+        if (
+            limit
+            and not self.phrase_lists_flag(text)
+            and not self.repo.claim_model_answer(today, limit)
+        ):
+            raise DailyLimitReached
+
+    def _new_entry(self, client_id: str, question_id: str, question: str, response: str) -> Entry:
+        return Entry(
+            client_id=client_id,
+            question_id=question_id,
+            question_text=question,
+            response=response,
+            prompt_version=ANALYSIS_PROMPT_VERSION,
+            codebook_version=self.codebook.version,
+            provider=self.provider.name,
+        )
+
+    def _flagged(self, entry: Entry, provider: LLMProvider) -> bool:
+        """Run the risk check on what was written, and store it when it is flagged."""
         classifier = provider if self.settings.risk_classifier else None
         entry.risk = screen(entry.response, self.lexicon, classifier)
         if entry.risk.flagged:
             # stored with no analysis and no vector, so no model and no later prompt sees it
             self.repo.add(entry)
+        return entry.risk.flagged
+
+    def _answer(
+        self, entry: Entry, provider: LLMProvider, client_emotion: str | None
+    ) -> Entry | SafeResponse:
+        if self._flagged(entry, provider):
             return self.safe_response
 
         embedding = self.embedder.embed([entry.response])[0] if self.embedder else None
@@ -114,7 +145,13 @@ class Pipeline:
             self.codebook,
             self.rules,
             client_emotion,
-            earlier=self.earlier_entries(entry.response, embedding, entry.client_id),
+            earlier=self.closest(
+                entry.response,
+                embedding,
+                entry.client_id,
+                self.settings.retrieval_k,
+                self.settings.retrieval_threshold,
+            ),
         )
         return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
 
@@ -137,10 +174,10 @@ class Pipeline:
             return False
         return entry.risk.classifier == "clear" or not self.settings.risk_classifier
 
-    def earlier_entries(
-        self, response: str, embedding: list[float] | None, client_id: str
+    def closest(
+        self, text: str, embedding: list[float] | None, client_id: str, k: int, threshold: float
     ) -> list[Entry]:
-        """The client's earlier entries to show the model next to the new answer."""
+        """The client's earlier entries that a model may see and that are most like the text."""
         if self.embedder:
             stored = self.repo.list_with_embeddings(client_id, self.embedder.name)
             pairs = [(entry, vector) for entry, vector in stored if self.may_be_shown(entry)]
@@ -150,6 +187,5 @@ class Pipeline:
             newest = self.repo.list(client_id, limit=WORD_LOOKUP_LIMIT)
             entries = [entry for entry in newest if self.may_be_shown(entry)]
             with word_lookup:
-                scores = word_scores(response, [entry.response for entry in entries])
-        found = best(entries, scores, self.settings.retrieval_k, self.settings.retrieval_threshold)
-        return [scored.entry for scored in found]
+                scores = word_scores(text, [entry.response for entry in entries])
+        return [scored.entry for scored in best(entries, scores, k, threshold)]

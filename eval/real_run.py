@@ -28,7 +28,7 @@ def prompt_label(name: str, version: str, prompt: str) -> str:
 
 def call_table(stats: list[StepStats]) -> list[str]:
     lines = [
-        "| step | calls | failed | asked again | median s | 95% within | tokens in | tokens out |",
+        "| step | calls | failed | answers with 2+ calls | median s | 95% in s | tokens in | out |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for s in stats:

@@ -96,7 +96,7 @@ def main() -> None:
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     run = f"smoke-eval-{int(time.time())}"
     pairs = []
-    not_scored = []
+    not_scored, different = [], []
     for case in cases:
         # one client per case, so no answer is shown to the model next to another
         body = {
@@ -109,7 +109,12 @@ def main() -> None:
             why = f"{reply['error']}: {reply['detail']}" if "error" in reply else "flagged as risk"
             not_scored.append(f"- {case['id']}: {why}")
             continue
-        pairs.append((set(case["themes"]), set(reply["analysis"]["themes"])))
+        labeled, picked = set(case["themes"]), set(reply["analysis"]["themes"])
+        pairs.append((labeled, picked))
+        if labeled != picked:
+            extra = ", ".join(sorted(picked - labeled)) or "nothing"
+            missed = ", ".join(sorted(labeled - picked)) or "nothing"
+            different.append(f"- {case['id']}: added {extra}, missed {missed}")
 
     if not pairs:
         raise SystemExit("no answer was scored, nothing saved")
@@ -127,6 +132,7 @@ def main() -> None:
             f"| {show(c.recall)} |"
         )
     lines += ["", "Not scored:", *(not_scored or ["none"])]
+    lines += ["", "Different from the labels:", *(different or ["none"])]
     if not args.url:
         lines += ["", *call_table(summarize(repo.list_model_calls(limit=1000)))]
     text = "\n".join(lines)

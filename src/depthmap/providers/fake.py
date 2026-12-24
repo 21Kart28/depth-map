@@ -28,6 +28,19 @@ class FakeProvider:
         self.calls = 0
         self._code_ids = load_codebook().active_ids()
 
+    def _ask(self, user: str) -> dict:
+        listed, question = user.rsplit("Question:", 1)
+        words = set(re.findall(r"[a-z']{4,}", question.lower()))
+        lines = re.findall(r"^id (\S+), (.*)$", listed, re.MULTILINE)
+        return {
+            "answer": "The offline provider only looks for shared words. It read nothing.",
+            "entry_ids": [
+                entry_id
+                for entry_id, text in lines
+                if words & set(re.findall(r"[a-z']{4,}", text.lower()))
+            ],
+        }
+
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> Reply:
         self.calls += 1
         if self.fail:
@@ -40,6 +53,8 @@ class FakeProvider:
         # lists are the only thing that can flag an entry
         if getattr(schema, "__name__", "") == "RiskClassification":
             return Reply(json.dumps({"categories": [], "passages": []}))
+        if getattr(schema, "__name__", "") == "AskOutput":
+            return Reply(json.dumps(self._ask(user)))
 
         answer = user.rsplit("Answer:", 1)[-1].strip()
         words = set(re.findall(r"[a-z']{4,}", answer.lower()))

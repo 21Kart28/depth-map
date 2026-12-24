@@ -76,6 +76,10 @@ def find_violations(output: AnalysisOutput, rules: list[Rule], context: str) -> 
             *output.tone.labels,
         ]
     )
+    return find_wording(text, rules, context)
+
+
+def find_wording(text: str, rules: list[Rule], context: str) -> list[Violation]:
     context = context.lower()
     violations = []
     for rule in rules:

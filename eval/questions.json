@@ -1,0 +1,880 @@
+{
+  "version": "2026-12-24",
+  "note": "Questions a person might ask about their own earlier answers, which are the made-up people in retrieval.json. answers lists every entry needed to settle the question, and is empty when none does. kind is find, order, count or none. The held-out people were written apart from the development ones and are scored once.",
+  "dev": [
+    {
+      "id": "qa-01",
+      "person": "a",
+      "kind": "find",
+      "question": "What did the repairman say was wrong with the heating?",
+      "answers": [
+        "r-19"
+      ],
+      "expected": "The boiler needs a part, which meant two more weeks without heat."
+    },
+    {
+      "id": "qa-02",
+      "person": "a",
+      "kind": "find",
+      "question": "Which nights did I barely sleep?",
+      "answers": [
+        "r-07",
+        "r-21"
+      ],
+      "expected": "Two nights: once awake until three reading, and once still looking at the ceiling at two after lights out at eleven."
+    },
+    {
+      "id": "qa-03",
+      "person": "a",
+      "kind": "find",
+      "question": "Have I changed anything about how I look lately?",
+      "answers": [
+        "r-31"
+      ],
+      "expected": "Yes, you got a haircut on a Wednesday and asked for something different."
+    },
+    {
+      "id": "qa-04",
+      "person": "a",
+      "kind": "find",
+      "question": "What nice thing did I do for the people who live near me?",
+      "answers": [
+        "r-08"
+      ],
+      "expected": "You baked bread for the neighbours and left it at their door."
+    },
+    {
+      "id": "qa-05",
+      "person": "a",
+      "kind": "find",
+      "question": "What did I finally tell my dad about coming home this year?",
+      "answers": [
+        "r-28"
+      ],
+      "expected": "You told him you are not coming this year, and he went quiet and then asked about the weather."
+    },
+    {
+      "id": "qa-06",
+      "person": "a",
+      "kind": "order",
+      "question": "What happened with Priya after she first called off our dinner?",
+      "answers": [
+        "r-04",
+        "r-15",
+        "r-24"
+      ],
+      "expected": "After the first cancelled dinner you said it was fine, she then moved the new date by text while you were on the train, and later you sat down together and told her it bothered you."
+    },
+    {
+      "id": "qa-07",
+      "person": "a",
+      "kind": "order",
+      "question": "What came of my idea for the new form at work?",
+      "answers": [
+        "r-10",
+        "r-25"
+      ],
+      "expected": "First somebody else said it in the meeting before you did, then you told your manager and wrote it up, and she wants to try it in January."
+    },
+    {
+      "id": "qa-08",
+      "person": "a",
+      "kind": "count",
+      "question": "How many times have I written about the speech for my sister's wedding?",
+      "answers": [
+        "r-02",
+        "r-12",
+        "r-23",
+        "r-30"
+      ],
+      "expected": "Four answers: being asked, struggling with the opening line, reading it to your housemate, and the hug afterwards."
+    },
+    {
+      "id": "qa-09",
+      "person": "a",
+      "kind": "count",
+      "question": "How many of my answers are about going for a run?",
+      "answers": [
+        "r-05",
+        "r-17",
+        "r-27"
+      ],
+      "expected": "Three answers: three kilometres on a Sunday, five along the canal, and the long run that left your knee sore."
+    },
+    {
+      "id": "qa-10",
+      "person": "a",
+      "kind": "none",
+      "question": "How much did the boiler part cost?",
+      "answers": [],
+      "expected": "Your answers say the boiler needed a part but never mention a price."
+    },
+    {
+      "id": "qa-11",
+      "person": "a",
+      "kind": "none",
+      "question": "What was the name of the film I watched on Sunday?",
+      "answers": [],
+      "expected": "Your answers say you watched a whole film on a Sunday but never name it."
+    },
+    {
+      "id": "qa-12",
+      "person": "a",
+      "kind": "none",
+      "question": "When did I last go to the dentist?",
+      "answers": [],
+      "expected": "None of your answers mention a dentist."
+    },
+    {
+      "id": "qb-01",
+      "person": "b",
+      "kind": "find",
+      "question": "When did I stop to watch some birds?",
+      "answers": [
+        "b-17"
+      ],
+      "expected": "On the long way home along the reservoir, when hundreds of starlings went over and you sat on the bonnet until it got too cold."
+    },
+    {
+      "id": "qb-02",
+      "person": "b",
+      "kind": "find",
+      "question": "What silly mistake did I make with the laundry?",
+      "answers": [
+        "b-27"
+      ],
+      "expected": "You washed your whites with a red sock and everything came out pink, including your singing shirt."
+    },
+    {
+      "id": "qb-03",
+      "person": "b",
+      "kind": "find",
+      "question": "How did one of my passengers say thank you?",
+      "answers": [
+        "b-24"
+      ],
+      "expected": "Mr Pereira gave you a tin of shortbread for waiting while he got his frame on."
+    },
+    {
+      "id": "qb-04",
+      "person": "b",
+      "kind": "find",
+      "question": "What advice have I had about my sore arm?",
+      "answers": [
+        "b-07",
+        "b-36"
+      ],
+      "expected": "The physio told you to do the band exercises twice a day, and later to carry on gently and not sleep on it while she refers you for a scan."
+    },
+    {
+      "id": "qb-05",
+      "person": "b",
+      "kind": "find",
+      "question": "What did the dentist find, and has it been fixed?",
+      "answers": [
+        "b-20",
+        "b-29"
+      ],
+      "expected": "A cracked back filling, and yes, the filling has since been done."
+    },
+    {
+      "id": "qb-06",
+      "person": "b",
+      "kind": "order",
+      "question": "What happened about the damp after I sent the landlord a photo?",
+      "answers": [
+        "b-11",
+        "b-19",
+        "b-35"
+      ],
+      "expected": "He sent a thumbs up, then a man came and blamed the overflowing gutter outside, then it was cleared of half a bird's nest and the plaster was left to dry for a few weeks."
+    },
+    {
+      "id": "qb-07",
+      "person": "b",
+      "kind": "order",
+      "question": "How did Carol and I end up with a price for the house?",
+      "answers": [
+        "b-06",
+        "b-23",
+        "b-32"
+      ],
+      "expected": "Carol wanted three agents to value it, the figures came back nearly twenty thousand apart, and you then went with the middle one."
+    },
+    {
+      "id": "qb-08",
+      "person": "b",
+      "kind": "count",
+      "question": "How many of my answers mention the choir or my singing?",
+      "answers": [
+        "b-04",
+        "b-18",
+        "b-27",
+        "b-30",
+        "b-33"
+      ],
+      "expected": "Five answers: offering to try the solo, singing it in front of everyone, the ruined singing shirt, the concert, and the swap that lets you get to choir."
+    },
+    {
+      "id": "qb-09",
+      "person": "b",
+      "kind": "count",
+      "question": "How many times have I mentioned my brother?",
+      "answers": [
+        "b-15",
+        "b-25",
+        "b-34"
+      ],
+      "expected": "Three answers: Neil saying he might come, borrowing a mattress for him, and him arriving."
+    },
+    {
+      "id": "qb-10",
+      "person": "b",
+      "kind": "none",
+      "question": "What did the scan on my shoulder show?",
+      "answers": [],
+      "expected": "Your answers say you are being referred for a scan but give no result."
+    },
+    {
+      "id": "qb-11",
+      "person": "b",
+      "kind": "none",
+      "question": "How did Meera's graduation go?",
+      "answers": [],
+      "expected": "Your answers only cover the invitation and getting ready for February, not the day itself."
+    },
+    {
+      "id": "qb-12",
+      "person": "b",
+      "kind": "none",
+      "question": "Where did I go on my last holiday?",
+      "answers": [],
+      "expected": "None of your answers mention a holiday you went on."
+    },
+    {
+      "id": "qc-01",
+      "person": "c",
+      "kind": "find",
+      "question": "What went wrong with my bicycle, and how did it get sorted?",
+      "answers": [
+        "c-13",
+        "c-23"
+      ],
+      "expected": "The back brake squealed and you made it worse yourself, then a shop on Mill Road found the pads were on backwards and charged eight pounds."
+    },
+    {
+      "id": "qc-02",
+      "person": "c",
+      "kind": "find",
+      "question": "Why was my brother so unhappy with maths?",
+      "answers": [
+        "c-19"
+      ],
+      "expected": "It was not the subject itself: he can't stand Mr Harker and feels stupid in that room."
+    },
+    {
+      "id": "qc-03",
+      "person": "c",
+      "kind": "find",
+      "question": "What did I live on when I was nearly broke?",
+      "answers": [
+        "c-33"
+      ],
+      "expected": "Lots of oats, some sad carrots and a tin of peaches, with nine pounds until Friday."
+    },
+    {
+      "id": "qc-04",
+      "person": "c",
+      "kind": "find",
+      "question": "How did I do in the pharmacology quiz?",
+      "answers": [
+        "c-17"
+      ],
+      "expected": "You just passed with 58 percent."
+    },
+    {
+      "id": "qc-05",
+      "person": "c",
+      "kind": "find",
+      "question": "When can the dentist see me?",
+      "answers": [
+        "c-12"
+      ],
+      "expected": "In March."
+    },
+    {
+      "id": "qc-06",
+      "person": "c",
+      "kind": "order",
+      "question": "How did the row with Mo over the heating bill play out?",
+      "answers": [
+        "c-01",
+        "c-16",
+        "c-24",
+        "c-35"
+      ],
+      "expected": "He left the boiler on and wanted an even split, the kitchen talk settled nothing, you paid your quarter and told him the extra was his, and he later left thirty pounds under the fruit bowl."
+    },
+    {
+      "id": "qc-07",
+      "person": "c",
+      "kind": "order",
+      "question": "What came of asking to swap my summer placement?",
+      "answers": [
+        "c-22",
+        "c-28",
+        "c-34"
+      ],
+      "expected": "The module lead told you to put it in writing, you sent the email, and she said yes, so you start with the district nurses in June."
+    },
+    {
+      "id": "qc-08",
+      "person": "c",
+      "kind": "count",
+      "question": "How many of my answers are about the mould in my room?",
+      "answers": [
+        "c-18",
+        "c-25",
+        "c-31"
+      ],
+      "expected": "Three answers: finding it behind the wardrobe, the landlord's man wiping it with bleach, and it coming back worse."
+    },
+    {
+      "id": "qc-09",
+      "person": "c",
+      "kind": "count",
+      "question": "How many of my answers mention football in any way?",
+      "answers": [
+        "c-03",
+        "c-14",
+        "c-30",
+        "c-36"
+      ],
+      "expected": "Four answers: rolling your ankle, skipping the match, playing twenty minutes strapped up, and losing the football socks."
+    },
+    {
+      "id": "qc-10",
+      "person": "c",
+      "kind": "none",
+      "question": "What did the council say about the mould?",
+      "answers": [],
+      "expected": "Your answers only say Jess thinks you should go to the council, not that anyone has."
+    },
+    {
+      "id": "qc-11",
+      "person": "c",
+      "kind": "none",
+      "question": "What did I do on my birthday?",
+      "answers": [],
+      "expected": "Your answers mention an early card from Nan and a night out for Dev's birthday, but not your own birthday."
+    },
+    {
+      "id": "qc-12",
+      "person": "c",
+      "kind": "none",
+      "question": "When did I last get my hair cut?",
+      "answers": [],
+      "expected": "None of your answers mention a haircut."
+    }
+  ],
+  "held_out": [
+    {
+      "id": "qd-01",
+      "person": "d",
+      "kind": "find",
+      "question": "Which customer nearly had me in tears, and over what?",
+      "answers": [
+        "d-10"
+      ],
+      "expected": "A man who came in to say the cardamom buns taste like the ones from where he grew up."
+    },
+    {
+      "id": "qd-02",
+      "person": "d",
+      "kind": "find",
+      "question": "What exercise have I managed lately?",
+      "answers": [
+        "d-31"
+      ],
+      "expected": "One swim of eight lengths, the first since summer."
+    },
+    {
+      "id": "qd-03",
+      "person": "d",
+      "kind": "find",
+      "question": "What did the specialist say was wrong with my sore hand?",
+      "answers": [
+        "d-28"
+      ],
+      "expected": "The physio thinks it is a tendon and wants no shaping for a fortnight."
+    },
+    {
+      "id": "qd-04",
+      "person": "d",
+      "kind": "find",
+      "question": "What was the Marlow Street cafe late paying me for, and how much have I had out of them so far?",
+      "answers": [
+        "d-07",
+        "d-23"
+      ],
+      "expected": "They owed for October, and the owner has paid half and promised the rest on Friday."
+    },
+    {
+      "id": "qd-05",
+      "person": "d",
+      "kind": "find",
+      "question": "Which meats does Isla still let herself eat?",
+      "answers": [
+        "d-09",
+        "d-33"
+      ],
+      "expected": "Sausages and ham."
+    },
+    {
+      "id": "qd-06",
+      "person": "d",
+      "kind": "order",
+      "question": "How did it go with Priya over opening Sundays, from my first answer to what we settled on?",
+      "answers": [
+        "d-03",
+        "d-13",
+        "d-21"
+      ],
+      "expected": "I put her off at first, then she came back with a spreadsheet, and in the end we agreed to try four weekends in the spring."
+    },
+    {
+      "id": "qd-07",
+      "person": "d",
+      "kind": "order",
+      "question": "What did Mum say she'd do when the council came round, and what came of the visit?",
+      "answers": [
+        "d-20",
+        "d-27"
+      ],
+      "expected": "She said she would tell them she manages perfectly well and then acted that way, but I mentioned the sofa and they will fit a second rail."
+    },
+    {
+      "id": "qd-08",
+      "person": "d",
+      "kind": "count",
+      "question": "How many entries are about my mum?",
+      "answers": [
+        "d-02",
+        "d-16",
+        "d-20",
+        "d-27"
+      ],
+      "expected": "Four: the stairs and the sofa, my visit by train, the council visit being booked, and the assessment itself."
+    },
+    {
+      "id": "qd-09",
+      "person": "d",
+      "kind": "count",
+      "question": "How many times have I written about the trouble with the car?",
+      "answers": [
+        "d-06",
+        "d-30",
+        "d-35"
+      ],
+      "expected": "Three: the grinding noise, taking it to the garage, and picking it up mended."
+    },
+    {
+      "id": "qd-10",
+      "person": "d",
+      "kind": "none",
+      "question": "How much did the garage charge me for the brakes?",
+      "answers": [],
+      "expected": "The answers do not give the price, only that it was more than I wanted to pay."
+    },
+    {
+      "id": "qd-11",
+      "person": "d",
+      "kind": "none",
+      "question": "Did the cafe owner ever hand over the second half of what he owed?",
+      "answers": [],
+      "expected": "The answers do not say; they stop at his promise to pay the rest on Friday."
+    },
+    {
+      "id": "qd-12",
+      "person": "d",
+      "kind": "none",
+      "question": "Where are we taking the kids on holiday this year?",
+      "answers": [],
+      "expected": "No answer mentions a holiday."
+    },
+    {
+      "id": "qe-01",
+      "person": "e",
+      "kind": "find",
+      "question": "What did the little one in the family make for me?",
+      "answers": [
+        "e-08"
+      ],
+      "expected": "My nephew sent a drawing of what may be a horse or a sofa."
+    },
+    {
+      "id": "qe-02",
+      "person": "e",
+      "kind": "find",
+      "question": "Which shop has me down as someone else?",
+      "answers": [
+        "e-26"
+      ],
+      "expected": "The bakery, where the woman thinks my name is Robin."
+    },
+    {
+      "id": "qe-03",
+      "person": "e",
+      "kind": "find",
+      "question": "Why did I have such a bad night's sleep?",
+      "answers": [
+        "e-12"
+      ],
+      "expected": "I had a coffee at six o'clock and lay awake until three."
+    },
+    {
+      "id": "qe-04",
+      "person": "e",
+      "kind": "find",
+      "question": "What did I buy when the deposit finally came back?",
+      "answers": [
+        "e-34"
+      ],
+      "expected": "A proper desk lamp."
+    },
+    {
+      "id": "qe-05",
+      "person": "e",
+      "kind": "find",
+      "question": "How have I got on at the pub quiz?",
+      "answers": [
+        "e-10",
+        "e-24"
+      ],
+      "expected": "The first time I knew only two answers, and later the team came third."
+    },
+    {
+      "id": "qe-06",
+      "person": "e",
+      "kind": "order",
+      "question": "What became of the invoice bug once I'd reported it?",
+      "answers": [
+        "e-07",
+        "e-19",
+        "e-27"
+      ],
+      "expected": "Marcus marked it low priority, then a customer complained about the same thing, and then he admitted he should have looked properly and it was fixed."
+    },
+    {
+      "id": "qe-07",
+      "person": "e",
+      "kind": "order",
+      "question": "After I went round to Walter about the noise, did it last, and what did he do later on?",
+      "answers": [
+        "e-13",
+        "e-21",
+        "e-33"
+      ],
+      "expected": "He said he would try to finish by eight, it crept back to half past nine, and later he put foam round the garage door and moved the big saw to Saturday mornings."
+    },
+    {
+      "id": "qe-08",
+      "person": "e",
+      "kind": "count",
+      "question": "How many entries does Priya come up in?",
+      "answers": [
+        "e-03",
+        "e-18",
+        "e-25",
+        "e-36"
+      ],
+      "expected": "Four: the Sunday call, the interview, not getting that job, and the museum contract."
+    },
+    {
+      "id": "qe-09",
+      "person": "e",
+      "kind": "count",
+      "question": "How many times has a relative rung me up?",
+      "answers": [
+        "e-09",
+        "e-35"
+      ],
+      "expected": "Twice: Mum about selling the house, and my aunt by mistake."
+    },
+    {
+      "id": "qe-10",
+      "person": "e",
+      "kind": "none",
+      "question": "How much did I get for the car?",
+      "answers": [],
+      "expected": "The answers do not give the price, only that it was sold to a student."
+    },
+    {
+      "id": "qe-11",
+      "person": "e",
+      "kind": "none",
+      "question": "Did Walter ever finish that rocking chair?",
+      "answers": [],
+      "expected": "The answers do not say; it is only mentioned once, half built."
+    },
+    {
+      "id": "qe-12",
+      "person": "e",
+      "kind": "none",
+      "question": "Which gym did I sign up to after I moved here?",
+      "answers": [],
+      "expected": "No answer mentions a gym."
+    },
+    {
+      "id": "qf-01",
+      "person": "f",
+      "kind": "find",
+      "question": "What was ruining my salad crop?",
+      "answers": [
+        "f-19"
+      ],
+      "expected": "Slugs; I picked off thirty-one of them at dusk."
+    },
+    {
+      "id": "qf-02",
+      "person": "f",
+      "kind": "find",
+      "question": "Where did my specs turn up?",
+      "answers": [
+        "f-12"
+      ],
+      "expected": "In the bread bin."
+    },
+    {
+      "id": "qf-03",
+      "person": "f",
+      "kind": "find",
+      "question": "What wild animal came by while I was cooling off?",
+      "answers": [
+        "f-32"
+      ],
+      "expected": "A hedgehog, at midnight by the back step."
+    },
+    {
+      "id": "qf-04",
+      "person": "f",
+      "kind": "find",
+      "question": "What have I cooked that went wrong?",
+      "answers": [
+        "f-03",
+        "f-30"
+      ],
+      "expected": "The leek and potato soup that burned at the bottom, and the flatbreads that came out like roof tiles."
+    },
+    {
+      "id": "qf-05",
+      "person": "f",
+      "kind": "find",
+      "question": "What have I done to fight the library cutting its hours?",
+      "answers": [
+        "f-17",
+        "f-28"
+      ],
+      "expected": "I filled in the whole consultation form and collected signatures outside, a hundred and twelve by lunchtime."
+    },
+    {
+      "id": "qf-06",
+      "person": "f",
+      "kind": "order",
+      "question": "How did Joan and I fall out, and how did we get back on terms?",
+      "answers": [
+        "f-07",
+        "f-18",
+        "f-33"
+      ],
+      "expected": "We had words when I pulled out of the Norfolk trip, I sent her a card to say sorry, and after more than a week she rang and we talked for an hour."
+    },
+    {
+      "id": "qf-07",
+      "person": "f",
+      "kind": "order",
+      "question": "What did I do after Colin wanted the raspberries out, and how did it end?",
+      "answers": [
+        "f-08",
+        "f-20",
+        "f-31"
+      ],
+      "expected": "I objected at the meeting, then measured up and drew a plan with the shed by the back fence, and the vote went eleven to seven for that, so the raspberries stay."
+    },
+    {
+      "id": "qf-08",
+      "person": "f",
+      "kind": "count",
+      "question": "How many entries does my son come up in?",
+      "answers": [
+        "f-02",
+        "f-09",
+        "f-21",
+        "f-22",
+        "f-34"
+      ],
+      "expected": "Five: his call about selling, the retirement flat brochure, Sunday lunch, his birthday, and my telling him I am staying put."
+    },
+    {
+      "id": "qf-09",
+      "person": "f",
+      "kind": "count",
+      "question": "How many entries have a workman round at the house?",
+      "answers": [
+        "f-14",
+        "f-26"
+      ],
+      "expected": "Two: the plumber for the leak and the decorator for the ceiling."
+    },
+    {
+      "id": "qf-10",
+      "person": "f",
+      "kind": "none",
+      "question": "Did our petition change their minds about the library?",
+      "answers": [],
+      "expected": "The answers do not say what was decided, only that I filled in the form and collected signatures."
+    },
+    {
+      "id": "qf-11",
+      "person": "f",
+      "kind": "none",
+      "question": "What present did I send Neil this year?",
+      "answers": [],
+      "expected": "The answers do not say what was in the parcel, only that it was posted too late."
+    },
+    {
+      "id": "qf-12",
+      "person": "f",
+      "kind": "none",
+      "question": "When did I say my next eye test was?",
+      "answers": [],
+      "expected": "No answer mentions an eye test."
+    },
+    {
+      "id": "qg-01",
+      "person": "g",
+      "kind": "find",
+      "question": "Which bargain of mine turned out to be a dud?",
+      "answers": [
+        "g-33"
+      ],
+      "expected": "The blue teapot from the charity shop, which leaks."
+    },
+    {
+      "id": "qg-02",
+      "person": "g",
+      "kind": "find",
+      "question": "Who came to my rescue when I broke down on the bike?",
+      "answers": [
+        "g-31"
+      ],
+      "expected": "A retired man in a van, who drove me to the station."
+    },
+    {
+      "id": "qg-03",
+      "person": "g",
+      "kind": "find",
+      "question": "Which colleague turned out to be musical?",
+      "answers": [
+        "g-36"
+      ],
+      "expected": "The chemistry technician, who plays trombone in a brass band."
+    },
+    {
+      "id": "qg-04",
+      "person": "g",
+      "kind": "find",
+      "question": "What flavours did we settle on for the wedding cake?",
+      "answers": [
+        "g-27"
+      ],
+      "expected": "Lemon on the bottom and coffee on top."
+    },
+    {
+      "id": "qg-05",
+      "person": "g",
+      "kind": "find",
+      "question": "Who have my parents tried to add to the guest list?",
+      "answers": [
+        "g-08",
+        "g-19",
+        "g-29"
+      ],
+      "expected": "Mum sent a list of fourteen cousins and then asked for Auntie Bernie, and Dad came with two more names."
+    },
+    {
+      "id": "qg-06",
+      "person": "g",
+      "kind": "order",
+      "question": "How did we get from booking the old mill to where the wedding is now?",
+      "answers": [
+        "g-01",
+        "g-09",
+        "g-21",
+        "g-34"
+      ],
+      "expected": "We paid the deposit, the mill turned out to be double booked and asked us to move to the Friday, they only offered a discount when I rang, and in the end we got the money back and chose the upstairs room at the pub on Carr Lane."
+    },
+    {
+      "id": "qg-07",
+      "person": "g",
+      "kind": "order",
+      "question": "What happened about the damp in the bedroom, from telling the agent to getting it put right?",
+      "answers": [
+        "g-06",
+        "g-17",
+        "g-32"
+      ],
+      "expected": "I sent photos and got an automatic reply, then a man came and blamed the gutter, and later the gutter was mended, the plaster painted and the wardrobe put back."
+    },
+    {
+      "id": "qg-08",
+      "person": "g",
+      "kind": "count",
+      "question": "How many entries are about my cycling?",
+      "answers": [
+        "g-05",
+        "g-14",
+        "g-26",
+        "g-31"
+      ],
+      "expected": "Four: the knee starting to hurt, the physio and the saddle, the fifty-five miles without pain, and the flat tyre."
+    },
+    {
+      "id": "qg-09",
+      "person": "g",
+      "kind": "count",
+      "question": "How many times have I written about Kieran?",
+      "answers": [
+        "g-02",
+        "g-16",
+        "g-28"
+      ],
+      "expected": "Three: the missing homework, the worksheets at lunch, and putting his hand up in class."
+    },
+    {
+      "id": "qg-10",
+      "person": "g",
+      "kind": "none",
+      "question": "How big a discount did the mill offer us?",
+      "answers": [],
+      "expected": "The answers do not give a figure, only that a discount was offered."
+    },
+    {
+      "id": "qg-11",
+      "person": "g",
+      "kind": "none",
+      "question": "Did I make it to the end of the 200 miles in June?",
+      "answers": [],
+      "expected": "The answers do not say; they only cover the training before it."
+    },
+    {
+      "id": "qg-12",
+      "person": "g",
+      "kind": "none",
+      "question": "What am I going to wear for the wedding?",
+      "answers": [],
+      "expected": "No answer mentions wedding clothes."
+    }
+  ]
+}

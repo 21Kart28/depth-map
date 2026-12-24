@@ -65,8 +65,9 @@ def analyze(
             # the schema cannot list the codebook ids, so a made-up id is caught here
             problems = [f"themes: unknown id {t}" for t in output.themes if t not in known]
         if problems:
-            logger.warning("reply %d of 2 failed validation: %s", attempt, "; ".join(problems))
             error = AnalysisParseError(raw, problems)
+            logger.warning("reply %d of 2 failed validation: %s", attempt, error)
+            user = f"Your last reply could not be used: {error}.\n\n{user}"
             continue
 
         violations = find_violations(output, rules, context=context)

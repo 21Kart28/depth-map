@@ -29,6 +29,8 @@ class LocalProvider:
                 "type": "json_schema",
                 "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
             },
+            # the likeliest word each time, so the same prompt gets the same reply
+            "temperature": 0,
             # a small model can repeat itself without end, and this stops it
             "max_tokens": 2000,
         }

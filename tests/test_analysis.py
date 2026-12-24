@@ -34,6 +34,7 @@ class SecondTryProvider:
 
     def complete_json(self, system, user, schema):
         self.calls += 1
+        self.user = user
         if self.calls == 1:
             return Reply("not json")
         return FakeProvider().complete_json(system, user, schema)
@@ -77,6 +78,8 @@ def test_retry_succeeds_on_second_reply():
     analysis = analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert provider.calls == 2
     assert analysis.themes
+    # told what was wrong, or a model that picks the likeliest words would send the same again
+    assert provider.user.startswith("Your last reply could not be used: Invalid JSON")
 
 
 def test_follow_up_without_question_mark_is_rejected():

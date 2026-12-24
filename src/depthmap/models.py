@@ -161,6 +161,20 @@ class CreateEntryRequest(BaseModel):
     client_id: ClientId = DEFAULT_CLIENT_ID
 
 
+class AskRequest(BaseModel):
+    """Body of POST /ask."""
+
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    client_id: ClientId = DEFAULT_CLIENT_ID
+
+
+class AskReply(BaseModel):
+    """What the client's earlier entries say about a question, and the entries that say it."""
+
+    answer: str
+    entries: list[Entry]
+
+
 class HealthResponse(BaseModel):
     """Body of GET /health and GET /health/db."""
 
@@ -223,7 +237,7 @@ class StepStats(BaseModel):
     calls: int
     # refused, cut off, timed out, or the provider was down
     failed: int
-    # answers the model was asked about twice, because its first reply could not be used
+    # answers that took more than one call, because the first reply could not be used
     asked_again: int
     median_seconds: float
     # 95 of 100 calls took this long or less

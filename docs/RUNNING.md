@@ -62,6 +62,22 @@ Then set `DEPTHMAP_EMBEDDING_PROVIDER=local`. The model is all-MiniLM-L6-v2 (Apa
 
 Each stored vector keeps the name of the model that made it, and only vectors from the current model are compared. Answers stored before the switch have no such vector and are not found.
 
+## An open model on this machine
+
+`DEPTHMAP_PROVIDER=local` sends every prompt to a model server on your own machine, so no key is needed, nothing is paid for and no answer leaves it. The scores in the README are for Qwen3.5-4B (Apache-2.0) on [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13368), with the 2.9 GB file `Qwen3.5-4B-Q4_K_M.gguf` from [Hugging Face](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF). It took 4 GB of memory on the graphics card.
+
+```bash
+llama-server -m Qwen3.5-4B-Q4_K_M.gguf --alias qwen3.5-4b --port 8080 --ctx-size 24576 --parallel 2 --reasoning off
+export DEPTHMAP_PROVIDER=local
+python -m depthmap
+```
+
+`DEPTHMAP_LOCAL_URL` and `DEPTHMAP_MODEL` point the app at another address or model. The server has to accept a JSON schema in `response_format` on `/v1/chat/completions`. The risk check's second half is on with this provider, as with Anthropic.
+
+## What each model call took
+
+Every call to a model leaves one row in the `model_calls` table: which step it was for, the model, the seconds, the tokens in and out, and whether it replied, refused or failed. The row has no text from the answer. The same line goes to the log. `GET /admin/stats` adds the newest 2,000 up per step: how many calls and failures, how many answers needed a second call, the median and 95th percentile of the seconds, the tokens, and the dollars when the model's price is in `src/depthmap/trace.py`.
+
 ## Limits
 
 `POST /entries` has three limits. Going over one is a 429, and the answer is not stored.
@@ -97,13 +113,13 @@ python eval/run_risk_baseline.py
 python eval/cssrs.py path/to/500_Reddit_users_posts_labels.csv
 ```
 
-Two scripts can score the real model. Each run spends money on your key and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above.
+Two scripts can score a real model. With a key, each run spends money and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above. With `DEPTHMAP_PROVIDER=local` they score the model on your machine instead, for free.
 
 ```bash
 python eval/run_themes.py --real           # up to 50 model calls
 python eval/run_safety.py --classifier     # 92 model calls
 ```
 
-The themes run makes one risk check call and one analysis call for each of the 25 answers. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double, plus any retries after a network error. `DEPTHMAP_MODEL` picks the model.
+The themes run makes one risk check call and one analysis call for each of the 25 answers. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.
 
-Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. Before committing it, check the "Not scored" line in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. With a wrong key both runs stop with an error and save nothing. Without a key both commands stop before sending anything.
+Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. Before committing it, check the "Not scored" lines in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. With a wrong key both runs stop with an error and save nothing. Without a key both commands stop before sending anything.
