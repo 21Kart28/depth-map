@@ -1,6 +1,6 @@
 from depthmap.config import Settings
 from depthmap.providers.anthropic_provider import AnthropicProvider
-from depthmap.providers.base import LLMProvider, ProviderError, ProviderRefusal
+from depthmap.providers.base import LLMProvider, ProviderError, ProviderRefusal, Reply
 from depthmap.providers.embeddings import (
     EmbeddingProvider,
     FakeEmbeddingProvider,
@@ -8,6 +8,7 @@ from depthmap.providers.embeddings import (
     LocalEmbeddingProvider,
 )
 from depthmap.providers.fake import FakeProvider
+from depthmap.providers.local_provider import LocalProvider
 
 __all__ = [
     "AnthropicProvider",
@@ -17,8 +18,10 @@ __all__ = [
     "HTTPEmbeddingProvider",
     "LLMProvider",
     "LocalEmbeddingProvider",
+    "LocalProvider",
     "ProviderError",
     "ProviderRefusal",
+    "Reply",
     "get_embedding_provider",
     "get_provider",
 ]
@@ -27,6 +30,8 @@ __all__ = [
 def get_provider(settings: Settings) -> LLMProvider:
     if settings.provider == "fake":
         return FakeProvider()
+    if settings.provider == "local":
+        return LocalProvider(settings.local_url, settings.model, settings.timeout)
     key = settings.anthropic_api_key
     return AnthropicProvider(
         model=settings.model,

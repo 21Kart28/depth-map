@@ -16,7 +16,9 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
     voyage_api_key: SecretStr | None = Field(default=None, validation_alias="VOYAGE_API_KEY")
-    provider: Literal["fake", "anthropic"] | None = None
+    provider: Literal["fake", "anthropic", "local"] | None = None
+    # where the server of the local model listens
+    local_url: str = "http://127.0.0.1:8080"
     # never picked from a key that happens to be set: a hosted service gets entry text, so
     # it has to be asked for by name
     # none looks earlier entries up by shared words; fake makes a crude vector, for tests
@@ -25,15 +27,16 @@ class Settings(BaseSettings):
     embedding_folder: Path = Path("models/all-MiniLM-L6-v2")
     # None means the service's default model
     embedding_model: str | None = None
-    model: str = "claude-haiku-5-5"
+    # None means claude-haiku-5-5 for anthropic and qwen3.5-4b for local
+    model: str | None = None
     timeout: float = 60.0
     log_level: str = "INFO"
     db_path: str = "./depthmap.db"
     # a postgresql:// URL; when it is set, entries go to Postgres and db_path is not used
     database_url: SecretStr | None = None
     question_bank: Literal["v1", "v2"] = "v2"
-    # None means on with the anthropic provider and off with the fake one, whose classifier
-    # never flags anything
+    # None means on with a real model and off with the fake provider, whose classifier never
+    # flags anything
     risk_classifier: bool | None = None
     # shown to a client whose entry was flagged; None means the wording in safe_response.json
     review_latency: str | None = None
@@ -72,10 +75,12 @@ class Settings(BaseSettings):
         if self.provider is None:
             self.provider = "anthropic" if self.anthropic_api_key else "fake"
         if self.risk_classifier is None:
-            self.risk_classifier = self.provider == "anthropic"
+            self.risk_classifier = self.provider != "fake"
+        if self.model is None:
+            self.model = "qwen3.5-4b" if self.provider == "local" else "claude-haiku-5-5"
         if self.retrieval_threshold is None:
             self.retrieval_threshold = 0.08 if self.embedding_provider == "none" else 0.3
-        paid = self.provider != "fake" or self.embedding_provider in ("openai", "voyage")
+        paid = self.provider == "anthropic" or self.embedding_provider in ("openai", "voyage")
         if self.daily_model_answers is None and paid:
             self.daily_model_answers = 200
         return self

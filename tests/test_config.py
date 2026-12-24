@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from depthmap.config import Settings
-from depthmap.providers import AnthropicProvider, FakeProvider, get_provider
+from depthmap.providers import AnthropicProvider, FakeProvider, LocalProvider, get_provider
 
 
 def test_provider_is_fake_without_key(monkeypatch):
@@ -40,7 +40,10 @@ def test_unknown_log_level_is_rejected():
 def test_get_provider_follows_settings():
     fake = get_provider(Settings(_env_file=None, provider="fake"))
     real = get_provider(Settings(_env_file=None, provider="anthropic", model="some-model"))
+    local = get_provider(Settings(_env_file=None, provider="local"))
     assert isinstance(fake, FakeProvider)
+    assert isinstance(local, LocalProvider)
+    assert local.model == "qwen3.5-4b"
     assert isinstance(real, AnthropicProvider)
     assert real.model == "some-model"
 
@@ -54,6 +57,7 @@ def test_retrieval_threshold_follows_the_lookup():
 def test_risk_classifier_follows_the_provider():
     assert Settings(_env_file=None, provider="fake").risk_classifier is False
     assert Settings(_env_file=None, provider="anthropic").risk_classifier is True
+    assert Settings(_env_file=None, provider="local").risk_classifier is True
     assert (
         Settings(_env_file=None, provider="anthropic", risk_classifier=False).risk_classifier
         is False

@@ -11,7 +11,7 @@ from depthmap.api import MAX_BODY_BYTES, create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.prompts.analysis import EARLIER_HEADER
-from depthmap.providers import FakeEmbeddingProvider, FakeProvider
+from depthmap.providers import FakeEmbeddingProvider, FakeProvider, Reply
 from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
@@ -29,7 +29,7 @@ class FlaggingClassifier(FakeProvider):
     def complete_json(self, system, user, schema):
         if schema.__name__ == "RiskClassification":
             self.calls += 1
-            return '{"categories": ["self_harm"], "passages": []}'
+            return Reply('{"categories": ["self_harm"], "passages": []}')
         return super().complete_json(system, user, schema)
 
 

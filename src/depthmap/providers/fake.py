@@ -4,13 +4,14 @@ import re
 from pydantic import BaseModel
 
 from depthmap.codebook import load_codebook
-from depthmap.providers.base import ProviderError, ProviderRefusal
+from depthmap.providers.base import ProviderError, ProviderRefusal, Reply
 
 
 class FakeProvider:
     """Offline stand-in that builds a reply from the answer text."""
 
     name = "fake"
+    model = "keywords"
 
     def __init__(
         self,
@@ -27,18 +28,18 @@ class FakeProvider:
         self.calls = 0
         self._code_ids = load_codebook().active_ids()
 
-    def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> str:
+    def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> Reply:
         self.calls += 1
         if self.fail:
             raise ProviderError("provider failed: fake failure")
         if self.refuse:
             raise ProviderRefusal()
         if self.raw is not None:
-            return self.raw
+            return Reply(self.raw)
         # the risk classifier shares this provider; offline it finds nothing, so the phrase
         # lists are the only thing that can flag an entry
         if getattr(schema, "__name__", "") == "RiskClassification":
-            return json.dumps({"categories": [], "passages": []})
+            return Reply(json.dumps({"categories": [], "passages": []}))
 
         answer = user.rsplit("Answer:", 1)[-1].strip()
         words = set(re.findall(r"[a-z']{4,}", answer.lower()))
@@ -54,16 +55,15 @@ class FakeProvider:
         )
         if self.violations:
             reflection += f" {self.violations}"
-        return json.dumps(
-            {
-                "themes": themes,
-                "candidate_themes": [],
-                "theme_confidence": [{"theme": theme, "confidence": "low"} for theme in themes],
-                "tone": {"valence": 0.0, "arousal": 0.0, "labels": ["neutral"]},
-                "relational_episode": None,
-                "change_talk": None,
-                "sustain_talk": None,
-                "reflection": reflection,
-                "follow_up_question": "What happened right after that?",
-            }
-        )
+        analysis = {
+            "themes": themes,
+            "candidate_themes": [],
+            "theme_confidence": [{"theme": theme, "confidence": "low"} for theme in themes],
+            "tone": {"valence": 0.0, "arousal": 0.0, "labels": ["neutral"]},
+            "relational_episode": None,
+            "change_talk": None,
+            "sustain_talk": None,
+            "reflection": reflection,
+            "follow_up_question": "What happened right after that?",
+        }
+        return Reply(json.dumps(analysis))

@@ -56,7 +56,7 @@ def analyze(
     context = "\n".join([response, *shown])
     known = set(codebook.active_ids())
     for attempt in (1, 2):
-        raw = provider.complete_json(system, user, AnalysisOutput)
+        raw = provider.complete_json(system, user, AnalysisOutput).text
         try:
             output = AnalysisOutput.model_validate_json(raw)
         except ValidationError as invalid:

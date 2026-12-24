@@ -8,7 +8,7 @@ import pytest
 from anthropic.types import TextBlock, ThinkingBlock
 
 from depthmap.models import AnalysisOutput
-from depthmap.providers import AnthropicProvider, ProviderError, ProviderRefusal
+from depthmap.providers import AnthropicProvider, ProviderError, ProviderRefusal, Reply
 
 
 class StubMessages:
@@ -22,7 +22,8 @@ class StubMessages:
         self.request = request
         if self.error:
             raise self.error
-        return SimpleNamespace(content=self.content, stop_reason=self.stop_reason)
+        usage = SimpleNamespace(input_tokens=30, output_tokens=5)
+        return SimpleNamespace(content=self.content, stop_reason=self.stop_reason, usage=usage)
 
 
 def make_provider(content=None, error=None, stop_reason="end_turn"):
@@ -33,9 +34,8 @@ def make_provider(content=None, error=None, stop_reason="end_turn"):
 
 def test_request_shape_and_returned_text():
     provider, messages = make_provider([TextBlock(type="text", text='{"a": 1}')])
-    assert (
-        provider.complete_json("the system prompt", "the user text", AnalysisOutput) == '{"a": 1}'
-    )
+    reply = provider.complete_json("the system prompt", "the user text", AnalysisOutput)
+    assert reply == Reply('{"a": 1}', input_tokens=30, output_tokens=5)
 
     request = messages.request
     assert request["model"] == "test-model"
@@ -49,7 +49,7 @@ def test_request_shape_and_returned_text():
 def test_text_is_found_after_a_thinking_block():
     thinking = ThinkingBlock(type="thinking", thinking="", signature="sig")
     provider, _ = make_provider([thinking, TextBlock(type="text", text="{}")])
-    assert provider.complete_json("s", "u", AnalysisOutput) == "{}"
+    assert provider.complete_json("s", "u", AnalysisOutput).text == "{}"
 
 
 def test_empty_content_raises():
@@ -68,8 +68,9 @@ def test_refusal_raises_its_own_error():
 def test_cut_off_reply_raises():
     for content in ([TextBlock(type="text", text='{"themes": ["putting-off')], []):
         provider, _ = make_provider(content, stop_reason="max_tokens")
-        with pytest.raises(ProviderError, match="provider reply was cut off"):
+        with pytest.raises(ProviderError, match="provider reply was cut off") as raised:
             provider.complete_json("s", "u", AnalysisOutput)
+        assert raised.value.output_tokens == 5
 
 
 def test_connection_error_is_wrapped():

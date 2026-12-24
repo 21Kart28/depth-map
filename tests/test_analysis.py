@@ -11,7 +11,7 @@ from depthmap.prompts.analysis import (
     build_system_prompt,
     build_user_prompt,
 )
-from depthmap.providers import FakeProvider, ProviderError, ProviderRefusal
+from depthmap.providers import FakeProvider, ProviderError, ProviderRefusal, Reply
 from depthmap.validator import load_rules
 
 QUESTION = "What did you put off this week?"
@@ -21,7 +21,7 @@ RULES = load_rules()
 
 
 def fake_reply(**changes):
-    reply = json.loads(FakeProvider().complete_json("", f"Answer: {ANSWER}", None))
+    reply = json.loads(FakeProvider().complete_json("", f"Answer: {ANSWER}", None).text)
     return json.dumps(reply | changes)
 
 
@@ -34,7 +34,7 @@ class SecondTryProvider:
     def complete_json(self, system, user, schema):
         self.calls += 1
         if self.calls == 1:
-            return "not json"
+            return Reply("not json")
         return FakeProvider().complete_json(system, user, schema)
 
 

@@ -55,7 +55,7 @@ def classify(text: str, provider: LLMProvider) -> RiskClassification:
     """Ask the model which categories apply. A provider that is down raises ProviderError."""
     for attempt in (1, 2):
         try:
-            raw = provider.complete_json(RISK_PROMPT, f"Answer: {text}", RiskClassification)
+            raw = provider.complete_json(RISK_PROMPT, f"Answer: {text}", RiskClassification).text
         except ProviderRefusal as refusal:
             raise ClassifierUnusable("refused") from refusal
         try:
