@@ -15,6 +15,7 @@ import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
 import { Notice } from "./Notice";
 import { SafeReply } from "./SafeReply";
+import { ThemeButton } from "./ThemeButton";
 import { Waiting } from "./Waiting";
 
 // there is no login, so each browser keeps its own client id and sees only its own entries
@@ -65,7 +66,10 @@ export function App() {
 
   // the button that was clicked is gone once the reply shows, so the focus moves to the reply
   useEffect(() => {
-    if (reply) askSection.current?.focus();
+    if (reply) {
+      askSection.current?.focus();
+      askSection.current?.scrollIntoView();
+    }
   }, [reply]);
 
   function submit(event: FormEvent) {
@@ -85,46 +89,48 @@ export function App() {
 
   return (
     <main>
-      <div className="chart">
-        <header>
-          <h1>Depth Map</h1>
-          <p>
-            Answer one question about something specific. The reply names the themes it found, and
-            the ones that keep coming back over a couple of weeks show up in the Map.
-          </p>
-        </header>
-        <section aria-label="Question and reply" className="ask" ref={askSection} tabIndex={-1}>
+      <header>
+        <h1>Depth Map</h1>
+        <ThemeButton />
+      </header>
+      <MapView map={map} />
+      <section
+        id="question"
+        aria-label="Question and reply"
+        className="ask"
+        ref={askSection}
+        tabIndex={-1}
+      >
+        <div>
           {question && !reply && (
             <form onSubmit={submit}>
-              <div>
-                {question.framing && <p>{question.framing}</p>}
-                <label htmlFor="answer">{question.text}</label>
-              </div>
-              <div>
-                <textarea
-                  id="answer"
-                  rows={7}
-                  maxLength={5000}
-                  value={answer}
-                  onChange={(event) => setAnswer(event.target.value)}
-                />
-                <button type="submit" disabled={busy || !answer.trim()}>
-                  Send
-                </button>
-              </div>
+              {question.framing && <p>{question.framing}</p>}
+              <label htmlFor="answer">{question.text}</label>
+              <textarea
+                id="answer"
+                rows={5}
+                maxLength={5000}
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+              />
+              <button type="submit" disabled={busy || !answer.trim()}>
+                Send
+              </button>
             </form>
           )}
           {question && reply && !isSafeResponse(reply) && (
-            <div className="answered">
-              <div>
+            <>
+              <AnalysisView analysis={reply.analysis} />
+              <p className="saved">
+                Your answer is saved. A theme gets a row on your Map once it has come up in at least
+                3 answers over at least 14 days.
+              </p>
+              {nextButton}
+              <div className="answered">
                 <h2>{question.text}</h2>
                 <blockquote>{answer}</blockquote>
               </div>
-              <div>
-                <AnalysisView analysis={reply.analysis} />
-                {nextButton}
-              </div>
-            </div>
+            </>
           )}
           {reply && isSafeResponse(reply) && (
             <>
@@ -133,20 +139,15 @@ export function App() {
             </>
           )}
           {busy && <Waiting />}
-          {error && (
-            <p role="alert" className="panel">
-              {error}
-            </p>
-          )}
+          {error && <p role="alert">{error}</p>}
           {error && !question && (
             <button type="button" onClick={nextQuestion}>
               Try again
             </button>
           )}
-          <Notice />
-        </section>
-      </div>
-      <MapView map={map} />
+        </div>
+        <Notice />
+      </section>
       <footer>
         <FeedbackForm clientId={clientId} />
         <About />

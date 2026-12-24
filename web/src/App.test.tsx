@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
 const QUESTION = { id: "avoid-01", text: "What did you put off this week?" };
@@ -39,6 +39,11 @@ function fakeApi(entryReply: object, status = 201) {
   return fetch;
 }
 
+// jsdom does not lay out the page, so it has no scrollIntoView
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -64,6 +69,37 @@ test("sends the answer and shows the analysis and the map", async () => {
   });
 });
 
+test("the Map comes before the question", async () => {
+  fakeApi(ENTRY);
+  render(<App />);
+  const box = await screen.findByLabelText(QUESTION.text);
+  const map = screen.getByRole("region", { name: "Map" });
+  expect(map.compareDocumentPosition(box)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(document.querySelector(screen.getByText("Answer a question").getAttribute("href")!)).toBe(
+    screen.getByRole("region", { name: "Question and reply" }),
+  );
+});
+
+test("the page shows the emergency numbers, the notice and the theme button", async () => {
+  fakeApi(ENTRY);
+  render(<App />);
+  await screen.findByLabelText(QUESTION.text);
+  expect(screen.getByText(/^In the US, call 911/)).toBeTruthy();
+  expect(screen.getByText(/It is not a medical device/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /mode$/ })).toBeTruthy();
+});
+
+test("the reply gets the focus and is scrolled to", async () => {
+  fakeApi(ENTRY);
+  render(<App />);
+  await answer("I put off the landlord call again.");
+
+  await screen.findByText(ENTRY.analysis.reflection);
+  const section = screen.getByRole("region", { name: "Question and reply" });
+  expect(document.activeElement).toBe(section);
+  expect(section.scrollIntoView).toHaveBeenCalled();
+});
+
 test("a flagged answer shows the fixed reply and no analysis", async () => {
   fakeApi({
     generated_by_model: false,
@@ -77,7 +113,10 @@ test("a flagged answer shows the fixed reply and no analysis", async () => {
   await answer("I have been thinking about killing myself.");
 
   expect(await screen.findByText("This message was written in advance.")).toBeTruthy();
+  expect(screen.getByText("If you are in danger now, call 911.")).toBeTruthy();
+  expect(screen.getByText(/988 Lifeline/).textContent).toMatch(/call or text 988/);
   expect(screen.queryByText("Themes")).toBeNull();
+  expect(screen.queryByText("I have been thinking about killing myself.")).toBeNull();
 });
 
 test("a failed analysis is explained and the answer stays in the box", async () => {

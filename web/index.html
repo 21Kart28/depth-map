@@ -14,6 +14,12 @@
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Depth Map</title>
+    <script>
+      // runs before the page is drawn, so a dark page never flashes white first
+      document.documentElement.dataset.theme =
+        localStorage.getItem("depthmap-theme") ??
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
   </head>
   <body>
     <div id="root"></div>
