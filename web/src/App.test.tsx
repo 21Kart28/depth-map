@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
@@ -96,7 +96,7 @@ test("the reply gets the focus and is scrolled to", async () => {
 
   await screen.findByText(ENTRY.analysis.reflection);
   const section = screen.getByRole("region", { name: "Question and reply" });
-  expect(document.activeElement).toBe(section);
+  await waitFor(() => expect(document.activeElement).toBe(section));
   expect(section.scrollIntoView).toHaveBeenCalled();
 });
 

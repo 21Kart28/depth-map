@@ -1,19 +1,20 @@
-/* the Map's board is the same in both themes; the other colors are light-dark(light, dark),
-   and data-theme picks the side */
+/* light-dark(light, dark): data-theme picks the side */
 :root {
   color-scheme: light;
-  --board: #1a2560;
-  --board-ink: #f1f3ff;
-  --board-line: #46539b;
-  --mark: #ff7fc0;
-  --mark-ink: #1a1140;
-  --ground: light-dark(#ffffff, #0a0c18);
-  --ink: light-dark(#16204d, #e6e9f7);
-  --field: light-dark(#ffffff, #151930);
-  --field-line: light-dark(#5a6390, #8088b5);
-  --button: light-dark(#16204d, #e6e9f7);
-  --button-ink: light-dark(#ffffff, #0a0c18);
-  --alert: light-dark(#a3231b, #ffb4a8);
+  --ground: light-dark(#fafbfa, #212523);
+  --field: light-dark(#ffffff, #272c2a);
+  --ink: light-dark(#3f4a46, #dce2df);
+  --muted: light-dark(#5f6b66, #a6b0ac);
+  --line: light-dark(#e2e7e4, #373e3b);
+  --edge: light-dark(#87938e, #7f8b86);
+  --sage: light-dark(#d5e6dc, #3b5045);
+  --sage-edge: light-dark(#6d9580, #9cbfab);
+  --rose: light-dark(#f2dadb, #553f42);
+  --rose-edge: light-dark(#b57f84, #d4a7aa);
+  --periwinkle: light-dark(#dce1f3, #3f4661);
+  --periwinkle-edge: light-dark(#7f8bb8, #aab4da);
+  --tint: light-dark(#edf4f0, #2d3532);
+  --alert: light-dark(#9c4a48, #e3aaa6);
 }
 
 :root[data-theme="dark"] {
@@ -24,23 +25,26 @@ body {
   margin: 0;
   font-family: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   font-size: 1.0625rem;
-  line-height: 1.5;
+  font-weight: 350;
+  line-height: 1.6;
   color: var(--ink);
   background: var(--ground);
 }
 
+::selection {
+  background: var(--sage);
+}
+
 main {
-  color: var(--board-ink);
-  background: var(--board);
   overflow-wrap: anywhere;
 }
 
-/* each band is as wide as the page, with its content held to 72rem in the middle */
+/* each band is as wide as the page, with its content held to 64rem in the middle */
 header,
 .map,
 .ask,
 footer {
-  padding: 2rem max(1.25rem, calc((100% - 72rem) / 2));
+  padding: 2.5rem max(1.25rem, calc((100% - 64rem) / 2));
 }
 
 h1,
@@ -50,55 +54,68 @@ p {
   margin: 0;
 }
 
-h2 {
-  font-size: 1.25rem;
-  line-height: 1.3;
+p {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 a {
   color: inherit;
-  text-underline-offset: 0.2em;
+}
+
+a,
+summary {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
 }
 
 :focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-header :focus-visible,
-.map :focus-visible {
-  outline-color: var(--board-ink);
+  outline: 2px solid var(--sage-edge);
+  outline-offset: 3px;
 }
 
 button,
 .jump {
   box-sizing: border-box;
   min-height: 2.75rem;
-  padding: 0.5rem 1.5rem;
-  border: 2px solid var(--button);
-  border-radius: 0.25rem;
+  padding: 0.5rem 1.375rem;
+  border: 1px solid var(--sage);
+  border-radius: 0.5rem;
   font: inherit;
-  font-weight: 700;
-  color: var(--button-ink);
-  background: var(--button);
+  font-weight: 450;
+  color: var(--ink);
+  background: var(--sage);
   cursor: pointer;
 }
 
-button:hover:enabled {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+button:hover:enabled,
+.jump:hover {
+  border-color: var(--sage-edge);
 }
 
 button:disabled {
-  color: var(--ink);
+  color: var(--muted);
   background: transparent;
-  border-style: dashed;
+  border-color: var(--line);
   cursor: not-allowed;
 }
 
+.jump {
+  text-decoration: none;
+}
+
 .outline {
-  border-color: currentColor;
-  color: inherit;
+  margin-right: -1rem;
+  padding-inline: 1rem;
+  border-color: transparent;
+  color: var(--muted);
   background: transparent;
 }
 
@@ -107,19 +124,14 @@ textarea {
   width: 100%;
   box-sizing: border-box;
   margin: 1rem 0;
-  padding: 0.75rem;
-  border: 2px solid var(--field-line);
-  border-radius: 0.25rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
   font: inherit;
   color: inherit;
+  caret-color: var(--sage-edge);
   background: var(--field);
   resize: vertical;
-}
-
-.ask,
-footer {
-  color: var(--ink);
-  background: var(--ground);
 }
 
 header {
@@ -129,28 +141,17 @@ header {
   padding-block: 1rem 0;
 }
 
-h1 {
-  font-size: 1.25rem;
-}
-
 /* the Map: one row for each theme, one dot for each answer */
 
 .map {
-  --names: 21rem;
-  padding-block: 0.75rem 2rem;
+  --names: 18rem;
+  padding-block: 1.25rem 2rem;
 }
 
 .map h2 {
   font-size: 1.75rem;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.jump {
-  border-color: var(--board-ink);
-  color: var(--board);
-  background: var(--board-ink);
+  font-weight: 400;
+  line-height: 1.2;
 }
 
 .map-intro,
@@ -162,49 +163,42 @@ h1 {
 }
 
 .map-intro {
-  gap: 1rem;
-  margin-bottom: 1.25rem;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
 }
 
 .map-intro p {
-  max-width: 46rem;
+  max-width: 42rem;
   margin-top: 0.5rem;
 }
 
 .map-intro .emergency-line {
   font-size: 0.9375rem;
-}
-
-.sheet {
-  border: 2px solid var(--mark);
+  color: var(--muted);
 }
 
 .example-label {
-  padding: 0.5rem 1rem;
-  color: var(--mark-ink);
-  background: var(--mark);
+  column-gap: 1.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--tint);
 }
 
-.example-label h3 {
-  font-size: 1.125rem;
-  line-height: 1.3;
+.example-label p {
+  font-size: 0.9375rem;
 }
 
 .dates,
 .timeline {
   position: relative;
-}
-
-/* 2rem leaves room for half a date; a row has the same 2rem as 1rem of padding and 1rem here */
-.timeline {
-  margin-inline: 1rem;
+  margin-inline: 1.75rem;
 }
 
 .dates {
-  margin-inline: 2rem;
-  height: 2.25rem;
-  font-weight: 700;
-  line-height: 2.25rem;
+  height: 2.5rem;
+  font-size: 0.9375rem;
+  line-height: 2.5rem;
+  color: var(--muted);
 }
 
 .dates span {
@@ -221,21 +215,31 @@ h1 {
 }
 
 .themes > li {
+  --dot: var(--sage);
+  --dot-edge: var(--sage-edge);
   display: grid;
-  padding: 0 1rem;
-  border-top: 1px solid var(--board-line);
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.themes > li:nth-child(3n + 2) {
+  --dot: var(--rose);
+  --dot-edge: var(--rose-edge);
+}
+
+.themes > li:nth-child(3n) {
+  --dot: var(--periwinkle);
+  --dot-edge: var(--periwinkle-edge);
 }
 
 .themes strong {
-  padding: 0.625rem 1rem 0 0;
-  font-size: 1.25rem;
-  line-height: 1.3;
+  font-weight: 500;
 }
 
+/* the row's own 1rem of padding is part of the 1.75rem the dates keep on each side */
 .timeline {
-  min-height: 2.75rem;
-  border-right: 1px solid var(--board-line);
-  background: linear-gradient(90deg, var(--board-line) 1px, transparent 1px) 0 0 / 25% 100%;
+  min-height: 2.25rem;
+  margin-inline: 0.75rem;
 }
 
 .timeline > * {
@@ -244,35 +248,34 @@ h1 {
 }
 
 .stretch {
-  height: 0.375rem;
-  background: var(--mark);
-  transform: translateY(-50%);
+  height: 1px;
+  background: var(--dot-edge);
 }
 
 .timeline span {
   box-sizing: border-box;
-  width: 1.625rem;
-  height: 1.625rem;
-  border: 2px solid var(--board);
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--dot-edge);
   border-radius: 50%;
-  background: var(--mark);
+  background: var(--dot);
   transform: translate(-50%, -50%);
 }
 
 summary {
   width: fit-content;
-  padding: 0.25rem 0 0.625rem;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  padding: 0.125rem 0;
+  font-size: 0.9375rem;
+  color: var(--muted);
   cursor: pointer;
 }
 
-summary:focus-visible {
-  outline-offset: 0;
+summary:hover {
+  text-decoration-line: underline;
 }
 
 .themes ol {
-  padding-bottom: 0.75rem;
+  padding-block: 0.5rem;
 }
 
 .themes ol li {
@@ -283,14 +286,15 @@ summary:focus-visible {
 }
 
 .themes time {
-  font-weight: 700;
+  color: var(--muted);
 }
 
 /* the question and its reply */
 
 .ask {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.75rem;
+  border-top: 1px solid var(--line);
 }
 
 .ask:focus {
@@ -299,10 +303,10 @@ summary:focus-visible {
 
 .ask label {
   display: block;
-  margin-top: 0.5rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.25;
+  margin-top: 0.375rem;
+  font-size: 1.375rem;
+  font-weight: 450;
+  line-height: 1.35;
   text-wrap: pretty;
 }
 
@@ -312,25 +316,25 @@ summary:focus-visible {
 }
 
 .ask [role="alert"] {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--alert);
 }
 
 .notice {
   font-size: 0.9375rem;
+  color: var(--muted);
 }
 
 .notice p + p {
-  margin-top: 0.5rem;
+  margin-top: 0.625rem;
 }
 
 .panel {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.75rem;
 }
 
 .panel h2 {
   margin-top: 1.25rem;
-  font-size: 1rem;
 }
 
 .panel h2:first-child {
@@ -345,25 +349,27 @@ summary:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.5rem 0 0;
+  margin: 0.375rem 0 0;
   padding: 0;
   list-style: none;
 }
 
 .tags li {
-  padding: 0.25rem 0.75rem;
-  border-radius: 0.25rem;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--mark-ink);
-  background: var(--mark);
+  padding: 0.125rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--sage);
 }
 
-.follow-up,
+.follow-up {
+  font-size: 1.25rem;
+  font-weight: 450;
+  line-height: 1.4;
+}
+
 .emergency {
   font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .crisis-lines {
@@ -374,21 +380,22 @@ summary:focus-visible {
 
 .crisis-lines li {
   padding: 0.625rem 0;
-  border-top: 1px solid var(--field-line);
+  border-top: 1px solid var(--line);
 }
 
 .saved {
   margin-bottom: 1rem;
+  color: var(--muted);
 }
 
 .answered {
   margin-top: 2rem;
   padding-top: 1.5rem;
-  border-top: 1px solid var(--field-line);
+  border-top: 1px solid var(--line);
 }
 
 blockquote {
-  margin: 0.75rem 0 0;
+  margin: 0.5rem 0 0;
   white-space: pre-wrap;
 }
 
@@ -397,13 +404,11 @@ blockquote {
 footer {
   display: grid;
   gap: 2.5rem;
-  border-top: 1px solid var(--field-line);
+  border-top: 1px solid var(--line);
 }
 
 footer label {
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-weight: 500;
 }
 
 footer [role="status"] {
@@ -412,24 +417,22 @@ footer [role="status"] {
 
 .about ul {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-left: 1.125rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
 }
 
 .about li {
   margin-top: 0.5rem;
 }
 
+.about li::marker {
+  color: var(--edge);
+}
+
 @media (min-width: 56rem) {
-  .map h2 {
-    font-size: 2.25rem;
-  }
-
-  .example-label h3 {
-    font-size: 1.375rem;
-  }
-
   .dates {
-    margin-left: calc(var(--names) + 2rem);
+    margin-left: calc(var(--names) + 1.75rem);
   }
 
   .themes > li {
@@ -451,17 +454,13 @@ footer [role="status"] {
   }
 
   .ask {
-    grid-template-columns: 1fr 20rem;
-    gap: 4rem;
-  }
-
-  .ask label {
-    font-size: 1.75rem;
+    grid-template-columns: 1fr 18rem;
+    gap: 5rem;
   }
 
   footer {
     grid-template-columns: 1fr 1fr;
-    gap: 3rem 4rem;
+    gap: 2.5rem 5rem;
   }
 }
 
