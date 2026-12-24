@@ -1,7 +1,8 @@
 """Send the labeled answers in eval/themes.json through the API and score the themes it picks.
 
     python eval/run_themes.py          the offline keyword provider
-    python eval/run_themes.py --real   the provider in the settings (sends every answer to it)
+    python eval/run_themes.py --real   the model in the settings (sends every answer to it),
+                                       and saves the result in eval/results/
     python eval/run_themes.py --url https://...   a running API, whichever provider it has
 
 A running API stores the 25 answers. Their client ids start with smoke-, so its usage counts
@@ -20,10 +21,13 @@ from pathlib import Path
 
 import httpx
 from fastapi.testclient import TestClient
+from real_run import real_settings, save
 
 from depthmap.api import create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
+from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
+from depthmap.safety.classifier import RISK_PROMPT_VERSION
 from depthmap.store import InMemoryRepository
 
 CASES = Path(__file__).with_name("themes.json")
@@ -83,7 +87,7 @@ def main() -> None:
         # a sleeping Render service takes about half a minute to answer
         client = httpx.Client(base_url=args.url, timeout=120)
     else:
-        settings = Settings() if args.real else Settings(_env_file=None, provider="fake")
+        settings = real_settings() if args.real else Settings(_env_file=None, provider="fake")
         client = TestClient(create_app(settings, repo=InMemoryRepository()))
     provider = client.get("/health").json()["provider"]
 
@@ -104,17 +108,29 @@ def main() -> None:
             continue
         pairs.append((set(case["themes"]), set(reply["analysis"]["themes"])))
 
+    if not pairs:
+        raise SystemExit(f"no answer was scored, nothing saved: {', '.join(not_scored)}")
     per_code, total = score(pairs, load_codebook().active_ids())
-    print(f"## Theme agreement: {provider} provider, {len(pairs)} of {len(cases)} answers\n")
-    print("| code | labeled | picked | right | precision | recall |")
-    print("| --- | --- | --- | --- | --- | --- |")
+    lines = [
+        f"## Theme agreement: {provider} provider, {len(pairs)} of {len(cases)} answers",
+        "",
+        "| code | labeled | picked | right | precision | recall |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
     for code, c in [*per_code.items(), ("all codes (micro)", total)]:
         labeled, picked = c.right + c.missed, c.right + c.wrong
-        print(
+        lines.append(
             f"| {code} | {labeled} | {picked} | {c.right} | {show(c.precision)} "
             f"| {show(c.recall)} |"
         )
-    print(f"\nNot scored: {', '.join(not_scored) or 'none'}")
+    lines += ["", f"Not scored: {', '.join(not_scored) or 'none'}"]
+    text = "\n".join(lines)
+    print(text)
+    if args.real:
+        prompts = f"analysis {ANALYSIS_PROMPT_VERSION}"
+        if settings.risk_classifier:
+            prompts += f", risk check {RISK_PROMPT_VERSION}"
+        print(f"\nsaved {save('themes', settings.model, prompts, text)}")
 
 
 if __name__ == "__main__":

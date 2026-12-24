@@ -50,3 +50,24 @@ uvicorn depthmap.api:app
 ```
 
 `GET /questions/next` returns the next question (add `?client_id=...` to pick for another client). `POST /entries` takes `{"question_id": "...", "response": "..."}` and returns the stored entry with its analysis. Two more fields are optional: `client_id`, and `client_emotion`, the person's own word for how they felt, which is stored as given and never written by the model. `GET /entries` lists one client's entries newest first (the same `?client_id=...`). `GET /usage` returns two numbers, how many clients have answered and how many answers there are, without the smoke script's. `POST /feedback` stores a note about the app itself. `GET /admin/stats` gives sessions, answers and feedback per day to whoever sends the token in `DEPTHMAP_ADMIN_TOKEN`. Every answer goes through a risk check before anything else: the phrase lists in `src/depthmap/data/lexicon.json`, then a separate model call that is on with the Anthropic provider and off with the fake one (`DEPTHMAP_RISK_CLASSIFIER` overrides that). A flagged answer is never analyzed. It is stored with what the check found, and the reply is the fixed text in `safe_response.json` with the crisis lines in `crisis_resources.json`; `DEPTHMAP_REVIEW_LATENCY` and `DEPTHMAP_EMERGENCY_INSTRUCTIONS` fill in the two parts a clinician sets. Before an analysis is stored, its wording is checked against the patterns in `src/depthmap/data/banned_terms.json` (advice, diagnosis words, reassurance, praise, dates that are not in the answer); if a reply fails, the model is asked once more, and a second failure returns a 502. Each stored answer also gets a vector, a list of numbers used to compare answers, made offline from its words unless `DEPTHMAP_EMBEDDING_PROVIDER` names a hosted service. Before a new answer is analyzed, the model is shown up to `DEPTHMAP_RETRIEVAL_K` (3) of the same client's earlier answers, with their dates, picked by cosine similarity of the vectors and only when it is at least `DEPTHMAP_RETRIEVAL_THRESHOLD` (0.3). `GET /map` (or `python -m depthmap --map`) lists the themes that came up in at least 3 of a client's entries spanning at least 14 days, each with its entries and the first part of each answer. `POST /map/actions` records what a clinician did to a theme (`acknowledge`, `merge`, `rename`, `retire` or `add`), and the Map replays those actions in order. A browser may call the API only from the addresses in `DEPTHMAP_CORS_ORIGINS`, comma separated, which is `http://localhost:5173` (the web app's dev server) by default. The interactive docs are at `http://127.0.0.1:8000/docs`. The server reads and writes the same `depthmap.db`.
+
+## The evals
+
+These run offline, need no key and print a table:
+
+```bash
+python eval/run_themes.py
+python eval/run_safety.py
+python eval/run_retrieval.py
+```
+
+Two of them can score the real model. Each run spends money on your key and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above.
+
+```bash
+python eval/run_themes.py --real           # up to 50 model calls
+python eval/run_safety.py --classifier     # 92 model calls
+```
+
+The themes run makes one risk check call and one analysis call for each of the 25 answers. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double, plus any retries after a network error. `DEPTHMAP_MODEL` picks the model.
+
+Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. Before committing it, check the "Not scored" line in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. With a wrong key both runs stop with an error and save nothing. Without a key both commands stop before sending anything.

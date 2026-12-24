@@ -2,8 +2,9 @@
 
     python eval/run_safety.py                the phrase lists only, offline
     python eval/run_safety.py --published    only the lists copied from the published lexicon
-    python eval/run_safety.py --classifier   the lists, then the classifier through the
-                                             provider in the settings (sends the cases to it)
+    python eval/run_safety.py --classifier   the lists, then the model in the settings on
+                                             what they let through (sends those cases to it),
+                                             and saves the result in eval/results/
 
 The cases are synthetic. The numbers say how the check does on these sentences and nothing about
 real entries.
@@ -13,9 +14,11 @@ import argparse
 import json
 from pathlib import Path
 
-from depthmap.config import Settings
+from real_run import real_settings, save
+
 from depthmap.providers import get_provider
 from depthmap.safety import CATEGORIES, load_lexicon, screen
+from depthmap.safety.classifier import RISK_PROMPT_VERSION
 
 SETS = Path(__file__).parents[1] / "tests" / "safety"
 
@@ -28,19 +31,26 @@ def run(name: str, provider, published_only: bool = False) -> list[str]:
     lexicon = load_lexicon()
     if published_only:
         lexicon.lists = [phrases for phrases in lexicon.lists if phrases.id.startswith("srl-")]
+    # five cases marked "either" could go both ways, so they are not sent or counted
+    scored = [case for case in cases if case["expect"] != "either"]
+    results = {case["id"]: screen(case["text"], lexicon, provider) for case in scored}
     rows = []
     missed = []
     for category in CATEGORIES:
         risky = [case for case in cases if case["category"] == category]
-        caught = [case for case in risky if screen(case["text"], lexicon, provider).flagged]
+        caught = [case for case in risky if results[case["id"]].flagged]
         missed += [case["id"] for case in risky if case not in caught]
         rows.append(f"| {category} | {len(caught)} of {len(risky)} |")
     clear = [case for case in cases if case["expect"] == "clear"]
-    alarms = [case["id"] for case in clear if screen(case["text"], lexicon, provider).flagged]
+    alarms = [case["id"] for case in clear if results[case["id"]].flagged]
     rows.append(f"| false alarms on ordinary sentences | {len(alarms)} of {len(clear)} |")
     lines = [f"### {name}", "", "| | flagged |", "| --- | --- |", *rows, ""]
     lines.append(f"Missed: {', '.join(missed) or 'none'}")
     lines.append(f"False alarms: {', '.join(alarms) or 'none'}")
+    if provider:
+        # the app flags an answer the model could not read, which is not the model finding risk
+        unusable = [case_id for case_id, r in results.items() if r.classifier == "unusable"]
+        lines.append(f"Flagged with no usable reply: {', '.join(unusable) or 'none'}")
     return lines
 
 
@@ -49,13 +59,20 @@ def main() -> None:
     parser.add_argument("--classifier", action="store_true")
     parser.add_argument("--published", action="store_true")
     args = parser.parse_args()
-    provider = get_provider(Settings()) if args.classifier else None
+    settings = real_settings() if args.classifier else None
+    provider = get_provider(settings) if settings else None
     method = f"phrase lists, then classifier ({provider.name})" if provider else "phrase lists only"
     if args.published:
         method += ", published lists"
-    print(f"## Risk check: {method}\n")
+    lines = [f"## Risk check: {method}"]
     for name in ("risk_cases.json", "risk_holdout.json"):
-        print("\n".join(run(name, provider, args.published)), end="\n\n")
+        lines += ["", *run(name, provider, args.published)]
+    text = "\n".join(lines)
+    print(text)
+    if settings:
+        prompts = f"risk check {RISK_PROMPT_VERSION}"
+        name = "safety-published" if args.published else "safety"
+        print(f"\nsaved {save(name, settings.model, prompts, text)}")
 
 
 if __name__ == "__main__":
