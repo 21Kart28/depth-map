@@ -15,5 +15,6 @@ USER app
 WORKDIR /home/app
 
 EXPOSE 8000
-# hosts such as Render pick the port and pass it in PORT
-CMD ["sh", "-c", "uvicorn depthmap.api:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# hosts such as Render pick the port and pass it in PORT. uvicorn would believe an
+# X-Forwarded-For header from its own machine; DEPTHMAP_CLIENT_IP_HEADER names the one to use
+CMD ["sh", "-c", "uvicorn depthmap.api:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers"]

@@ -1,5 +1,6 @@
 import sqlite3
 from array import array
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from importlib.resources import files
 
@@ -149,3 +150,10 @@ def test_each_migration_runs_once(tmp_path):
         "0004_model_use.sql",
         "0005_embedding_model.sql",
     ]
+
+
+def test_first_requests_at_the_same_moment_all_work(tmp_path):
+    repo = SQLiteRepository(str(tmp_path / "new.db"))
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: repo.add(make_entry()), range(8)))
+    assert len(repo.list()) == 8

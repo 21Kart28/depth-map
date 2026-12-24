@@ -1,11 +1,13 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Event
 
 import pytest
 from fastapi.testclient import TestClient
 from test_store import NOW, make_entry
 
 from depthmap import __version__
-from depthmap.api import create_app
+from depthmap.api import MAX_BODY_BYTES, create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.prompts.analysis import EARLIER_HEADER
@@ -43,6 +45,42 @@ class RecordingProvider(FakeProvider):
 
 def post_entry(client, question_id="avoid-01", response=ANSWER):
     return client.post("/entries", json={"question_id": question_id, "response": response})
+
+
+class WaitingProvider(FakeProvider):
+    def __init__(self):
+        super().__init__()
+        self.asked, self.may_answer = Event(), Event()
+
+    def complete_json(self, system, user, schema):
+        self.asked.set()
+        assert self.may_answer.wait(10)
+        return super().complete_json(system, user, schema)
+
+
+def test_the_crisis_lines_do_not_wait_for_the_model(make_client, monkeypatch):
+    monkeypatch.setattr("depthmap.api.MODEL_PLACES", 1)
+    provider = WaitingProvider()
+    client = make_client(provider)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(post_entry, client)
+        assert provider.asked.wait(10)
+        assert post_entry(client).status_code == 503
+        assert "resources" in post_entry(client, response=RISKY).json()
+        provider.may_answer.set()
+    assert first.result().status_code == 201
+    assert post_entry(client).status_code == 201
+
+
+def test_a_huge_body_is_refused(client):
+    reply = post_entry(client, response="a" * MAX_BODY_BYTES)
+    assert reply.status_code == 413
+    assert reply.json()["error"] == "content_too_large"
+
+
+def test_the_longest_answer_allowed_is_not_too_large(client):
+    # the most bytes a letter can take: two escaped halves of an emoji
+    assert post_entry(client, response="\U0001f642" * 5000).status_code == 201
 
 
 @pytest.mark.parametrize("path", ["/health", "/health/db"])
@@ -306,6 +344,26 @@ def test_second_answer_is_analyzed_with_the_first(settings, repo, embedder):
     assert EARLIER_HEADER not in provider.prompts[0]
     assert EARLIER_HEADER in provider.prompts[1]
     assert f"{first['created_at'][:10]}: {ANSWER}" in provider.prompts[1]
+
+
+@pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
+def test_an_answer_the_classifier_never_saw_is_not_shown(settings, repo, embedder):
+    post_entry(TestClient(create_app(settings, FakeProvider(), repo, embedder)))
+    provider = RecordingProvider()
+    strict = settings.model_copy(update={"risk_classifier": True})
+    client = TestClient(create_app(strict, provider, repo, embedder))
+    post_entry(client)
+    assert EARLIER_HEADER not in provider.prompts[-1]
+    # the second answer did go through the classifier, so the third may be shown with it
+    post_entry(client)
+    assert provider.prompts[-1].count(ANSWER) == 2
+
+
+def test_an_answer_from_before_the_risk_check_is_not_shown(make_client, repo):
+    repo.add(make_entry().model_copy(update={"response": ANSWER}))
+    provider = RecordingProvider()
+    post_entry(make_client(provider))
+    assert EARLIER_HEADER not in provider.prompts[0]
 
 
 def test_word_lookup_reads_the_newest_answers_only(make_client, monkeypatch):

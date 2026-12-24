@@ -70,7 +70,9 @@ Each stored vector keeps the name of the model that made it, and only vectors fr
 - 100 answers in ten minutes from everyone (`DEPTHMAP_RATE_LIMIT_TOTAL`). It holds even when someone keeps changing address. The cost is that one person with many addresses can use it up for everyone.
 - 200 answers a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline. A day starts at 00:00 UTC.
 
-The first two are counted in memory, so a restart clears them. The phrase lists run whatever the limits say: a flagged answer still gets the fixed reply with the crisis lines, and is stored. When the day's model answers are used up, an answer the lists let through is refused and not analyzed, because the model half of the risk check could not look at it.
+At most 20 answers wait for the model at the same time; the next one gets a 503. That keeps threads free, so a flagged answer never waits behind the model.
+
+The first two limits are counted in memory, so a restart clears them. One address can use up the day's 200 in about an hour, and a failed analysis counts as one. The phrase lists run whatever the limits say: a flagged answer still gets the fixed reply with the crisis lines, and is stored. When the day's model answers are used up, an answer the lists let through is refused and not analyzed, because the model half of the risk check could not look at it.
 
 ## The evals
 

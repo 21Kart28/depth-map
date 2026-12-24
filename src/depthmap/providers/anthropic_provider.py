@@ -24,7 +24,11 @@ class AnthropicProvider:
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> str:
         try:
             if self._client is None:
-                self._client = anthropic.Anthropic(api_key=self._api_key, timeout=self._timeout)
+                # the SDK would send a failed call twice more, which triples the wait and the
+                # most a day can cost; the page keeps the answer, so it can be sent again
+                self._client = anthropic.Anthropic(
+                    api_key=self._api_key, timeout=self._timeout, max_retries=0
+                )
             # messages.parse() would validate the reply inside the SDK and drop the raw text
             # on failure, so the schema goes in output_config and analyze() validates
             message = self._client.messages.create(

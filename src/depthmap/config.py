@@ -49,8 +49,8 @@ class Settings(BaseSettings):
     # answers POST /entries takes in ten minutes, from one client address and from everyone
     rate_limit_client: int = 30
     rate_limit_total: int = 100
-    # the header the host's proxy puts the visitor's address in; None means the address that
-    # connected. Only name a header the proxy overwrites: a client can send any other itself
+    # the header the host's proxy puts the visitor's address in; None means the address uvicorn
+    # reports. Only name a header the proxy overwrites: a client can send any other itself
     client_ip_header: str | None = None
     # answers a day that may reach a paid service; None means 200 when one is in use and no
     # limit when everything runs offline

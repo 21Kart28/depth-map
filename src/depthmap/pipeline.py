@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from threading import Lock
 
 from depthmap.analysis import analyze
 from depthmap.codebook import Codebook, load_codebook
@@ -24,6 +25,8 @@ from depthmap.validator import Rule, load_rules
 # every lookup reads these answers word by word, so thousands sent under one client id would
 # slow the server down for everyone
 WORD_LOOKUP_LIMIT = 200
+# one at a time: 30 long lookups at once took more memory than the small host has
+word_lookup = Lock()
 
 
 class DailyLimitReached(Exception):
@@ -103,18 +106,29 @@ class Pipeline:
         )
         return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
 
+    def may_be_shown(self, entry: Entry) -> bool:
+        """Whether an earlier entry passed every part of the risk check that is on now.
+
+        One stored before the check existed has no result, and one stored while the classifier
+        was off has only half of it.
+        """
+        if entry.risk is None or entry.risk.flagged:
+            return False
+        return entry.risk.classifier == "clear" or not self.settings.risk_classifier
+
     def earlier_entries(
         self, response: str, embedding: list[float] | None, client_id: str
     ) -> list[Entry]:
         """The client's earlier entries to show the model next to the new answer."""
         if self.embedder:
-            pairs = self.repo.list_with_embeddings(client_id, self.embedder.name)
+            stored = self.repo.list_with_embeddings(client_id, self.embedder.name)
+            pairs = [(entry, vector) for entry, vector in stored if self.may_be_shown(entry)]
             entries = [entry for entry, _ in pairs]
             scores = vector_scores(embedding, [vector for _, vector in pairs])
         else:
             newest = self.repo.list(client_id, limit=WORD_LOOKUP_LIMIT)
-            # a flagged entry has no analysis, and no model may see it later either
-            entries = [entry for entry in newest if entry.analysis]
-            scores = word_scores(response, [entry.response for entry in entries])
+            entries = [entry for entry in newest if self.may_be_shown(entry)]
+            with word_lookup:
+                scores = word_scores(response, [entry.response for entry in entries])
         found = best(entries, scores, self.settings.retrieval_k, self.settings.retrieval_threshold)
         return [scored.entry for scored in found]

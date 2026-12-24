@@ -1,3 +1,5 @@
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 from types import SimpleNamespace
 
 import anthropic
@@ -76,3 +78,28 @@ def test_connection_error_is_wrapped():
     with pytest.raises(ProviderError) as raised:
         provider.complete_json("s", "u", AnalysisOutput)
     assert isinstance(raised.value.__cause__, anthropic.APIConnectionError)
+
+
+def test_a_failed_call_is_not_sent_again(monkeypatch):
+    # DEPLOY.md promises at most 4 calls for one answer, and the SDK repeats failed ones unless
+    # it is told not to
+    calls = []
+
+    class Overloaded(BaseHTTPRequestHandler):
+        def do_POST(self):
+            calls.append(self.path)
+            self.rfile.read(int(self.headers["content-length"]))
+            self.send_error(529)
+
+        def log_message(self, *args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Overloaded) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+        with pytest.raises(ProviderError):
+            AnthropicProvider("test-model", api_key="test-key").complete_json(
+                "s", "u", AnalysisOutput
+            )
+        server.shutdown()
+    assert calls == ["/v1/messages"]

@@ -1,6 +1,7 @@
 import logging
 import secrets
 from http import HTTPStatus
+from threading import BoundedSemaphore
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -54,7 +55,14 @@ DESCRIPTION = (
 NOT_FOUND = {404: {"model": ErrorResponse}}
 ANALYSIS_FAILED = {502: {"model": ErrorResponse}}
 OVER_A_LIMIT = {429: {"model": ErrorResponse}}
+BUSY = {503: {"model": ErrorResponse}}
 TOKEN_NEEDED = {401: {"model": ErrorResponse}} | NOT_FOUND
+
+
+# the longest answer allowed takes about 60,000 bytes when every letter is an emoji
+MAX_BODY_BYTES = 100_000
+# answers that may wait for the model at once
+MODEL_PLACES = 20
 
 
 def error_response(
@@ -81,6 +89,8 @@ def create_app(
     bank = load_bank(settings.question_bank)
     pipeline = Pipeline(settings, provider, embedder, repo)
     limiter = RateLimiter(settings.rate_limit_client, settings.rate_limit_total)
+    model_places = BoundedSemaphore(MODEL_PLACES)
+    healthy = HealthResponse(status="ok", version=__version__, provider=provider.name)
 
     app = FastAPI(
         title="Depth Map API", version=__version__, description=DESCRIPTION, docs_url=None
@@ -92,6 +102,13 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
+
+    @app.middleware("http")
+    async def refuse_large_bodies(request: Request, call_next):
+        # the length limits in the models are checked only once the whole body is in memory
+        if int(request.headers.get("content-length", 0)) > MAX_BODY_BYTES:
+            return error_response(413, "content_too_large", "the request is too large")
+        return await call_next(request)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, error: StarletteHTTPException):
@@ -140,20 +157,21 @@ def create_app(
         logger.error("unhandled error", exc_info=error)
         return error_response(500, "internal_error", "internal error")
 
-    # the routes are plain def, not async def, so FastAPI runs them in a worker thread
-    # and the blocking model call does not hold up other requests
+    # the routes are plain def, not async def, so FastAPI runs them in one of 40 worker threads
+    # and a blocking model call does not hold up the others. /health waits for nothing, so it
+    # is async and answers even when every thread is taken
 
     # Render calls this every few seconds, so it leaves the database alone: a query each time
     # would keep Neon awake and use up its free hours
     @app.get("/health")
-    def health() -> HealthResponse:
-        return HealthResponse(status="ok", version=__version__, provider=provider.name)
+    async def health() -> HealthResponse:
+        return healthy
 
     # a wrong URL or a database that is down fails here and not on the first real request
     @app.get("/health/db")
     def database_health() -> HealthResponse:
         repo.ping()
-        return health()
+        return healthy
 
     @app.get("/usage")
     def get_usage() -> Usage:
@@ -191,7 +209,11 @@ def create_app(
             raise HTTPException(404, "question not found")
         return question
 
-    @app.post("/entries", status_code=201, responses=NOT_FOUND | ANALYSIS_FAILED | OVER_A_LIMIT)
+    @app.post(
+        "/entries",
+        status_code=201,
+        responses=NOT_FOUND | ANALYSIS_FAILED | OVER_A_LIMIT | BUSY,
+    )
     def create_entry(body: CreateEntryRequest, request: Request) -> Entry | SafeResponse:
         question = bank.get(body.question_id)
         if question is None:
@@ -200,13 +222,21 @@ def create_app(
         if settings.client_ip_header:
             host = request.headers.get(settings.client_ip_header, host)
         # someone the phrase lists flag gets the crisis lines however many answers came before
-        if not limiter.allow(client_key(host)) and not pipeline.phrase_lists_flag(body.response):
+        flagged = pipeline.phrase_lists_flag(body.response)
+        if not limiter.allow(client_key(host)) and not flagged:
             raise HTTPException(
                 429,
                 "too many answers, try again in 10 minutes",
                 {"Retry-After": str(WINDOW_SECONDS)},
             )
-        reply = pipeline.submit(question, body.response, body.client_id, body.client_emotion)
+        # half the threads stay free of model calls, so the crisis lines never wait for one
+        if not flagged and not model_places.acquire(blocking=False):
+            raise HTTPException(503, "too busy, try again in a minute", {"Retry-After": "60"})
+        try:
+            reply = pipeline.submit(question, body.response, body.client_id, body.client_emotion)
+        finally:
+            if not flagged:
+                model_places.release()
         if isinstance(reply, Entry):
             logger.info("stored entry %s for question %s", reply.id, question.id)
         else:

@@ -39,7 +39,7 @@ def word_scores(query: str, texts: list[str]) -> list[float]:
     counts = [Counter(re.findall(r"[\w']+", text)) for text in plain]
     having = Counter(word for count in counts for word in count)
     # only the words a text has are kept: one long row per text with a place for every word
-    # would let a few hundred odd answers fill the server's memory
+    # would take far more memory
     weights = [
         {
             word: math.log1p(times) * (1 + math.log((1 + len(counts)) / (1 + having[word])))

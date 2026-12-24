@@ -1,4 +1,5 @@
 import sqlite3
+from threading import Lock
 
 from depthmap.migrate import migrate_sqlite
 
@@ -17,6 +18,10 @@ ENTRY_COLUMNS = {
 }
 
 
+# two first requests at once would both start the same migration, and one would fail
+migrating = Lock()
+
+
 class OldSchemaError(Exception):
     pass
 
@@ -33,5 +38,6 @@ def connect(path: str) -> sqlite3.Connection:
     if columns and ENTRY_COLUMNS - columns:
         db.close()
         raise OldSchemaError(f"{path} has an old schema, delete the file")
-    migrate_sqlite(db)
+    with migrating:
+        migrate_sqlite(db)
     return db
