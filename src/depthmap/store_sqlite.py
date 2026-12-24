@@ -65,14 +65,19 @@ class SQLiteRepository:
     def __init__(self, path: str):
         self.path = path
 
-    def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
+    def add(
+        self,
+        entry: Entry,
+        embedding: list[float] | None = None,
+        embedding_model: str | None = None,
+    ) -> Entry:
         # a connection per call: the API runs each request in a worker thread and a sqlite3
         # connection belongs to the thread that opened it
         with closing(connect(self.path)) as db, db:
             db.execute(
                 "INSERT INTO entries (id, client_id, question_id, question_text, response,"
-                " created_at, prompt_version, codebook_version, provider, embedding, risk)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " created_at, prompt_version, codebook_version, provider, embedding,"
+                " embedding_model, risk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     entry.id,
                     entry.client_id,
@@ -86,6 +91,7 @@ class SQLiteRepository:
                     entry.provider,
                     # packed as float32, 4 bytes per number
                     None if embedding is None else array("f", embedding).tobytes(),
+                    embedding_model,
                     entry.risk.model_dump_json() if entry.risk else None,
                 ),
             )
@@ -119,13 +125,15 @@ class SQLiteRepository:
             ).fetchall()
         return [to_entry(row) for row in rows]
 
-    def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]:
+    def list_with_embeddings(
+        self, client_id: str, embedding_model: str
+    ) -> list[tuple[Entry, list[float]]]:
         with closing(connect(self.path)) as db:
             rows = db.execute(
                 SELECT_ENTRY
-                + "WHERE e.client_id = ? AND e.embedding IS NOT NULL"
+                + "WHERE e.client_id = ? AND e.embedding_model = ?"
                 + " ORDER BY e.created_at DESC, e.rowid DESC",
-                (client_id,),
+                (client_id, embedding_model),
             ).fetchall()
         return [(to_entry(row), array("f", row["embedding"]).tolist()) for row in rows]
 

@@ -126,7 +126,7 @@ def test_provider_error_is_printed(run, stored):
 
 def test_answer_is_stored_with_a_vector(run, stored):
     run([ANSWER, "q"])
-    ((entry, vector),) = stored.list_with_embeddings("local")
+    ((entry, vector),) = stored.list_with_embeddings("local", FakeEmbeddingProvider().name)
     assert entry.response == ANSWER
     assert vector == FakeEmbeddingProvider().embed([ANSWER])[0]
 

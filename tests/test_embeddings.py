@@ -142,7 +142,9 @@ def test_hosted_provider_that_cannot_connect_is_an_error():
 
 def test_hosted_embedding_provider_has_to_be_asked_for_by_name():
     # a key lying around in the environment must not start sending entry text anywhere
-    assert get_embedding_provider(Settings(_env_file=None, OPENAI_API_KEY="k")).name == "fake"
+    assert (
+        get_embedding_provider(Settings(_env_file=None, OPENAI_API_KEY="k")).name == "fake:hash-64"
+    )
     openai = Settings(_env_file=None, OPENAI_API_KEY="k", embedding_provider="openai")
     assert get_embedding_provider(openai).name == "openai:text-embedding-3-small"
     voyage = Settings(

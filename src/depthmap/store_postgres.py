@@ -78,13 +78,19 @@ class PostgresRepository:
             self._migrated = True
         return db
 
-    def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
+    def add(
+        self,
+        entry: Entry,
+        embedding: list[float] | None = None,
+        embedding_model: str | None = None,
+    ) -> Entry:
         # leaving the with block commits and closes the connection
         with self.connect() as db:
             db.execute(
                 "INSERT INTO entries (id, client_id, question_id, question_text, response,"
-                " created_at, prompt_version, codebook_version, provider, embedding, risk)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " created_at, prompt_version, codebook_version, provider, embedding,"
+                " embedding_model, risk)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     entry.id,
                     entry.client_id,
@@ -96,6 +102,7 @@ class PostgresRepository:
                     entry.codebook_version,
                     entry.provider,
                     embedding,
+                    embedding_model,
                     entry.risk.model_dump_json() if entry.risk else None,
                 ),
             )
@@ -129,13 +136,15 @@ class PostgresRepository:
             ).fetchall()
         return [to_entry(row) for row in rows]
 
-    def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]:
+    def list_with_embeddings(
+        self, client_id: str, embedding_model: str
+    ) -> list[tuple[Entry, list[float]]]:
         with self.connect() as db:
             rows = db.execute(
                 SELECT_ENTRY
-                + "WHERE e.client_id = %s AND e.embedding IS NOT NULL"
+                + "WHERE e.client_id = %s AND e.embedding_model = %s"
                 + " ORDER BY e.created_at DESC, e.seq DESC",
-                (client_id,),
+                (client_id, embedding_model),
             ).fetchall()
         return [(to_entry(row), row["embedding"]) for row in rows]
 

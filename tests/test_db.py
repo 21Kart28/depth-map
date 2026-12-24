@@ -1,4 +1,5 @@
 import sqlite3
+from array import array
 from contextlib import closing
 from importlib.resources import files
 
@@ -116,6 +117,26 @@ def test_file_from_before_migrations_is_upgraded(tmp_path):
     assert entry.analysis == make_entry().analysis
 
 
+def test_old_vectors_get_the_offline_name_by_their_size(tmp_path):
+    path = str(tmp_path / "before.db")
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(BEFORE_MIGRATIONS + ONE_ENTRY + ONE_ENTRY.replace("'e1'", "'e2'"))
+        for entry_id, size in (("e1", 64), ("e2", 1536)):
+            vector = array("f", [0.5] * size).tobytes()
+            db.execute("UPDATE entries SET embedding = ? WHERE id = ?", (vector, entry_id))
+        db.commit()
+    ((entry, vector),) = SQLiteRepository(path).list_with_embeddings("local", "fake:hash-64")
+    assert (entry.id, vector) == ("e1", [0.5] * 64)
+
+
+def test_old_schema_without_a_vector_column_is_refused(tmp_path):
+    path = str(tmp_path / "older.db")
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(OLD_ENTRIES.replace(",\n    embedding BLOB", ""))
+    with pytest.raises(OldSchemaError):
+        connect(path)
+
+
 def test_each_migration_runs_once(tmp_path):
     path = str(tmp_path / "new.db")
     connect(path).close()
@@ -126,4 +147,5 @@ def test_each_migration_runs_once(tmp_path):
         "0002_risk_and_theme_actions.sql",
         "0003_feedback.sql",
         "0004_model_use.sql",
+        "0005_embedding_model.sql",
     ]

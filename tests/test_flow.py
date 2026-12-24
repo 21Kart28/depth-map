@@ -40,7 +40,7 @@ def write_entry(repo, provider, embedder, day, question_id, answer):
         codebook_version=analysis.codebook_version,
         provider=provider.name,
     )
-    return repo.add(entry, embedding=embedder.embed([answer])[0])
+    return repo.add(entry, embedder.embed([answer])[0], embedder.name)
 
 
 def test_flagged_entry_gets_the_fixed_reply_and_reaches_no_model():
@@ -61,7 +61,9 @@ def test_clear_entries_can_be_retrieved_and_mapped(repo):
 
     newest = entries[-1]
     query = embedder.embed([newest.response])[0]
-    found = retrieve(query, repo.list_with_embeddings("local"), k=2, exclude_id=newest.id)
+    found = retrieve(
+        query, repo.list_with_embeddings("local", embedder.name), k=2, exclude_id=newest.id
+    )
     assert {scored.entry.id for scored in found} == {entries[0].id, entries[1].id}
     assert all(0 < scored.score <= 1 for scored in found)
 

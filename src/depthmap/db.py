@@ -2,7 +2,7 @@ import sqlite3
 
 from depthmap.migrate import migrate_sqlite
 
-# the entries columns the queries in store_sqlite.py read and write
+# the columns entries had in the first migration
 ENTRY_COLUMNS = {
     "id",
     "client_id",
@@ -14,7 +14,6 @@ ENTRY_COLUMNS = {
     "codebook_version",
     "provider",
     "embedding",
-    "risk",
 }
 
 
@@ -28,11 +27,11 @@ def connect(path: str) -> sqlite3.Connection:
     db.row_factory = sqlite3.Row
     # sqlite ignores REFERENCES unless this is switched on, and it has to be done per connection
     db.execute("PRAGMA foreign_keys = ON")
-    migrate_sqlite(db)
     # a file from before migrations keeps its entries table as it was, so one from an older
-    # version can still lack a column
+    # version can lack a column; checked first, since a migration would fail halfway on it
     columns = {row["name"] for row in db.execute("PRAGMA table_info(entries)")}
-    if ENTRY_COLUMNS - columns:
+    if columns and ENTRY_COLUMNS - columns:
         db.close()
         raise OldSchemaError(f"{path} has an old schema, delete the file")
+    migrate_sqlite(db)
     return db

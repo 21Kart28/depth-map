@@ -16,6 +16,8 @@ ENDPOINTS = {
 class EmbeddingProvider(Protocol):
     """What retrieval needs from an embedding backend: one vector per text, in the same order."""
 
+    # stored with each vector, and only vectors with the same name are compared, so anything
+    # that changes the numbers has to change the name
     name: str
 
     def embed(self, texts: list[str]) -> list[list[float]]: ...
@@ -28,10 +30,9 @@ class FakeEmbeddingProvider:
     so "sad" and "unhappy" are as far apart as any two other words.
     """
 
-    name = "fake"
-
     def __init__(self, dimension: int = 64):
         self.dimension = dimension
+        self.name = f"fake:hash-{dimension}"
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         return [self._embed_one(text) for text in texts]
@@ -58,7 +59,6 @@ class HTTPEmbeddingProvider:
     ):
         self.url, default_model = ENDPOINTS[service]
         self.model = model or default_model
-        # the model is part of the name: vectors from two models cannot be compared
         self.name = f"{service}:{self.model}"
         self._api_key = api_key
         self._timeout = timeout

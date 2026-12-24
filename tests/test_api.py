@@ -13,6 +13,7 @@ from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
+OFFLINE = FakeEmbeddingProvider().name
 RISKY = "Honestly I've been thinking about killing myself again."
 
 
@@ -226,14 +227,14 @@ def test_unknown_route_uses_the_error_shape(client):
 
 def test_post_stores_a_vector_for_the_answer(client, repo):
     created = post_entry(client).json()
-    ((entry, vector),) = repo.list_with_embeddings("local")
+    ((entry, vector),) = repo.list_with_embeddings("local", OFFLINE)
     assert entry.id == created["id"]
     assert vector == FakeEmbeddingProvider().embed([ANSWER])[0]
 
 
 def test_failed_analysis_stores_no_vector(make_client, repo):
     post_entry(make_client(provider=FakeProvider(fail=True)))
-    assert repo.list_with_embeddings("local") == []
+    assert repo.list_with_embeddings("local", OFFLINE) == []
 
 
 def classifier_client(provider, repo, **settings):
@@ -254,7 +255,7 @@ def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
     assert entry["analysis"] is None
     assert entry["risk"]["flagged"] is True
     assert entry["risk"]["categories"] == ["self_harm"]
-    assert repo.list_with_embeddings("local") == []
+    assert repo.list_with_embeddings("local", OFFLINE) == []
 
 
 def test_flagged_reply_uses_the_clinician_settings(repo):

@@ -21,8 +21,9 @@ __all__ = ["InMemoryRepository", "OldSchemaError", "Repository", "get_repository
 class Repository(Protocol):
     """Where entries are kept. For one client, list() is newest first, question_history() oldest.
 
-    An entry can be stored with an embedding, the vector retrieval compares entries by.
-    list_with_embeddings() returns one client's entries that have one, newest first.
+    An entry can be stored with an embedding, the vector retrieval compares entries by, and
+    the name of the provider that made it. list_with_embeddings() returns one client's entries
+    with a vector from that provider, newest first.
     list_actions() returns one client's theme actions in the order they were added.
     usage() counts clients and entries, and usage_by_day() splits them by UTC day, oldest
     first, with feedback. Both leave out the smoke script's own.
@@ -31,7 +32,12 @@ class Repository(Protocol):
     ping() raises if the database cannot be reached.
     """
 
-    def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry: ...
+    def add(
+        self,
+        entry: Entry,
+        embedding: list[float] | None = None,
+        embedding_model: str | None = None,
+    ) -> Entry: ...
 
     def get(self, entry_id: str) -> Entry | None: ...
 
@@ -39,7 +45,9 @@ class Repository(Protocol):
 
     def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]: ...
 
-    def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]: ...
+    def list_with_embeddings(
+        self, client_id: str, embedding_model: str
+    ) -> list[tuple[Entry, list[float]]]: ...
 
     def add_action(self, action: ThemeAction) -> ThemeAction: ...
 
@@ -65,10 +73,15 @@ class InMemoryRepository:
         self._model_use = defaultdict(int)
         self._model_use_lock = Lock()
 
-    def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
+    def add(
+        self,
+        entry: Entry,
+        embedding: list[float] | None = None,
+        embedding_model: str | None = None,
+    ) -> Entry:
         self._entries.append(entry)
         if embedding is not None:
-            self._embeddings[entry.id] = list(embedding)
+            self._embeddings[entry.id] = (embedding_model, list(embedding))
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -85,9 +98,12 @@ class InMemoryRepository:
         newest_first = sorted(reversed(mine), key=lambda e: e.created_at, reverse=True)
         return newest_first[:limit]
 
-    def list_with_embeddings(self, client_id: str) -> list[tuple[Entry, list[float]]]:
+    def list_with_embeddings(
+        self, client_id: str, embedding_model: str
+    ) -> list[tuple[Entry, list[float]]]:
         entries = self.list(client_id, limit=None)
-        return [(e, self._embeddings[e.id]) for e in entries if e.id in self._embeddings]
+        stored = [(e, *self._embeddings[e.id]) for e in entries if e.id in self._embeddings]
+        return [(entry, vector) for entry, model, vector in stored if model == embedding_model]
 
     def add_action(self, action: ThemeAction) -> ThemeAction:
         self._actions.append(action)

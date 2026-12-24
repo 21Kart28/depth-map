@@ -80,11 +80,6 @@ def test_all_zero_candidate_does_not_hide_a_real_one():
     assert ids(retrieve([1.0, 0.0], candidates, threshold=-1.0)) == ["real"]
 
 
-def test_vector_of_another_size_is_skipped():
-    candidates = [named("old-model", [1.0, 0.0, 0.0]), named("ok", [1.0, 0.0])]
-    assert ids(retrieve([1.0, 0.0], candidates)) == ["ok"]
-
-
 def test_equal_scores_keep_the_order_given():
     candidates = [named(name, [1.0, 0.0]) for name in ("newest", "middle", "oldest")]
     assert ids(retrieve([1.0, 0.0], candidates, k=2)) == ["newest", "middle"]

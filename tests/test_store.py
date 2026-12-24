@@ -84,28 +84,37 @@ def test_list_without_a_limit(repo):
 
 
 def test_embedding_comes_back_with_its_entry(repo):
-    entry = repo.add(make_entry(), embedding=[1.0, 0.5, 0.0, -2.0])
-    assert repo.list_with_embeddings("local") == [(entry, [1.0, 0.5, 0.0, -2.0])]
+    entry = repo.add(make_entry(), embedding=[1.0, 0.5, 0.0, -2.0], embedding_model="m")
+    assert repo.list_with_embeddings("local", "m") == [(entry, [1.0, 0.5, 0.0, -2.0])]
     assert repo.get(entry.id) == entry
+
+
+def test_a_vector_from_another_model_is_left_out(repo):
+    # the same size on purpose: only the name can tell these two apart
+    repo.add(make_entry(), embedding=[1.0, 0.0], embedding_model="old")
+    new = repo.add(make_entry(), embedding=[0.0, 1.0], embedding_model="new")
+    assert repo.list_with_embeddings("local", "new") == [(new, [0.0, 1.0])]
 
 
 def test_entries_without_an_embedding_are_left_out(repo):
     repo.add(make_entry())
-    assert repo.list_with_embeddings("local") == []
+    assert repo.list_with_embeddings("local", "m") == []
     assert len(repo.list()) == 1
 
 
 def test_embeddings_are_newest_first_and_per_client(repo):
-    old = repo.add(make_entry(created_at=NOW), embedding=[1.0])
-    new = repo.add(make_entry(created_at=NOW + timedelta(minutes=5)), embedding=[2.0])
-    repo.add(make_entry(client_id="other"), embedding=[3.0])
-    assert repo.list_with_embeddings("local") == [(new, [2.0]), (old, [1.0])]
+    old = repo.add(make_entry(created_at=NOW), embedding=[1.0], embedding_model="m")
+    new = repo.add(
+        make_entry(created_at=NOW + timedelta(minutes=5)), embedding=[2.0], embedding_model="m"
+    )
+    repo.add(make_entry(client_id="other"), embedding=[3.0], embedding_model="m")
+    assert repo.list_with_embeddings("local", "m") == [(new, [2.0]), (old, [1.0])]
 
 
 def test_embedding_keeps_about_seven_digits(repo):
     # both stores take the number; sqlite keeps it as float32, so only close to what went in
-    repo.add(make_entry(), embedding=[0.1])
-    ((_, vector),) = repo.list_with_embeddings("local")
+    repo.add(make_entry(), embedding=[0.1], embedding_model="m")
+    ((_, vector),) = repo.list_with_embeddings("local", "m")
     assert vector == pytest.approx([0.1], rel=1e-6)
 
 

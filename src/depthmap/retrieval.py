@@ -1,13 +1,10 @@
 """Finds the earlier entries closest to a new answer by comparing their vectors."""
 
-import logging
 from dataclasses import dataclass
 
 import numpy as np
 
 from depthmap.models import Entry
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -37,15 +34,7 @@ def retrieve(
     if query_vector.ndim != 1 or query_length == 0:
         return []
 
-    kept = []
-    for entry, vector in candidates:
-        if entry.id == exclude_id:
-            continue
-        # a vector of another size came from another embedding model and cannot be compared
-        if len(vector) != len(query_vector):
-            logger.warning("entry %s has a vector of another size, skipped", entry.id)
-            continue
-        kept.append((entry, vector))
+    kept = [(entry, vector) for entry, vector in candidates if entry.id != exclude_id]
     if not kept:
         return []
 

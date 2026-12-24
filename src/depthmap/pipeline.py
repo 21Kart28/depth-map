@@ -89,7 +89,7 @@ class Pipeline:
         (embedding,) = self.embedder.embed([response])
         found = retrieve(
             embedding,
-            self.repo.list_with_embeddings(client_id),
+            self.repo.list_with_embeddings(client_id, self.embedder.name),
             k=self.settings.retrieval_k,
             threshold=self.settings.retrieval_threshold,
         )
@@ -102,4 +102,4 @@ class Pipeline:
             client_emotion,
             earlier=[scored.entry for scored in found],
         )
-        return self.repo.add(entry, embedding)
+        return self.repo.add(entry, embedding, self.embedder.name)

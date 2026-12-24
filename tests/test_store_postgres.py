@@ -2,6 +2,7 @@ import psycopg
 from test_store import make_entry
 
 from depthmap.config import Settings
+from depthmap.migrate import CREATE_LOG, migration_files
 from depthmap.store import get_repository
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
@@ -21,10 +22,12 @@ def test_database_url_is_hidden_in_repr():
 
 
 def test_entries_survive_a_restart(postgres_url):
-    entry = PostgresRepository(postgres_url).add(make_entry(), embedding=[0.25, -1.0])
+    entry = PostgresRepository(postgres_url).add(
+        make_entry(), embedding=[0.25, -1.0], embedding_model="m"
+    )
     reopened = PostgresRepository(postgres_url)
     assert reopened.get(entry.id) == entry
-    assert reopened.list_with_embeddings("local") == [(entry, [0.25, -1.0])]
+    assert reopened.list_with_embeddings("local", "m") == [(entry, [0.25, -1.0])]
 
 
 def test_each_migration_runs_once(postgres_url):
@@ -32,7 +35,31 @@ def test_each_migration_runs_once(postgres_url):
     PostgresRepository(postgres_url).list()
     with psycopg.connect(postgres_url) as db:
         names = [row[0] for row in db.execute("SELECT name FROM schema_migrations")]
-    assert names == ["0001_initial.sql", "0002_feedback.sql", "0003_model_use.sql"]
+    assert names == [
+        "0001_initial.sql",
+        "0002_feedback.sql",
+        "0003_model_use.sql",
+        "0004_embedding_model.sql",
+    ]
+
+
+def test_old_vectors_get_the_offline_name_by_their_size(postgres_url):
+    before = [(name, sql) for name, sql in migration_files("postgres") if name < "0004"]
+    insert = (
+        "INSERT INTO entries (id, client_id, question_id, question_text, response, created_at,"
+        " prompt_version, codebook_version, provider, embedding)"
+        " VALUES (%s, 'local', 'q', 'q', 'text', now(), 'v2', 'test', 'fake', %s)"
+    )
+    with psycopg.connect(postgres_url) as db:
+        db.execute(CREATE_LOG)
+        for name, sql in before:
+            db.execute(sql)
+            db.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (name,))
+        db.execute(insert, ("e1", [0.5] * 64))
+        db.execute(insert, ("e2", [0.5] * 1536))
+    repo = PostgresRepository(postgres_url)
+    ((entry, vector),) = repo.list_with_embeddings("local", "fake:hash-64")
+    assert (entry.id, vector) == ("e1", [0.5] * 64)
 
 
 def test_times_come_back_in_utc_whatever_the_session_zone(postgres_url, monkeypatch):
