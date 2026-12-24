@@ -52,6 +52,7 @@ class ThemeActionRequest(BaseModel):
 
 class Passage(BaseModel):
     entry_id: str
+    created_at: datetime
     text: str
 
 
@@ -223,7 +224,10 @@ def compute(
                 first_seen=first,
                 last_seen=last,
                 entry_ids=[entry.id for entry in found],
-                passages=[Passage(entry_id=e.id, text=excerpt(e.response)) for e in found],
+                passages=[
+                    Passage(entry_id=e.id, created_at=e.created_at, text=excerpt(e.response))
+                    for e in found
+                ],
                 # a pair seen once says nothing, so it takes two entries to be listed
                 co_occurring=[
                     CoOccurring(id=other, label=label(other), count=count)
