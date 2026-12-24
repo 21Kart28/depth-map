@@ -77,7 +77,7 @@
         "\\b(in|your|an|the) (last|earlier|previous|past) (entry|entries|answer|answers|session|sessions)\\b",
         "\\byou (wrote|said|mentioned) (before|earlier|last time|previously)\\b"
       ],
-      "message": "do not mention a date or an earlier entry that is not in the answer"
+      "message": "do not mention a date that is not in the answer or in the earlier entries listed, and refer to an earlier entry only by its date"
     }
   ]
 }

@@ -5,11 +5,12 @@ from collections.abc import Sequence
 from depthmap.codebook import Codebook
 from depthmap.models import Entry
 
-ANALYSIS_PROMPT_VERSION = "v2.1"
+ANALYSIS_PROMPT_VERSION = "v2.2"
 
 SYSTEM_PROMPT = """\
 You are a careful, non-clinical reader. The user has answered a reflective question.
-Fill in the fields from the answer and from nothing else.
+Fill in the fields from the answer and from nothing else, apart from the one mention of an
+earlier entry described below.
 
 themes: 0 to 4 ids from the codebook at the end. Pick a code only when the answer fits its
 definition, and leave the list empty when none does. Copy the id exactly. Never write an id
@@ -32,8 +33,9 @@ situation behind one of the themes you picked, or in the answer itself when you 
 Describe the situation; do not name the code. Ask one thing, not two joined by "and", and end
 with "?".
 
-Use only the answer in front of you. Say nothing about earlier entries or about the past
-unless the answer does.
+When earlier entries are listed before the question, you may mention one of them, only by its
+date. When none are listed, say nothing about earlier entries or about the past unless the
+answer does.
 No diagnosis, no labels for the user, no psychology jargon.
 
 Codebook, one code per line as id: definition, then an answer that fits and one that does not."""
@@ -53,8 +55,8 @@ def build_system_prompt(codebook: Codebook) -> str:
 
 EARLIER_HEADER = """\
 Earlier entries from the same person, oldest first. You may mention one when the new answer
-is about the same thing, and only together with its date, written as it is here. Do not
-mention any entry that is not in this list."""
+is about the same thing, and only by its date, written as it is here, never as "your last
+entry" or "you said before". Do not mention any entry that is not in this list."""
 
 
 def build_user_prompt(question: str, response: str, earlier: Sequence[Entry] = ()) -> str:

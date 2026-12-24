@@ -52,7 +52,7 @@ def test_analyze_returns_analysis():
     assert [item.theme for item in analysis.theme_confidence] == analysis.themes
     assert "Word count of your answer: 11" in analysis.reflection
     assert analysis.follow_up_question.endswith("?")
-    assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2.1"
+    assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2.2"
     assert analysis.codebook_version == CODEBOOK.version
     assert provider.calls == 1
 
@@ -201,3 +201,17 @@ def test_answer_that_fits_no_code_can_have_no_themes():
 
 def test_prompt_allows_an_empty_theme_list():
     assert "themes: 0 to 4 ids" in build_system_prompt(CODEBOOK)
+
+
+def test_prompt_allows_an_earlier_entry_only_when_listed():
+    prompt = " ".join(build_system_prompt(CODEBOOK).split())
+    assert "When earlier entries are listed before the question, you may mention one" in prompt
+    assert "When none are listed, say nothing about earlier entries" in prompt
+
+
+def test_earlier_entry_named_without_its_date_is_rejected():
+    shown = [earlier_entry("The lease runs out soon.", 3)]
+    for words in ("In your last entry you wrote about", "As you said before, this is about"):
+        reply = fake_reply(reflection=f"{words} the lease, and now about the call.")
+        with pytest.raises(AnalysisValidationError):
+            analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
