@@ -1,97 +1,73 @@
-from datetime import UTC, datetime
-
 import pytest
 from test_store import make_entry
 
 from depthmap.providers import FakeEmbeddingProvider
-from depthmap.retrieval import retrieve
+from depthmap.retrieval import best, vector_scores, word_scores
 
-NOW = datetime(2026, 1, 1, tzinfo=UTC)
-
-
-def candidate(vector):
-    return (make_entry(created_at=NOW), vector)
-
-
-def named(entry_id, vector, response="text"):
-    entry = make_entry(created_at=NOW).model_copy(update={"id": entry_id, "response": response})
-    return (entry, vector)
+HEATER = "I still have not called the landlord about the heater."
+EARLIER = {
+    "landlord": "I put off calling the landlord about the broken heater again.",
+    "exam": "The chemistry exam went better than I expected.",
+    "friend": "We got dinner and talked about her new job.",
+}
 
 
-def ids(found):
-    return [scored.entry.id for scored in found]
+def ids(scores, k=3, threshold=0.0, names=("newest", "middle", "oldest")):
+    entries = [make_entry().model_copy(update={"id": name}) for name in names[: len(scores)]]
+    return [scored.entry.id for scored in best(entries, scores, k, threshold)]
 
 
-def test_best_match_comes_first():
-    same = candidate([1.0, 0.0])
-    near = candidate([1.0, 1.0])
-    found = retrieve([1.0, 0.0], [near, same], k=2, threshold=0.0)
-    assert [scored.entry for scored in found] == [same[0], near[0]]
-    assert found[0].score == pytest.approx(1.0)
-    assert found[1].score == pytest.approx(0.7071, abs=1e-4)
+def test_vectors_are_compared_by_direction_and_not_by_length():
+    scores = vector_scores([1.0, 0.0], [[50.0, 0.0], [1.0, 1.0], [0.0, 2.0], [-1.0, 0.0]])
+    assert scores == pytest.approx([1.0, 0.7071, 0.0, -1.0], abs=1e-4)
 
 
-def test_length_of_a_vector_does_not_change_its_score():
-    (found,) = retrieve([1.0, 0.0], [candidate([50.0, 0.0])], threshold=0.0)
-    assert found.score == pytest.approx(1.0)
-
-
-def test_k_limits_the_number_returned():
-    candidates = [candidate([1.0, float(i)]) for i in range(5)]
-    assert len(retrieve([1.0, 0.0], candidates, k=2, threshold=0.0)) == 2
-
-
-def test_candidates_under_the_threshold_are_left_out():
-    unrelated = candidate([0.0, 1.0])
-    assert retrieve([1.0, 0.0], [unrelated], threshold=0.3) == []
-
-
-def test_excluded_entry_is_left_out():
-    own = candidate([1.0, 0.0])
-    assert retrieve([1.0, 0.0], [own], threshold=0.0, exclude_id=own[0].id) == []
-
-
-def test_no_candidates_gives_nothing():
-    assert retrieve([1.0, 0.0], []) == []
-
-
-def test_all_zero_vectors_match_nothing():
+def test_all_zero_vectors_score_zero():
     # an answer with no words embeds to zeros offline; dividing by its length must not crash
-    assert retrieve([0.0, 0.0], [candidate([1.0, 0.0])], threshold=0.0) == []
-    assert retrieve([1.0, 0.0], [candidate([0.0, 0.0])], threshold=0.1) == []
+    assert vector_scores([0.0, 0.0], [[1.0, 0.0]]) == [0.0]
+    assert vector_scores([1.0, 0.0], [[0.0, 0.0], [1.0, 0.0]]) == [0.0, 1.0]
 
 
-def test_k_of_zero_gives_nothing():
-    assert retrieve([1.0, 0.0], [candidate([1.0, 0.0])], k=0) == []
+def test_nothing_earlier_gives_no_scores():
+    assert vector_scores([1.0, 0.0], []) == []
+    assert word_scores(HEATER, []) == []
 
 
-def test_threshold_keeps_the_near_one_only():
-    candidates = [named("near", [1.0, 0.1]), named("far", [0.1, 1.0])]
-    assert ids(retrieve([1.0, 0.0], candidates, threshold=0.5)) == ["near"]
-    assert retrieve([1.0, 0.0], candidates, threshold=0.999) == []
+def test_word_score_worked_by_hand():
+    # three texts with the query; "a" is in all of them and weighs 1, "b" is in two and weighs
+    # 1 + ln(4/3) = 1.2877, "c" is in one and weighs 1 + ln(4/2) = 1.6931, each times ln 2
+    # query a b against a b is 1; against a c it is 1 / (1.6304 * 1.9664) = 0.3119
+    assert word_scores("a b", ["A, b!", "a c"]) == pytest.approx([1.0, 0.3119], abs=1e-4)
 
 
-def test_opposite_vectors_are_below_the_default_threshold():
-    assert retrieve([1.0, 0.0], [named("opposite", [-1.0, 0.0])]) == []
+def test_a_rare_shared_word_counts_more_than_a_common_one():
+    texts = ["the lease", "the dog", "the lamp", "a heater"]
+    lease, dog, *_ = word_scores("the lease", texts)
+    assert lease > 2 * dog
 
 
-def test_all_zero_candidate_does_not_hide_a_real_one():
-    candidates = [named("empty", [0.0, 0.0]), named("real", [1.0, 0.0])]
-    assert ids(retrieve([1.0, 0.0], candidates, threshold=-1.0)) == ["real"]
+def test_texts_without_shared_words_or_any_words_score_zero():
+    assert word_scores("landlord", ["dinner", "", "?!"]) == [0.0, 0.0, 0.0]
+    assert word_scores("?!", ["dinner"]) == [0.0]
+
+
+def test_best_come_first_and_k_limits_them():
+    assert ids([0.2, 0.9, 0.5]) == ["middle", "oldest", "newest"]
+    assert ids([0.2, 0.9, 0.5], k=2) == ["middle", "oldest"]
+    assert ids([0.2, 0.9, 0.5], k=0) == []
+
+
+def test_scores_under_the_threshold_are_left_out():
+    assert ids([0.2, 0.9, 0.5], threshold=0.5) == ["middle", "oldest"]
+    assert ids([0.2, 0.9, 0.5], threshold=0.95) == []
 
 
 def test_equal_scores_keep_the_order_given():
-    candidates = [named(name, [1.0, 0.0]) for name in ("newest", "middle", "oldest")]
-    assert ids(retrieve([1.0, 0.0], candidates, k=2)) == ["newest", "middle"]
+    assert ids([0.5, 0.5, 0.5], k=2) == ["newest", "middle"]
 
 
-def test_entry_with_shared_words_is_found_through_the_offline_provider():
-    provider = FakeEmbeddingProvider()
-    texts = {
-        "landlord": "I put off calling the landlord about the broken heater again.",
-        "exam": "The chemistry exam went better than I expected.",
-        "friend": "We got dinner and talked about her new job.",
-    }
-    candidates = [named(key, provider.embed([text])[0], text) for key, text in texts.items()]
-    query = provider.embed(["I still have not called the landlord about the heater."])[0]
-    assert ids(retrieve(query, candidates, k=1)) == ["landlord"]
+def test_entry_about_the_same_thing_is_found_both_ways():
+    texts = list(EARLIER.values())
+    query, *vectors = FakeEmbeddingProvider().embed([HEATER, *texts])
+    for scores in (word_scores(HEATER, texts), vector_scores(query, vectors)):
+        assert ids(scores, k=1, names=list(EARLIER)) == ["landlord"]

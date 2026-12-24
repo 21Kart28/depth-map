@@ -7,7 +7,7 @@ from test_store import NOW, make_entry
 from depthmap.cli import main
 from depthmap.codebook import load_codebook
 from depthmap.prompts.analysis import EARLIER_HEADER
-from depthmap.providers import FakeEmbeddingProvider, FakeProvider
+from depthmap.providers import FakeProvider
 from depthmap.questions import load_bank
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -122,13 +122,6 @@ def test_provider_error_is_printed(run, stored):
     out = run([ANSWER, "q"], provider=FakeProvider(fail=True))
     assert "provider failed: fake failure" in out
     assert stored.list() == []
-
-
-def test_answer_is_stored_with_a_vector(run, stored):
-    run([ANSWER, "q"])
-    ((entry, vector),) = stored.list_with_embeddings("local", FakeEmbeddingProvider().name)
-    assert entry.response == ANSWER
-    assert vector == FakeEmbeddingProvider().embed([ANSWER])[0]
 
 
 def test_flagged_answer_prints_the_fixed_reply(run, stored):

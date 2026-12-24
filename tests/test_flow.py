@@ -8,7 +8,7 @@ from depthmap.map import compute
 from depthmap.models import Entry
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 from depthmap.questions import check_targets, load_bank
-from depthmap.retrieval import retrieve
+from depthmap.retrieval import best, vector_scores
 from depthmap.safety import build_safe_response, load_lexicon, screen
 from depthmap.validator import load_rules
 
@@ -61,9 +61,9 @@ def test_clear_entries_can_be_retrieved_and_mapped(repo):
 
     newest = entries[-1]
     query = embedder.embed([newest.response])[0]
-    found = retrieve(
-        query, repo.list_with_embeddings("local", embedder.name), k=2, exclude_id=newest.id
-    )
+    earlier = repo.list_with_embeddings("local", embedder.name)[1:]
+    scores = vector_scores(query, [vector for _, vector in earlier])
+    found = best([entry for entry, _ in earlier], scores, k=2, threshold=0.3)
     assert {scored.entry.id for scored in found} == {entries[0].id, entries[1].id}
     assert all(0 < scored.score <= 1 for scored in found)
 

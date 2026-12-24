@@ -9,7 +9,7 @@ from depthmap.config import Settings
 from depthmap.models import DEFAULT_CLIENT_ID, Entry, Question, QuestionV2
 from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
 from depthmap.providers import EmbeddingProvider, LLMProvider
-from depthmap.retrieval import retrieve
+from depthmap.retrieval import best, vector_scores, word_scores
 from depthmap.safety import (
     Lexicon,
     SafeResponse,
@@ -20,6 +20,10 @@ from depthmap.safety import (
 )
 from depthmap.store import Repository
 from depthmap.validator import Rule, load_rules
+
+# every lookup reads these answers word by word, so thousands sent under one client id would
+# slow the server down for everyone
+WORD_LOOKUP_LIMIT = 200
 
 
 class DailyLimitReached(Exception):
@@ -33,7 +37,8 @@ class Pipeline:
 
     settings: Settings
     provider: LLMProvider
-    embedder: EmbeddingProvider
+    # None looks earlier entries up by the words they share with the new answer
+    embedder: EmbeddingProvider | None
     repo: Repository
     codebook: Codebook = field(default_factory=load_codebook)
     rules: list[Rule] = field(default_factory=load_rules)
@@ -86,13 +91,7 @@ class Pipeline:
             self.repo.add(entry)
             return self.safe_response
 
-        (embedding,) = self.embedder.embed([response])
-        found = retrieve(
-            embedding,
-            self.repo.list_with_embeddings(client_id, self.embedder.name),
-            k=self.settings.retrieval_k,
-            threshold=self.settings.retrieval_threshold,
-        )
+        embedding = self.embedder.embed([response])[0] if self.embedder else None
         entry.analysis = analyze(
             question.text,
             response,
@@ -100,6 +99,22 @@ class Pipeline:
             self.codebook,
             self.rules,
             client_emotion,
-            earlier=[scored.entry for scored in found],
+            earlier=self.earlier_entries(response, embedding, client_id),
         )
-        return self.repo.add(entry, embedding, self.embedder.name)
+        return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
+
+    def earlier_entries(
+        self, response: str, embedding: list[float] | None, client_id: str
+    ) -> list[Entry]:
+        """The client's earlier entries to show the model next to the new answer."""
+        if self.embedder:
+            pairs = self.repo.list_with_embeddings(client_id, self.embedder.name)
+            entries = [entry for entry, _ in pairs]
+            scores = vector_scores(embedding, [vector for _, vector in pairs])
+        else:
+            newest = self.repo.list(client_id, limit=WORD_LOOKUP_LIMIT)
+            # a flagged entry has no analysis, and no model may see it later either
+            entries = [entry for entry in newest if entry.analysis]
+            scores = word_scores(response, [entry.response for entry in entries])
+        found = best(entries, scores, self.settings.retrieval_k, self.settings.retrieval_threshold)
+        return [scored.entry for scored in found]

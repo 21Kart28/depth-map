@@ -13,7 +13,6 @@ from depthmap.providers import FakeEmbeddingProvider, FakeProvider
 from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
-OFFLINE = FakeEmbeddingProvider().name
 RISKY = "Honestly I've been thinking about killing myself again."
 
 
@@ -225,16 +224,25 @@ def test_unknown_route_uses_the_error_shape(client):
     assert set(reply.json()) == {"error", "detail"}
 
 
-def test_post_stores_a_vector_for_the_answer(client, repo):
+def vector_client(settings, repo, provider=None):
+    embedder = FakeEmbeddingProvider()
+    app = create_app(settings, provider or FakeProvider(), repo, embedder)
+    return TestClient(app), embedder
+
+
+def test_post_stores_a_vector_when_there_is_an_embedder(settings, repo):
+    client, embedder = vector_client(settings, repo)
     created = post_entry(client).json()
-    ((entry, vector),) = repo.list_with_embeddings("local", OFFLINE)
+    ((entry, vector),) = repo.list_with_embeddings("local", embedder.name)
     assert entry.id == created["id"]
-    assert vector == FakeEmbeddingProvider().embed([ANSWER])[0]
+    assert vector == embedder.embed([ANSWER])[0]
 
 
-def test_failed_analysis_stores_no_vector(make_client, repo):
-    post_entry(make_client(provider=FakeProvider(fail=True)))
-    assert repo.list_with_embeddings("local", OFFLINE) == []
+def test_failed_or_flagged_answer_stores_no_vector(settings, repo):
+    client, embedder = vector_client(settings, repo, FakeProvider(fail=True))
+    assert post_entry(client).status_code == 502
+    assert post_entry(client, response=RISKY).status_code == 201
+    assert repo.list_with_embeddings("local", embedder.name) == []
 
 
 def classifier_client(provider, repo, **settings):
@@ -255,7 +263,6 @@ def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
     assert entry["analysis"] is None
     assert entry["risk"]["flagged"] is True
     assert entry["risk"]["categories"] == ["self_harm"]
-    assert repo.list_with_embeddings("local", OFFLINE) == []
 
 
 def test_flagged_reply_uses_the_clinician_settings(repo):
@@ -290,14 +297,24 @@ def test_classifier_is_off_by_default_with_the_fake_provider(client, repo):
     assert repo.list()[0].risk.classifier == "not_run"
 
 
-def test_second_answer_is_analyzed_with_the_first(make_client):
+@pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
+def test_second_answer_is_analyzed_with_the_first(settings, repo, embedder):
     provider = RecordingProvider()
-    client = make_client(provider)
+    client = TestClient(create_app(settings, provider, repo, embedder))
     first = post_entry(client).json()
     post_entry(client, "change-01", "Still avoiding the landlord call about the lease.")
     assert EARLIER_HEADER not in provider.prompts[0]
     assert EARLIER_HEADER in provider.prompts[1]
     assert f"{first['created_at'][:10]}: {ANSWER}" in provider.prompts[1]
+
+
+def test_word_lookup_reads_the_newest_answers_only(make_client, monkeypatch):
+    monkeypatch.setattr("depthmap.pipeline.WORD_LOOKUP_LIMIT", 1)
+    provider = RecordingProvider()
+    client = make_client(provider)
+    for text in (ANSWER, "We had soup.", ANSWER):
+        post_entry(client, response=text)
+    assert EARLIER_HEADER not in provider.prompts[2]
 
 
 def test_earlier_entries_come_from_the_same_client_only(make_client):

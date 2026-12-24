@@ -33,8 +33,10 @@ def get_provider(settings: Settings) -> LLMProvider:
     )
 
 
-def get_embedding_provider(settings: Settings) -> EmbeddingProvider:
+def get_embedding_provider(settings: Settings) -> EmbeddingProvider | None:
     service = settings.embedding_provider
+    if service == "none":
+        return None
     if service == "fake":
         return FakeEmbeddingProvider()
     key = settings.openai_api_key if service == "openai" else settings.voyage_api_key

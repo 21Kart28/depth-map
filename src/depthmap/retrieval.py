@@ -1,5 +1,8 @@
-"""Finds the earlier entries closest to a new answer by comparing their vectors."""
+"""Finds the earlier entries closest to a new answer, by their vectors or by shared words."""
 
+import math
+import re
+from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
@@ -13,45 +16,50 @@ class Scored:
     score: float
 
 
-def retrieve(
-    query: list[float],
-    candidates: list[tuple[Entry, list[float]]],
-    k: int = 3,
-    threshold: float = 0.3,
-    exclude_id: str | None = None,
-) -> list[Scored]:
-    """The k candidates most like query by cosine similarity, best first.
+def vector_scores(query: list[float], vectors: list[list[float]]) -> list[float]:
+    """The cosine similarity of each vector to query, from -1 to 1."""
+    if not vectors:
+        return []
+    matrix = np.asarray([query, *vectors], dtype=np.float32)
+    lengths = np.linalg.norm(matrix, axis=1, keepdims=True)
+    # a vector of zeros points nowhere, so it has no angle to anything and scores 0
+    lengths[lengths == 0] = 1
+    matrix /= lengths
+    # with every length at 1 the dot product is the cosine of the angle
+    return (matrix[1:] @ matrix[0]).tolist()
 
-    A candidate scoring under threshold is left out, and so is the entry with exclude_id.
+
+def word_scores(query: str, texts: list[str]) -> list[float]:
+    """How many words each text shares with query, from 0 to 1, where rare words count more.
+
+    This is the cosine similarity of TF-IDF weights, and rare means in few of these texts.
+    """
+    counts = [Counter(re.findall(r"[\w']+", text.lower())) for text in [query, *texts]]
+    having = Counter(word for count in counts for word in count)
+    # only the words a text has are kept: one long row per text with a place for every word
+    # would let a few hundred odd answers fill the server's memory
+    weights = [
+        {
+            word: math.log1p(times) * (1 + math.log((1 + len(counts)) / (1 + having[word])))
+            for word, times in count.items()
+        }
+        for count in counts
+    ]
+    lengths = [math.hypot(*weight.values()) or 1 for weight in weights]
+    mine = weights[0]
+    return [
+        sum(mine[word] * other[word] for word in mine.keys() & other.keys()) / (lengths[0] * length)
+        for other, length in zip(weights[1:], lengths[1:], strict=True)
+    ]
+
+
+def best(entries: list[Entry], scores: list[float], k: int, threshold: float) -> list[Scored]:
+    """The k entries with the highest scores, best first, without any under threshold.
+
     An empty list is a normal answer: a first entry has nothing to compare with, and an entry
     unlike every earlier one should get no context rather than the least bad match.
     """
-    if k <= 0:
-        return []
-    query_vector = np.asarray(query, dtype=np.float32)
-    query_length = np.linalg.norm(query_vector)
-    # a vector of zeros points nowhere, so it has no angle to anything
-    if query_vector.ndim != 1 or query_length == 0:
-        return []
-
-    kept = [(entry, vector) for entry, vector in candidates if entry.id != exclude_id]
-    if not kept:
-        return []
-
-    matrix = np.asarray([vector for _, vector in kept], dtype=np.float32)
-    lengths = np.linalg.norm(matrix, axis=1)
-    usable = lengths > 0
-    # dividing each vector by its length first makes the dot product the cosine of the angle
-    scores = np.full(len(kept), -np.inf, dtype=np.float32)
-    scores[usable] = (matrix[usable] / lengths[usable, None]) @ (query_vector / query_length)
-
     # a stable sort keeps equal scores in the order they came in, which is newest first
-    order = np.argsort(-scores, kind="stable")
-    best = []
-    for index in order[:k]:
-        score = float(scores[index])
-        if score < threshold:
-            break
-        # rounding in float32 can push the score of two identical vectors just past 1
-        best.append(Scored(kept[index][0], min(score, 1.0)))
-    return best
+    scored = [Scored(entry, score) for entry, score in zip(entries, scores, strict=True)]
+    scored.sort(key=lambda item: -item.score)
+    return [item for item in scored[:k] if item.score >= threshold]
