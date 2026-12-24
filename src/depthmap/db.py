@@ -28,7 +28,8 @@ class OldSchemaError(Exception):
 
 def connect(path: str) -> sqlite3.Connection:
     """Open the database file and bring its tables up to date."""
-    db = sqlite3.connect(path)
+    # seconds a write waits for another one to finish before it fails
+    db = sqlite3.connect(path, timeout=30)
     db.row_factory = sqlite3.Row
     # sqlite ignores REFERENCES unless this is switched on, and it has to be done per connection
     db.execute("PRAGMA foreign_keys = ON")
