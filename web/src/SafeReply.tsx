@@ -2,15 +2,13 @@ import type { SafeResponse } from "./api";
 
 export function SafeReply({ reply }: { reply: SafeResponse }) {
   return (
-    <section aria-label="Message" className="safe-reply">
+    <section aria-label="Message" className="panel">
       {reply.paragraphs.map((paragraph) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
-      <p>
-        <strong>{reply.emergency}</strong>
-      </p>
+      <p className="emergency">{reply.emergency}</p>
       <p>{reply.resources_intro}</p>
-      <ul>
+      <ul className="crisis-lines">
         {reply.resources.map((resource) => (
           <li key={resource.name}>
             {resource.name}: {resource.contact}

@@ -27,7 +27,7 @@ export type MapTheme = {
   count: number;
   first_seen: string;
   last_seen: string;
-  passages: { entry_id: string; text: string }[];
+  passages: { entry_id: string; created_at: string; text: string }[];
 };
 
 export type MapResponse = { themes: MapTheme[] };

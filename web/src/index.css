@@ -1,93 +1,374 @@
+:root {
+  color-scheme: light dark;
+  --ground: #edf2f1;
+  --surface: #ffffff;
+  --ink: #14262b;
+  --muted: #46595d;
+  --line: #9fb0b0;
+  --ask: #f7c52d;
+  --button: #14262b;
+  --button-ink: #ffffff;
+  --mark: #f7c52d;
+  --mark-ink: #14262b;
+  --alert: #a3231b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101c20;
+    --surface: #1b2d32;
+    --ink: #e9f0ef;
+    --muted: #a9babb;
+    --line: #4d6266;
+    /* a full yellow field is too bright in a dark room */
+    --ask: #263d43;
+    --button: #f7c52d;
+    --button-ink: #14262b;
+    --alert: #ffb4a8;
+  }
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  font-family: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  font-size: 1.0625rem;
   line-height: 1.5;
-  color: #1d1d1f;
-  background: #fafaf7;
+  color: var(--ink);
+  background: var(--ground);
 }
 
 main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 2rem 1rem 4rem;
   overflow-wrap: anywhere;
 }
 
-.note {
-  color: #6b6b6b;
-  font-size: 0.9rem;
+/* each band is as wide as the page, with its content held to 68rem in the middle */
+header,
+.ask,
+.map,
+footer {
+  padding: 1.5rem max(1.25rem, calc((100% - 68rem) / 2));
 }
 
-.framing {
-  color: #4a4a4a;
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
 
-label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.2;
 }
 
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-  padding: 0.5rem;
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+header p,
+.map > p,
+.notice {
+  max-width: 68ch;
+}
+
+header p {
+  margin-top: 0.25rem;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
 }
 
 button {
-  margin-top: 0.75rem;
-  padding: 0.5rem 1.25rem;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  padding: 0.5rem 1.5rem;
+  border: 2px solid var(--button);
+  border-radius: 0.375rem;
   font: inherit;
+  font-weight: 700;
+  color: var(--button-ink);
+  background: var(--button);
   cursor: pointer;
 }
 
-.follow-up {
-  font-style: italic;
+button:hover:enabled {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-.safe-reply {
-  border-left: 4px solid #b54708;
-  padding-left: 1rem;
+button:disabled {
+  color: var(--ink);
+  background: transparent;
+  border-color: currentColor;
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
-[role="alert"] {
-  color: #b42318;
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.375rem;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  resize: vertical;
 }
 
-dt {
-  font-weight: 600;
+.panel {
+  padding: 1.25rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
 }
 
-dd {
-  margin: 0 0 0.5rem;
+/* the question and its reply */
+
+.ask {
+  padding-block: 2.5rem;
+  background: var(--ask);
+}
+
+.ask:focus {
+  outline: none;
+}
+
+.ask > .panel {
+  max-width: 44rem;
+}
+
+.ask form,
+.answered {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.ask label,
+.answered h2 {
+  display: block;
+  font-weight: 700;
+  text-wrap: pretty;
+}
+
+.ask label {
+  margin-top: 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+blockquote {
+  margin: 1rem 0 0;
+  white-space: pre-wrap;
+}
+
+.ask [role="status"],
+.ask [role="alert"] {
+  margin-top: 1rem;
+}
+
+.ask [role="alert"] {
+  color: var(--alert);
+}
+
+.notice {
+  margin-top: 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.notice p + p {
+  margin-top: 0.5rem;
+}
+
+.panel h2 {
+  margin-top: 1.25rem;
+  font-size: 1rem;
+}
+
+.panel h2:first-child {
+  margin-top: 0;
+}
+
+.panel > p + p {
+  margin-top: 0.75rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tags li {
+  padding: 0.125rem 0.625rem;
+  border-radius: 0.25rem;
+  font-weight: 700;
+  color: var(--mark-ink);
+  background: var(--mark);
+}
+
+.follow-up,
+.emergency {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.crisis-lines {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crisis-lines li {
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--line);
+}
+
+/* the Map: one row for each theme, one dot for each answer */
+
+.map {
+  padding-block: 3rem;
+}
+
+.map h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+}
+
+.map h3 {
+  margin-top: 2rem;
+  font-size: 1rem;
+}
+
+.themes {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.themes > li {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.theme-name strong {
+  display: block;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.theme-name span,
+.themes time {
+  color: var(--muted);
+}
+
+.timeline {
+  position: relative;
+  height: 1.25rem;
+  /* room for half a dot at each end */
+  margin: 0 0.625rem;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat;
+}
+
+.timeline span {
+  position: absolute;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--mark-ink);
+  border-radius: 50%;
+  background: var(--mark);
+  transform: translateX(-50%);
 }
 
 summary {
   padding: 0.5rem 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   cursor: pointer;
 }
 
-ul {
+.themes ol {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.themes ol li {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  max-width: 68ch;
+  padding: 0.25rem 0;
+}
+
+/* about, feedback and the link to the code */
+
+footer {
+  display: grid;
+  gap: 2.5rem;
+  padding-block: 3rem;
+  background: var(--surface);
+}
+
+footer label {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+footer [role="status"] {
+  margin-top: 0.75rem;
+}
+
+.about ul {
+  margin: 0;
   padding-left: 1.25rem;
 }
 
-form {
-  margin-top: 1.5rem;
+.about li {
+  margin-top: 0.5rem;
 }
 
-footer {
-  margin-top: 2rem;
-  font-size: 0.9rem;
+@media (min-width: 56rem) {
+  .ask form,
+  .answered,
+  footer {
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+  }
+
+  .ask label {
+    font-size: 2rem;
+  }
+
+  .themes > li {
+    grid-template-columns: 20rem 1fr;
+    align-items: center;
+  }
+
+  .themes details {
+    grid-column: 2;
+  }
 }
 
 @media (max-width: 30rem) {
-  main {
-    padding-top: 1rem;
-  }
-
   button {
     width: 100%;
-    min-height: 2.75rem;
   }
 }

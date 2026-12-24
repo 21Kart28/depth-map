@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { About } from "./About";
 import { AnalysisView } from "./AnalysisView";
 import {
@@ -13,6 +13,7 @@ import {
 } from "./api";
 import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
+import { Notice } from "./Notice";
 import { SafeReply } from "./SafeReply";
 import { Waiting } from "./Waiting";
 
@@ -34,6 +35,7 @@ export function App() {
   const [map, setMap] = useState<MapResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const askSection = useRef<HTMLElement>(null);
 
   async function run(step: () => Promise<void>) {
     setBusy(true);
@@ -61,6 +63,11 @@ export function App() {
     nextQuestion();
   }, []);
 
+  // the button that was clicked is gone once the reply shows, so the focus moves to the reply
+  useEffect(() => {
+    if (reply) askSection.current?.focus();
+  }, [reply]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!question) return;
@@ -70,41 +77,77 @@ export function App() {
     });
   }
 
+  const nextButton = (
+    <button type="button" onClick={nextQuestion} disabled={busy}>
+      Next question
+    </button>
+  );
+
   return (
     <main>
-      <About />
-      {question && !reply && (
-        <form onSubmit={submit}>
-          {question.framing && <p className="framing">{question.framing}</p>}
-          <label htmlFor="answer">{question.text}</label>
-          <textarea
-            id="answer"
-            rows={6}
-            maxLength={5000}
-            value={answer}
-            onChange={(event) => setAnswer(event.target.value)}
-          />
-          <button type="submit" disabled={busy || !answer.trim()}>
-            Send
+      <header>
+        <h1>Depth Map</h1>
+        <p>
+          Answer one question about something specific. The reply names the themes it found, and
+          the ones that keep coming back over a couple of weeks show up in the Map.
+        </p>
+      </header>
+      <section aria-label="Question and reply" className="ask" ref={askSection} tabIndex={-1}>
+        {question && !reply && (
+          <form onSubmit={submit}>
+            <div>
+              {question.framing && <p>{question.framing}</p>}
+              <label htmlFor="answer">{question.text}</label>
+            </div>
+            <div>
+              <textarea
+                id="answer"
+                rows={7}
+                maxLength={5000}
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+              />
+              <button type="submit" disabled={busy || !answer.trim()}>
+                Send
+              </button>
+            </div>
+          </form>
+        )}
+        {question && reply && !isSafeResponse(reply) && (
+          <div className="answered">
+            <div>
+              <h2>{question.text}</h2>
+              <blockquote>{answer}</blockquote>
+            </div>
+            <div>
+              <AnalysisView analysis={reply.analysis} />
+              {nextButton}
+            </div>
+          </div>
+        )}
+        {reply && isSafeResponse(reply) && (
+          <>
+            <SafeReply reply={reply} />
+            {nextButton}
+          </>
+        )}
+        {busy && <Waiting />}
+        {error && (
+          <p role="alert" className="panel">
+            {error}
+          </p>
+        )}
+        {error && !question && (
+          <button type="button" onClick={nextQuestion}>
+            Try again
           </button>
-        </form>
-      )}
-      {reply && (isSafeResponse(reply) ? <SafeReply reply={reply} /> : <AnalysisView analysis={reply.analysis} />)}
-      {reply && (
-        <button type="button" onClick={nextQuestion} disabled={busy}>
-          Next question
-        </button>
-      )}
-      {busy && <Waiting />}
-      {error && <p role="alert">{error}</p>}
-      {error && !question && (
-        <button type="button" onClick={nextQuestion}>
-          Try again
-        </button>
-      )}
-      {map && <MapView map={map} />}
+        )}
+        <Notice />
+      </section>
+      <MapView map={map} />
       <footer>
         <FeedbackForm clientId={clientId} />
+        <About />
         <a href="https://github.com/21Kart28/depth-map">Code on GitHub</a>
       </footer>
     </main>
