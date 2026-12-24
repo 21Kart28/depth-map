@@ -85,7 +85,7 @@ class Pipeline:
         entry = self._new_entry(client_id, "ask", "A question about earlier answers", question)
         provider = TracedProvider(self.provider, entry.id)
         try:
-            if self._flagged(entry, provider):
+            if self._check_risk(entry, provider):
                 return self.safe_response
             embedding = self.embedder.embed([question])[0] if self.embedder else None
             # no threshold: the model reads what is found and says when it settles nothing
@@ -122,8 +122,8 @@ class Pipeline:
             provider=self.provider.name,
         )
 
-    def _flagged(self, entry: Entry, provider: LLMProvider) -> bool:
-        """Run the risk check on what was written, and store it when it is flagged."""
+    def _check_risk(self, entry: Entry, provider: LLMProvider) -> bool:
+        """Whether the risk check flags what was written. A flagged text is stored here."""
         classifier = provider if self.settings.risk_classifier else None
         entry.risk = screen(entry.response, self.lexicon, classifier)
         if entry.risk.flagged:
@@ -134,7 +134,7 @@ class Pipeline:
     def _answer(
         self, entry: Entry, provider: LLMProvider, client_emotion: str | None
     ) -> Entry | SafeResponse:
-        if self._flagged(entry, provider):
+        if self._check_risk(entry, provider):
             return self.safe_response
 
         embedding = self.embedder.embed([entry.response])[0] if self.embedder else None

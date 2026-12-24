@@ -61,12 +61,12 @@ What people type in the feedback box is in the `feedback` table. To read it, ope
 
 ## Limits on answers
 
-`POST /entries` takes 30 answers in ten minutes from one address and 100 from everyone together, then replies 429. An answer the phrase lists flag is let through all the same, so its writer still gets the crisis lines.
+`POST /entries` and `POST /ask` together take 30 answers and questions in ten minutes from one address and 100 from everyone together, then replies 429. An answer the phrase lists flag is let through all the same, so its writer still gets the crisis lines.
 
 The address comes from the `CF-Connecting-IP` header, which `render.yaml` names. [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/) sets it on the way to Render. Render says it uses Cloudflare but does not document the header, and this has not been checked on the live copy. If the header is missing, everyone counts as one client. If someone finds a way to forge it, the limit of 100 still holds.
 
 ## Later
 
-- To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login. `DEPTHMAP_DAILY_MODEL_ANSWERS` then limits a day to 200 answers. Each answer makes at most 4 model calls, so the most a day can cost with `claude-haiku-5-5` is about $9 at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026. A failed call is not sent again. Set a spend limit in the Anthropic Console as well. The page then says by itself that answers go to Anthropic; check that the rest of "What is stored" in `web/src/About.tsx` is still true.
+- To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login. `DEPTHMAP_DAILY_MODEL_ANSWERS` then limits a day to 200 answers and questions together. Each makes at most 4 model calls, so the most a day can cost with `claude-haiku-5-5` is about $9 at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026. A failed call is not sent again. Set a spend limit in the Anthropic Console as well. The page then says by itself that answers go to Anthropic; check that the rest of "What is stored" in `web/src/About.tsx` is still true.
 - To move to another database, change `DEPTHMAP_DATABASE_URL` under **Environment**. The tables are made on the first request; the old entries stay in the old database.
 - Every push to the deployed branch redeploys the web service.

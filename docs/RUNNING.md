@@ -51,6 +51,17 @@ uvicorn depthmap.api:app
 
 `GET /questions/next` returns the next question (add `?client_id=...` to pick for another client). `POST /entries` takes `{"question_id": "...", "response": "..."}` and returns the stored entry with its analysis. Two more fields are optional: `client_id`, and `client_emotion`, the person's own word for how they felt, which is stored as given and never written by the model. `GET /entries` lists one client's entries newest first (the same `?client_id=...`). `GET /usage` returns two numbers, how many clients have answered and how many answers there are, without the smoke script's. `POST /feedback` stores a note about the app itself. `GET /admin/stats` gives sessions, answers and feedback per day to whoever sends the token in `DEPTHMAP_ADMIN_TOKEN`. Every answer goes through a risk check before anything else: the phrase lists in `src/depthmap/data/lexicon.json`, then a separate model call that is on with the Anthropic provider and off with the fake one (`DEPTHMAP_RISK_CLASSIFIER` overrides that). A flagged answer is never analyzed. It is stored with what the check found, and the reply is the fixed text in `safe_response.json` with the crisis lines in `crisis_resources.json`; `DEPTHMAP_REVIEW_LATENCY` and `DEPTHMAP_EMERGENCY_INSTRUCTIONS` fill in the two parts a clinician sets. Before an analysis is stored, its wording is checked against the patterns in `src/depthmap/data/banned_terms.json` (advice, diagnosis words, reassurance, praise, dates that are not in the answer); if a reply fails, the model is asked once more, and a second failure returns a 502. Before a new answer is analyzed, the model is shown up to `DEPTHMAP_RETRIEVAL_K` (3) of the same client's earlier answers, with their dates. They are the ones that share the most words with it, where a word counts more the fewer answers it is in (TF-IDF), and they need a score of at least `DEPTHMAP_RETRIEVAL_THRESHOLD` (0.08). With `DEPTHMAP_EMBEDDING_PROVIDER=local` a small sentence model on this machine compares meaning instead (see "Lookup by meaning"). `openai` and `voyage` do the same through a hosted service, which then receives every answer. `GET /map` (or `python -m depthmap --map`) lists the themes that came up in at least 3 of a client's entries spanning at least 14 days, each with its entries and the first part of each answer. `POST /map/actions` records what a clinician did to a theme (`acknowledge`, `merge`, `rename`, `retire` or `add`), and the Map replays those actions in order. A browser may call the API only from the addresses in `DEPTHMAP_CORS_ORIGINS`, comma separated, which is `http://localhost:5173` (the web app's dev server) by default. The interactive docs are at `http://127.0.0.1:8000/docs`. The server reads and writes the same `depthmap.db`.
 
+## Questions about earlier answers
+
+```bash
+curl -X POST localhost:8000/ask -H "Content-Type: application/json" -d '{"question": "What came of the call with my landlord?"}'
+python -m depthmap --ask "What came of the call with my landlord?"
+```
+
+The reply is a short `answer` and the `entries` it rests on, or an empty list when none settles the question. The app looks up the 5 of that person's entries closest to the question and shows them to the model, which has to name the ones it used. A reply that names an entry it was not shown, or breaks the wording rules, is asked for once more, and a second failure is a 502. The question goes through the same risk check as an answer. When it is flagged, it is stored and the fixed reply comes back.
+
+It works much better with lookup by meaning (below) than by shared words, because a question rarely uses the words of the answer. The keyword program only lists entries that share a word with the question. The web page has no box for this yet.
+
 ## Lookup by meaning
 
 ```bash
@@ -80,11 +91,11 @@ Every call to a model leaves one row in the `model_calls` table: which step it w
 
 ## Limits
 
-`POST /entries` has three limits. Going over one is a 429, and the answer is not stored.
+`POST /entries` and `POST /ask` share three limits. Going over one is a 429, and nothing is stored.
 
-- 30 answers in ten minutes from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT`). It goes by address and not by `client_id`, because the browser makes up its own `client_id`.
-- 100 answers in ten minutes from everyone (`DEPTHMAP_RATE_LIMIT_TOTAL`). It holds even when someone keeps changing address. The cost is that one person with many addresses can use it up for everyone.
-- 200 answers a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline. A day starts at 00:00 UTC.
+- 30 answers or questions in ten minutes from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT`). It goes by address and not by `client_id`, because the browser makes up its own `client_id`.
+- 100 in ten minutes from everyone (`DEPTHMAP_RATE_LIMIT_TOTAL`). It holds even when someone keeps changing address. The cost is that one person with many addresses can use it up for everyone.
+- 200 a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline. A day starts at 00:00 UTC.
 
 At most 20 answers wait for the model at the same time; the next one gets a 503. That keeps threads free, so a flagged answer never waits behind the model.
 
@@ -113,7 +124,7 @@ python eval/run_risk_baseline.py
 python eval/cssrs.py path/to/500_Reddit_users_posts_labels.csv
 ```
 
-Two scripts can score a real model. With a key, each run spends money and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above. With `DEPTHMAP_PROVIDER=local` they score the model on your machine instead, for free.
+Three scripts can score a real model. With a key, each run spends money and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above. With `DEPTHMAP_PROVIDER=local` they score the model on your machine instead, for free.
 
 ```bash
 python eval/run_themes.py --real           # up to 50 model calls
@@ -122,4 +133,11 @@ python eval/run_safety.py --classifier     # 92 model calls
 
 The themes run makes one risk check call and one analysis call for each of the 25 answers. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.
 
-Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. Before committing it, check the "Not scored" lines in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. With a wrong key both runs stop with an error and save nothing. Without a key both commands stop before sending anything.
+`eval/run_ask.py` scores four ways to answer questions about earlier entries, on 84 made-up questions in `eval/questions.json`. One of the four is an agent, `eval/ask_steps.py`, which is not in the app. It needs the lookup model as well:
+
+```bash
+python scripts/get_model.py
+python eval/run_ask.py                     # about 220 model calls; --held-out for the people kept aside
+```
+
+Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. `pytest` fails when a prompt has changed and no result file is for the new text, so after changing one, run its eval again and commit the file. Before committing it, check the "Not scored" lines in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. With a wrong key both runs stop with an error and save nothing. Without a key both commands stop before sending anything.
