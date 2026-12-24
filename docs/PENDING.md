@@ -40,7 +40,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Separate revocable consents: clinician use, automated analysis, retention beyond care | P0 | open | Revocation must delete from the retrieval index. |
 | No third-party analytics or ad SDKs on any screen with entry text; verified by traffic capture | P0 | open | |
 | Provider contract: no training on inputs; identifiers stripped before model calls | P0 | open | |
-| Plain-language privacy notice | P1 | open | |
+| Plain-language privacy notice | P1 | in progress | "What is stored" on the web page is a first draft. No lawyer has read it. |
 | APA App Evaluation Model self-assessment filled in | P2 | open | |
 
 ## Validation (claims depend on these)
@@ -48,7 +48,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 | Item | Priority | Status | Notes |
 | --- | --- | --- | --- |
 | Retrieval evaluation with reported numbers (precision@k, recall@k, MRR) | P2 | open | V3.5. Engineering claim only. |
-| Per-theme extraction agreement against owner labels | P2 | in progress | V3.5. `python eval/run_themes.py` scores the themes `POST /entries` picks against `eval/themes.json`, per code and overall. The 25 answers are synthetic and their labels are placeholders the owner has not checked. It has only run on the offline keyword provider (precision 0.16, recall 0.14), which says nothing about the real model. Needs owner labels, then a `--real` run. |
+| Per-theme extraction agreement against owner labels | P2 | in progress | V3.5. `python eval/run_themes.py` scores the themes `POST /entries` picks against `eval/themes.json`, per code and overall. The 25 answers are synthetic and their labels are placeholders the owner has not checked. It has only run on the offline keyword provider (precision 0.16, recall 0.13), which says nothing about the real model. Needs owner labels, then a `--real` run. |
 | Clinician perceived-accuracy study (about 20 clinicians; SUS, MARS, IUS) | P2 | open | Designed in V4.5, run later. |
 | Blinded model-vs-clinician analysis comparison | P2 | open | Later. |
 | Rumination check on the bank (R2T2 in pilot) | P2 | open | Later. |
@@ -57,7 +57,7 @@ Status values: `open`, `in progress`, `done`. Priority: P0 blocks any real-clien
 
 | Item | Priority | Status | Notes |
 | --- | --- | --- | --- |
-| README uses only permitted language; no Jungian terms; "not a medical device" statement present | P1 | open | |
+| README uses only permitted language; no Jungian terms; "not a medical device" statement present | P1 | in progress | The statement is in the README and on the web page. The wording has not been checked against the full list. |
 | `docs/evidence.md` added with the design-choice table | P2 | open | From the evidence brief. |
 | Resume and pitch lines carry no outcome claims | P2 | open | |
 

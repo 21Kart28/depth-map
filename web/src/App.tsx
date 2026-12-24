@@ -11,6 +11,7 @@ import {
   isSafeResponse,
   postEntry,
 } from "./api";
+import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
 import { SafeReply } from "./SafeReply";
 import { Waiting } from "./Waiting";
@@ -103,8 +104,8 @@ export function App() {
       )}
       {map && <MapView map={map} />}
       <footer>
-        <a href="https://github.com/21Kart28/depth-map/issues/new">Send feedback</a> as a GitHub
-        issue. Issues are public, so leave your answers out.
+        <FeedbackForm clientId={clientId} />
+        <a href="https://github.com/21Kart28/depth-map">Code on GitHub</a>
       </footer>
     </main>
   );

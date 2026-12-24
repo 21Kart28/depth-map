@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # the web addresses a browser may call the API from, comma separated; the default is the
     # Vite dev server
     cors_origins: str = "http://localhost:5173"
+    # opens GET /admin/stats; without one the route answers 404
+    admin_token: SecretStr | None = None
 
     @field_validator("log_level")
     @classmethod

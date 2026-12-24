@@ -38,7 +38,8 @@ export function About() {
         <ul>
           <li>
             Your answer, the question, the time, the reply, and the result of an automatic check
-            for signs that someone may be in danger. They go into a database in the US.
+            for signs that someone may be in danger. They go into a database in the US, and
+            so does any feedback you send.
           </li>
           <li>
             A random ID in your browser, which is how the page finds your entries again. There is

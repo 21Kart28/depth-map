@@ -2,12 +2,14 @@
 # on Python before 3.14; this keeps the annotations from being evaluated there
 from __future__ import annotations
 
+from collections import defaultdict
+from datetime import UTC
 from typing import Protocol
 
 from depthmap.config import Settings
 from depthmap.db import OldSchemaError
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, Entry, Usage
+from depthmap.models import DEFAULT_CLIENT_ID, DayCounts, Entry, Feedback, Usage
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -21,7 +23,8 @@ class Repository(Protocol):
     An entry can be stored with an embedding, the vector retrieval compares entries by.
     list_with_embeddings() returns one client's entries that have one, newest first.
     list_actions() returns one client's theme actions in the order they were added.
-    usage() counts clients and entries, leaving out the smoke script's own.
+    usage() counts clients and entries, and usage_by_day() splits them by UTC day, oldest
+    first, with feedback. Both leave out the smoke script's own.
     ping() raises if the database cannot be reached.
     """
 
@@ -39,7 +42,11 @@ class Repository(Protocol):
 
     def list_actions(self, client_id: str) -> list[ThemeAction]: ...
 
+    def add_feedback(self, feedback: Feedback) -> Feedback: ...
+
     def usage(self) -> Usage: ...
+
+    def usage_by_day(self) -> list[DayCounts]: ...
 
     def ping(self) -> None: ...
 
@@ -49,6 +56,7 @@ class InMemoryRepository:
         self._entries = []
         self._embeddings = {}
         self._actions = []
+        self._feedback = []
 
     def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
         self._entries.append(entry)
@@ -81,9 +89,33 @@ class InMemoryRepository:
     def list_actions(self, client_id: str) -> list[ThemeAction]:
         return [action for action in self._actions if action.client_id == client_id]
 
+    def add_feedback(self, feedback: Feedback) -> Feedback:
+        self._feedback.append(feedback)
+        return feedback
+
     def usage(self) -> Usage:
         clients = [e.client_id for e in self._entries if not e.client_id.startswith("smoke-")]
         return Usage(sessions=len(set(clients)), answers=len(clients))
+
+    def usage_by_day(self) -> list[DayCounts]:
+        clients, notes = defaultdict(list), defaultdict(int)
+        for item in [*self._entries, *self._feedback]:
+            if item.client_id.startswith("smoke-"):
+                continue
+            day = item.created_at.astimezone(UTC).date().isoformat()
+            if isinstance(item, Entry):
+                clients[day].append(item.client_id)
+            else:
+                notes[day] += 1
+        return [
+            DayCounts(
+                day=day,
+                sessions=len(set(clients[day])),
+                answers=len(clients[day]),
+                feedback=notes[day],
+            )
+            for day in sorted({*clients, *notes})
+        ]
 
     def ping(self) -> None:
         pass

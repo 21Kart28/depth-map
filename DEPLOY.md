@@ -42,6 +42,22 @@ The page in `web/` is built once and served as static files. `web/vercel.json` t
 
 Open the API's address with `/usage` on the end. `sessions` is the number of browsers that sent at least one answer and `answers` is the number of answers. One person on a phone and a laptop is two sessions, your own visits count too, and someone who only looked is not counted. The smoke script's answers are left out.
 
+For counts per day, with feedback, set `DEPTHMAP_ADMIN_TOKEN` on Render under **Environment** to a long random string and keep a copy. `python -c "import secrets; print(secrets.token_urlsafe(32))"` prints one. Then, with the same token in your shell:
+
+```bash
+curl -H "Authorization: Bearer $DEPTHMAP_ADMIN_TOKEN" https://depthmap-api-xxxx.onrender.com/admin/stats
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod https://depthmap-api-xxxx.onrender.com/admin/stats -Headers @{Authorization = "Bearer $env:DEPTHMAP_ADMIN_TOKEN"} | ConvertTo-Json
+```
+
+Days are in UTC. The top-level `sessions` counts each browser once, so it can be lower than the days added up.
+
+What people type in the feedback box is in the `feedback` table. To read it, open the project on Neon, choose **SQL Editor** and run `SELECT created_at, text FROM feedback ORDER BY id;`.
+
 ## Later
 
 - To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login. The page then says by itself that answers go to Anthropic; check that the rest of "What is stored" in `web/src/About.tsx` is still true.

@@ -69,6 +69,14 @@ export function postEntry(
   });
 }
 
+export function postFeedback(clientId: string, text: string): Promise<unknown> {
+  return call("/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_id: clientId, text }),
+  });
+}
+
 export function getMap(clientId: string): Promise<MapResponse> {
   return call(`/map?client_id=${encodeURIComponent(clientId)}`);
 }

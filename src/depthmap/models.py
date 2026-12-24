@@ -169,11 +169,47 @@ class HealthResponse(BaseModel):
     provider: str
 
 
+class FeedbackRequest(BaseModel):
+    """Body of POST /feedback."""
+
+    client_id: ClientId = DEFAULT_CLIENT_ID
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class Feedback(BaseModel):
+    """What someone wrote about the app itself. Never analyzed."""
+
+    client_id: str
+    text: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
 class Usage(BaseModel):
     """Body of GET /usage. A session is one client_id with at least one answer."""
 
     sessions: int
     answers: int
+
+
+class DayCounts(BaseModel):
+    """One UTC day. Sessions are the clients that answered that day."""
+
+    day: str
+    sessions: int
+    answers: int
+    feedback: int
+
+
+class AdminStats(BaseModel):
+    """Body of GET /admin/stats.
+
+    sessions counts each client once, so it can be lower than the days added up.
+    """
+
+    sessions: int
+    answers: int
+    feedback: int
+    days: list[DayCounts]
 
 
 class ErrorResponse(BaseModel):

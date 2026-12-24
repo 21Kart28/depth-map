@@ -53,6 +53,7 @@ def test_new_file_gets_the_tables(tmp_path):
         "entries",
         "analyses",
         "theme_actions",
+        "feedback",
         "schema_migrations",
     }
 
@@ -119,4 +120,4 @@ def test_each_migration_runs_once(tmp_path):
     connect(path).close()
     with closing(connect(path)) as db:
         names = [row["name"] for row in db.execute("SELECT name FROM schema_migrations")]
-    assert names == ["0001_initial.sql", "0002_risk_and_theme_actions.sql"]
+    assert names == ["0001_initial.sql", "0002_risk_and_theme_actions.sql", "0003_feedback.sql"]

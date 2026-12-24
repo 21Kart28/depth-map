@@ -10,12 +10,34 @@ from psycopg.rows import dict_row
 
 from depthmap.map import ThemeAction
 from depthmap.migrate import migrate_postgres
-from depthmap.models import DEFAULT_CLIENT_ID, Analysis, Entry, RiskResult, Usage
+from depthmap.models import (
+    DEFAULT_CLIENT_ID,
+    Analysis,
+    DayCounts,
+    Entry,
+    Feedback,
+    RiskResult,
+    Usage,
+)
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
        e.prompt_version, e.codebook_version, e.provider, e.embedding, e.risk, a.payload
 FROM entries e LEFT JOIN analyses a ON a.entry_id = e.id
+"""
+
+USAGE_BY_DAY = """
+SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+       COUNT(DISTINCT answered_by) AS sessions,
+       COUNT(answered_by) AS answers,
+       COUNT(*) - COUNT(answered_by) AS feedback
+FROM (
+    SELECT created_at, client_id, client_id AS answered_by FROM entries
+    UNION ALL
+    SELECT created_at, client_id, NULL FROM feedback
+) AS sent
+WHERE client_id NOT LIKE 'smoke-%'
+GROUP BY day ORDER BY day
 """
 
 
@@ -134,6 +156,14 @@ class PostgresRepository:
             ThemeAction(**row | {"created_at": row["created_at"].astimezone(UTC)}) for row in rows
         ]
 
+    def add_feedback(self, feedback: Feedback) -> Feedback:
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO feedback (client_id, text, created_at) VALUES (%s, %s, %s)",
+                (feedback.client_id, feedback.text, feedback.created_at),
+            )
+        return feedback
+
     def usage(self) -> Usage:
         with self.connect() as db:
             row = db.execute(
@@ -141,6 +171,11 @@ class PostgresRepository:
                 " FROM entries WHERE client_id NOT LIKE 'smoke-%'"
             ).fetchone()
         return Usage(**row)
+
+    def usage_by_day(self) -> list[DayCounts]:
+        with self.connect() as db:
+            rows = db.execute(USAGE_BY_DAY).fetchall()
+        return [DayCounts(**row) for row in rows]
 
     def ping(self) -> None:
         self.connect().close()
