@@ -1,0 +1,26 @@
+import json
+
+import make_sample_map
+
+from depthmap.codebook import load_codebook
+from depthmap.safety import load_lexicon, screen
+
+
+def test_the_example_on_the_page_is_what_compute_gives():
+    # a stale file means scripts/make_sample_map.py was not run after a change
+    assert json.loads(make_sample_map.TARGET.read_text(encoding="utf-8")) == json.loads(
+        make_sample_map.build().model_dump_json()
+    )
+
+
+def test_sample_answers_use_real_codes_and_pass_the_risk_check():
+    codebook, lexicon = load_codebook(), load_lexicon()
+    for item in json.loads(make_sample_map.SOURCE.read_text(encoding="utf-8"))["entries"]:
+        assert all(codebook.get(theme) for theme in item["themes"]), item["id"]
+        assert not screen(item["text"], lexicon).flagged, item["id"]
+
+
+def test_quotes_in_the_sample_are_in_the_answer_they_come_from():
+    for item in json.loads(make_sample_map.SOURCE.read_text(encoding="utf-8"))["entries"]:
+        for quote in (item.get("change_talk"), item.get("sustain_talk")):
+            assert not quote or quote.lower() in item["text"].lower(), item["id"]

@@ -35,11 +35,19 @@ class QuestionV2(BaseModel):
     targets: list[str] = Field(default=[], exclude=True)
 
 
+class Branch(BaseModel):
+    """One part of a person's life on the Map. Its codes hang off it."""
+
+    id: str
+    label: str
+    covers: str
+
+
 class Code(BaseModel):
     """One theme from the codebook."""
 
     id: str
-    group: str
+    branch: str
     label: str
     definition: str
     example: str

@@ -1,0 +1,1159 @@
+{
+ "themes": [
+  {
+   "id": "holding-back",
+   "label": "Holding something back",
+   "source": "codebook",
+   "branch": "people",
+   "count": 6,
+   "prompted_count": 5,
+   "unprompted_count": 1,
+   "first_seen": "2026-09-28T20:00:00Z",
+   "last_seen": "2026-12-11T20:00:00Z",
+   "entry_ids": [
+    "s01",
+    "s04",
+    "s09",
+    "s12",
+    "s14",
+    "s21"
+   ],
+   "passages": [
+    {
+     "entry_id": "s01",
+     "created_at": "2026-09-28T20:00:00Z",
+     "text": "Priya took my bike again without asking. I wanted to tell her it bothered me, and when she handed the key back I said no worries."
+    },
+    {
+     "entry_id": "s04",
+     "created_at": "2026-10-08T20:00:00Z",
+     "text": "I wanted my sister to come to my showcase and didn't ask. I was sure she'd say she was too busy, so I told her it was no big deal. She said okay and talked about work."
+    },
+    {
+     "entry_id": "s09",
+     "created_at": "2026-10-29T20:00:00Z",
+     "text": "In lab Marcus called my idea cute. I didn't say anything to him, and I went over the way he said it on the bus and again in bed."
+    },
+    {
+     "entry_id": "s12",
+     "created_at": "2026-11-11T20:00:00Z",
+     "text": "I want my sister to ask how school is going without me bringing it up. I haven't said it, because I can already hear her telling me I'm being dramatic."
+    },
+    {
+     "entry_id": "s14",
+     "created_at": "2026-11-17T20:00:00Z",
+     "text": "I wanted Sundays off at the cafe. I figured Dana would sigh and say everyone wants Sundays, so when she asked if there was anything else I said no."
+    },
+    {
+     "entry_id": "s21",
+     "created_at": "2026-12-11T20:00:00Z",
+     "text": "My lab partner wanted to redo our intro the night before it was due. I thought it was fine as it was, kept that to myself and let him do it. It came out better."
+    }
+   ],
+   "co_occurring": [
+    {
+     "id": "anticipating-rejection",
+     "label": "Expecting to be turned down",
+     "count": 3,
+     "entry_ids": [
+      "s04",
+      "s12",
+      "s14"
+     ]
+    }
+   ],
+   "contradicting_entry_ids": [
+    "s17",
+    "s24"
+   ],
+   "marks": {
+    "s01": "hindered",
+    "s04": "hindered",
+    "s09": "hindered",
+    "s21": "helped"
+   },
+   "recurring_since": "2026-10-29T20:00:00Z",
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "went-well",
+   "label": "Something went well",
+   "source": "codebook",
+   "branch": "daily-life",
+   "count": 5,
+   "prompted_count": 2,
+   "unprompted_count": 3,
+   "first_seen": "2026-10-12T20:00:00Z",
+   "last_seen": "2026-12-07T20:00:00Z",
+   "entry_ids": [
+    "s05",
+    "s10",
+    "s15",
+    "s17",
+    "s20"
+   ],
+   "passages": [
+    {
+     "entry_id": "s05",
+     "created_at": "2026-10-12T20:00:00Z",
+     "text": "The demo on Monday went fine. I'd practiced the first two minutes out loud the night before, so I wasn't scrambling."
+    },
+    {
+     "entry_id": "s10",
+     "created_at": "2026-11-03T20:00:00Z",
+     "text": "Three of us finally got dinner after a month of cancelling. Nobody had to be talked into it, and we stayed until they closed."
+    },
+    {
+     "entry_id": "s15",
+     "created_at": "2026-11-19T20:00:00Z",
+     "text": "I went back to the climbing gym for the first time since September, and it was a good night. I signed up the evening before so I couldn't talk myself out of it."
+    },
+    {
+     "entry_id": "s17",
+     "created_at": "2026-11-24T20:00:00Z",
+     "text": "I told Priya I need her to ask before she takes the bike. My voice shook a little. She said sure, I said thanks, and she has asked every time since."
+    },
+    {
+     "entry_id": "s20",
+     "created_at": "2026-12-07T20:00:00Z",
+     "text": "I felt most like myself helping a first-year fix her code in the lab. I stayed an extra hour, because being useful to someone is the part of this I care about."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s05": "helped",
+    "s10": "helped",
+    "s15": "helped",
+    "s17": "helped",
+    "s20": "helped"
+   },
+   "recurring_since": "2026-11-19T20:00:00Z",
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "own-contribution",
+   "label": "Doing something that helped",
+   "source": "codebook",
+   "branch": "actions",
+   "count": 4,
+   "prompted_count": 1,
+   "unprompted_count": 3,
+   "first_seen": "2026-10-12T20:00:00Z",
+   "last_seen": "2026-12-13T20:00:00Z",
+   "entry_ids": [
+    "s05",
+    "s15",
+    "s17",
+    "s22"
+   ],
+   "passages": [
+    {
+     "entry_id": "s05",
+     "created_at": "2026-10-12T20:00:00Z",
+     "text": "The demo on Monday went fine. I'd practiced the first two minutes out loud the night before, so I wasn't scrambling."
+    },
+    {
+     "entry_id": "s15",
+     "created_at": "2026-11-19T20:00:00Z",
+     "text": "I went back to the climbing gym for the first time since September, and it was a good night. I signed up the evening before so I couldn't talk myself out of it."
+    },
+    {
+     "entry_id": "s17",
+     "created_at": "2026-11-24T20:00:00Z",
+     "text": "I told Priya I need her to ask before she takes the bike. My voice shook a little. She said sure, I said thanks, and she has asked every time since."
+    },
+    {
+     "entry_id": "s22",
+     "created_at": "2026-12-13T20:00:00Z",
+     "text": "I left the advisor email until Thursday again. Then I wrote it in my notes app and sent it before I could reread it."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s05": "helped",
+    "s15": "helped",
+    "s17": "helped",
+    "s22": "helped"
+   },
+   "recurring_since": "2026-11-24T20:00:00Z",
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "work-or-school",
+   "label": "Work or school",
+   "source": "codebook",
+   "branch": "daily-life",
+   "count": 4,
+   "prompted_count": 0,
+   "unprompted_count": 4,
+   "first_seen": "2026-10-12T20:00:00Z",
+   "last_seen": "2026-12-11T20:00:00Z",
+   "entry_ids": [
+    "s05",
+    "s14",
+    "s20",
+    "s21"
+   ],
+   "passages": [
+    {
+     "entry_id": "s05",
+     "created_at": "2026-10-12T20:00:00Z",
+     "text": "The demo on Monday went fine. I'd practiced the first two minutes out loud the night before, so I wasn't scrambling."
+    },
+    {
+     "entry_id": "s14",
+     "created_at": "2026-11-17T20:00:00Z",
+     "text": "I wanted Sundays off at the cafe. I figured Dana would sigh and say everyone wants Sundays, so when she asked if there was anything else I said no."
+    },
+    {
+     "entry_id": "s20",
+     "created_at": "2026-12-07T20:00:00Z",
+     "text": "I felt most like myself helping a first-year fix her code in the lab. I stayed an extra hour, because being useful to someone is the part of this I care about."
+    },
+    {
+     "entry_id": "s21",
+     "created_at": "2026-12-11T20:00:00Z",
+     "text": "My lab partner wanted to redo our intro the night before it was due. I thought it was fine as it was, kept that to myself and let him do it. It came out better."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s05": "neither"
+   },
+   "recurring_since": "2026-12-07T20:00:00Z",
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "putting-off-task",
+   "label": "Putting off a task",
+   "source": "codebook",
+   "branch": "actions",
+   "count": 3,
+   "prompted_count": 3,
+   "unprompted_count": 0,
+   "first_seen": "2026-10-16T20:00:00Z",
+   "last_seen": "2026-12-13T20:00:00Z",
+   "entry_ids": [
+    "s06",
+    "s16",
+    "s22"
+   ],
+   "passages": [
+    {
+     "entry_id": "s06",
+     "created_at": "2026-10-16T20:00:00Z",
+     "text": "I meant to email my advisor about switching sections. I opened a blank message and then cleaned my whole desk."
+    },
+    {
+     "entry_id": "s16",
+     "created_at": "2026-11-22T20:00:00Z",
+     "text": "The aid form again. I made a playlist for doing it and then just listened to the playlist."
+    },
+    {
+     "entry_id": "s22",
+     "created_at": "2026-12-13T20:00:00Z",
+     "text": "I left the advisor email until Thursday again. Then I wrote it in my notes app and sent it before I could reread it."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s06": "hindered",
+    "s16": "hindered",
+    "s22": "both"
+   },
+   "recurring_since": "2026-12-13T20:00:00Z",
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "anticipating-rejection",
+   "label": "Expecting to be turned down",
+   "source": "codebook",
+   "branch": "people",
+   "count": 3,
+   "prompted_count": 0,
+   "unprompted_count": 3,
+   "first_seen": "2026-10-08T20:00:00Z",
+   "last_seen": "2026-11-17T20:00:00Z",
+   "entry_ids": [
+    "s04",
+    "s12",
+    "s14"
+   ],
+   "passages": [
+    {
+     "entry_id": "s04",
+     "created_at": "2026-10-08T20:00:00Z",
+     "text": "I wanted my sister to come to my showcase and didn't ask. I was sure she'd say she was too busy, so I told her it was no big deal. She said okay and talked about work."
+    },
+    {
+     "entry_id": "s12",
+     "created_at": "2026-11-11T20:00:00Z",
+     "text": "I want my sister to ask how school is going without me bringing it up. I haven't said it, because I can already hear her telling me I'm being dramatic."
+    },
+    {
+     "entry_id": "s14",
+     "created_at": "2026-11-17T20:00:00Z",
+     "text": "I wanted Sundays off at the cafe. I figured Dana would sigh and say everyone wants Sundays, so when she asked if there was anything else I said no."
+    }
+   ],
+   "co_occurring": [
+    {
+     "id": "holding-back",
+     "label": "Holding something back",
+     "count": 3,
+     "entry_ids": [
+      "s04",
+      "s12",
+      "s14"
+     ]
+    }
+   ],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s04": "hindered",
+    "s12": "hindered"
+   },
+   "recurring_since": "2026-11-17T20:00:00Z",
+   "entries_since_acknowledged": null
+  }
+ ],
+ "emerging": [
+  {
+   "id": "naming-a-need",
+   "label": "Naming a need out loud",
+   "source": "codebook",
+   "branch": "people",
+   "count": 2,
+   "prompted_count": 1,
+   "unprompted_count": 1,
+   "first_seen": "2026-11-24T20:00:00Z",
+   "last_seen": "2026-12-19T20:00:00Z",
+   "entry_ids": [
+    "s17",
+    "s24"
+   ],
+   "passages": [
+    {
+     "entry_id": "s17",
+     "created_at": "2026-11-24T20:00:00Z",
+     "text": "I told Priya I need her to ask before she takes the bike. My voice shook a little. She said sure, I said thanks, and she has asked every time since."
+    },
+    {
+     "entry_id": "s24",
+     "created_at": "2026-12-19T20:00:00Z",
+     "text": "The word is lighter. I told my sister I'd wanted her at the showcase. She asked when the next one is and I sent her the date that night."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [
+    "s21"
+   ],
+   "marks": {
+    "s17": "helped",
+    "s24": "helped"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "routine-and-sleep",
+   "label": "Routine and sleep",
+   "source": "codebook",
+   "branch": "body",
+   "count": 2,
+   "prompted_count": 2,
+   "unprompted_count": 0,
+   "first_seen": "2026-10-01T20:00:00Z",
+   "last_seen": "2026-12-03T20:00:00Z",
+   "entry_ids": [
+    "s02",
+    "s19"
+   ],
+   "passages": [
+    {
+     "entry_id": "s02",
+     "created_at": "2026-10-01T20:00:00Z",
+     "text": "I was up until three most nights finishing the lab and slept through my alarm twice. Last week I was up by eight."
+    },
+    {
+     "entry_id": "s19",
+     "created_at": "2026-12-03T20:00:00Z",
+     "text": "Asleep by midnight four nights out of seven, and I ate breakfast on those days. The other three I was up late on the project."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s02": "hindered",
+    "s19": "helped"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "noticing-the-body",
+   "label": "Noticing it in the body",
+   "source": "codebook",
+   "branch": "body",
+   "count": 2,
+   "prompted_count": 1,
+   "unprompted_count": 1,
+   "first_seen": "2026-10-20T20:00:00Z",
+   "last_seen": "2026-11-24T20:00:00Z",
+   "entry_ids": [
+    "s07",
+    "s17"
+   ],
+   "passages": [
+    {
+     "entry_id": "s07",
+     "created_at": "2026-10-20T20:00:00Z",
+     "text": "My shoulders were up near my ears the whole time I waited for Priya to get home. I'd told myself tonight was the night I'd bring up the bike."
+    },
+    {
+     "entry_id": "s17",
+     "created_at": "2026-11-24T20:00:00Z",
+     "text": "I told Priya I need her to ask before she takes the bike. My voice shook a little. She said sure, I said thanks, and she has asked every time since."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s07": "neither",
+    "s17": "neither"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "self-criticism-after-mistake",
+   "label": "Hard on self after a mistake",
+   "source": "codebook",
+   "branch": "self",
+   "count": 2,
+   "prompted_count": 2,
+   "unprompted_count": 0,
+   "first_seen": "2026-10-04T20:00:00Z",
+   "last_seen": "2026-11-15T20:00:00Z",
+   "entry_ids": [
+    "s03",
+    "s13"
+   ],
+   "passages": [
+    {
+     "entry_id": "s03",
+     "created_at": "2026-10-04T20:00:00Z",
+     "text": "I sent the group the wrong version of the slides. The first thing in my head was 'of course you did', and I rewrote the apology four times."
+    },
+    {
+     "entry_id": "s13",
+     "created_at": "2026-11-15T20:00:00Z",
+     "text": "I missed a question I knew on the quiz and called myself lazy the whole walk home. By dinner I'd looked at it again and it was one question out of twelve."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s03": "hindered"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "wanting-change",
+   "label": "Wanting something different",
+   "source": "codebook",
+   "branch": "matters",
+   "count": 2,
+   "prompted_count": 2,
+   "unprompted_count": 0,
+   "first_seen": "2026-10-24T20:00:00Z",
+   "last_seen": "2026-11-11T20:00:00Z",
+   "entry_ids": [
+    "s08",
+    "s12"
+   ],
+   "passages": [
+    {
+     "entry_id": "s08",
+     "created_at": "2026-10-24T20:00:00Z",
+     "text": "I want to stop being the one who plans every dinner. But if I stop, I'm scared we just won't see each other."
+    },
+    {
+     "entry_id": "s12",
+     "created_at": "2026-11-11T20:00:00Z",
+     "text": "I want my sister to ask how school is going without me bringing it up. I haven't said it, because I can already hear her telling me I'm being dramatic."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s08": "neither"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "naming-a-feeling",
+   "label": "Putting a word to a feeling",
+   "source": "codebook",
+   "branch": "feelings",
+   "count": 1,
+   "prompted_count": 1,
+   "unprompted_count": 0,
+   "first_seen": "2026-12-19T20:00:00Z",
+   "last_seen": "2026-12-19T20:00:00Z",
+   "entry_ids": [
+    "s24"
+   ],
+   "passages": [
+    {
+     "entry_id": "s24",
+     "created_at": "2026-12-19T20:00:00Z",
+     "text": "The word is lighter. I told my sister I'd wanted her at the showcase. She asked when the next one is and I sent her the date that night."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {},
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "self-kindness",
+   "label": "Going easy on self",
+   "source": "codebook",
+   "branch": "self",
+   "count": 1,
+   "prompted_count": 0,
+   "unprompted_count": 1,
+   "first_seen": "2026-12-15T20:00:00Z",
+   "last_seen": "2026-12-15T20:00:00Z",
+   "entry_ids": [
+    "s23"
+   ],
+   "passages": [
+    {
+     "entry_id": "s23",
+     "created_at": "2026-12-15T20:00:00Z",
+     "text": "I forgot my sister's birthday until the evening. I was annoyed with myself for about a minute, let it go, and called her."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s23": "helped"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "personal-value",
+   "label": "Something that matters",
+   "source": "codebook",
+   "branch": "matters",
+   "count": 1,
+   "prompted_count": 0,
+   "unprompted_count": 1,
+   "first_seen": "2026-12-07T20:00:00Z",
+   "last_seen": "2026-12-07T20:00:00Z",
+   "entry_ids": [
+    "s20"
+   ],
+   "passages": [
+    {
+     "entry_id": "s20",
+     "created_at": "2026-12-07T20:00:00Z",
+     "text": "I felt most like myself helping a first-year fix her code in the lab. I stayed an extra hour, because being useful to someone is the part of this I care about."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {},
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "getting-support",
+   "label": "Being backed up by someone",
+   "source": "codebook",
+   "branch": "people",
+   "count": 1,
+   "prompted_count": 0,
+   "unprompted_count": 1,
+   "first_seen": "2026-11-28T20:00:00Z",
+   "last_seen": "2026-11-28T20:00:00Z",
+   "entry_ids": [
+    "s18"
+   ],
+   "passages": [
+    {
+     "entry_id": "s18",
+     "created_at": "2026-11-28T20:00:00Z",
+     "text": "At dinner my uncle asked about my grades in front of everyone. I wanted my mom to change the subject and she did, without making a thing of it. I helped her with the dishes after."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s18": "helped"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "activity-dropped-or-resumed",
+   "label": "Something dropped or picked back up",
+   "source": "codebook",
+   "branch": "daily-life",
+   "count": 1,
+   "prompted_count": 1,
+   "unprompted_count": 0,
+   "first_seen": "2026-11-19T20:00:00Z",
+   "last_seen": "2026-11-19T20:00:00Z",
+   "entry_ids": [
+    "s15"
+   ],
+   "passages": [
+    {
+     "entry_id": "s15",
+     "created_at": "2026-11-19T20:00:00Z",
+     "text": "I went back to the climbing gym for the first time since September, and it was a good night. I signed up the evening before so I couldn't talk myself out of it."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s15": "helped"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "reconsidering",
+   "label": "Seeing it another way",
+   "source": "codebook",
+   "branch": "thoughts",
+   "count": 1,
+   "prompted_count": 0,
+   "unprompted_count": 1,
+   "first_seen": "2026-11-15T20:00:00Z",
+   "last_seen": "2026-11-15T20:00:00Z",
+   "entry_ids": [
+    "s13"
+   ],
+   "passages": [
+    {
+     "entry_id": "s13",
+     "created_at": "2026-11-15T20:00:00Z",
+     "text": "I missed a question I knew on the quiz and called myself lazy the whole walk home. By dinner I'd looked at it again and it was one question out of twelve."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s13": "helped"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "avoiding-person",
+   "label": "Avoiding a person or a reminder of them",
+   "source": "codebook",
+   "branch": "actions",
+   "count": 1,
+   "prompted_count": 0,
+   "unprompted_count": 1,
+   "first_seen": "2026-11-07T20:00:00Z",
+   "last_seen": "2026-11-07T20:00:00Z",
+   "entry_ids": [
+    "s11"
+   ],
+   "passages": [
+    {
+     "entry_id": "s11",
+     "created_at": "2026-11-07T20:00:00Z",
+     "text": "Every time the call with my dad came back into my head I picked up my phone. Last night that was about two hours, and I still hadn't called him back."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {},
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "distracting-from-feeling",
+   "label": "Reaching for a distraction",
+   "source": "codebook",
+   "branch": "actions",
+   "count": 1,
+   "prompted_count": 1,
+   "unprompted_count": 0,
+   "first_seen": "2026-11-07T20:00:00Z",
+   "last_seen": "2026-11-07T20:00:00Z",
+   "entry_ids": [
+    "s11"
+   ],
+   "passages": [
+    {
+     "entry_id": "s11",
+     "created_at": "2026-11-07T20:00:00Z",
+     "text": "Every time the call with my dad came back into my head I picked up my phone. Last night that was about two hours, and I still hadn't called him back."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s11": "both"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "friendships",
+   "label": "Friendships",
+   "source": "codebook",
+   "branch": "people",
+   "count": 1,
+   "prompted_count": 1,
+   "unprompted_count": 0,
+   "first_seen": "2026-11-03T20:00:00Z",
+   "last_seen": "2026-11-03T20:00:00Z",
+   "entry_ids": [
+    "s10"
+   ],
+   "passages": [
+    {
+     "entry_id": "s10",
+     "created_at": "2026-11-03T20:00:00Z",
+     "text": "Three of us finally got dinner after a month of cancelling. Nobody had to be talked into it, and we stayed until they closed."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s10": "helped"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "replaying-conversation",
+   "label": "Replaying a conversation",
+   "source": "codebook",
+   "branch": "thoughts",
+   "count": 1,
+   "prompted_count": 0,
+   "unprompted_count": 1,
+   "first_seen": "2026-10-29T20:00:00Z",
+   "last_seen": "2026-10-29T20:00:00Z",
+   "entry_ids": [
+    "s09"
+   ],
+   "passages": [
+    {
+     "entry_id": "s09",
+     "created_at": "2026-10-29T20:00:00Z",
+     "text": "In lab Marcus called my idea cute. I didn't say anything to him, and I went over the way he said it on the bus and again in bed."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {},
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "mixed-feelings",
+   "label": "Two feelings at once",
+   "source": "codebook",
+   "branch": "feelings",
+   "count": 1,
+   "prompted_count": 1,
+   "unprompted_count": 0,
+   "first_seen": "2026-10-24T20:00:00Z",
+   "last_seen": "2026-10-24T20:00:00Z",
+   "entry_ids": [
+    "s08"
+   ],
+   "passages": [
+    {
+     "entry_id": "s08",
+     "created_at": "2026-10-24T20:00:00Z",
+     "text": "I want to stop being the one who plans every dinner. But if I stop, I'm scared we just won't see each other."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {
+    "s08": "both"
+   },
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  },
+  {
+   "id": "reasons-to-stay",
+   "label": "Reasons to keep things as they are",
+   "source": "codebook",
+   "branch": "matters",
+   "count": 1,
+   "prompted_count": 1,
+   "unprompted_count": 0,
+   "first_seen": "2026-10-24T20:00:00Z",
+   "last_seen": "2026-10-24T20:00:00Z",
+   "entry_ids": [
+    "s08"
+   ],
+   "passages": [
+    {
+     "entry_id": "s08",
+     "created_at": "2026-10-24T20:00:00Z",
+     "text": "I want to stop being the one who plans every dinner. But if I stop, I'm scared we just won't see each other."
+    }
+   ],
+   "co_occurring": [],
+   "contradicting_entry_ids": [],
+   "marks": {},
+   "recurring_since": null,
+   "entries_since_acknowledged": null
+  }
+ ],
+ "candidates": [],
+ "branches": [
+  {
+   "id": "feelings",
+   "label": "Feelings",
+   "covers": "What was felt, in your own words, including two feelings at once."
+  },
+  {
+   "id": "thoughts",
+   "label": "Thoughts",
+   "covers": "What went through your head: replaying, picturing ahead, looking again."
+  },
+  {
+   "id": "body",
+   "label": "Body and sleep",
+   "covers": "What your body, sleep and energy were doing."
+  },
+  {
+   "id": "actions",
+   "label": "What I do",
+   "covers": "What you did or left undone when it counted."
+  },
+  {
+   "id": "people",
+   "label": "People",
+   "covers": "What happened between you and other people."
+  },
+  {
+   "id": "self",
+   "label": "How I see myself",
+   "covers": "How you spoke to yourself and saw yourself."
+  },
+  {
+   "id": "matters",
+   "label": "What matters",
+   "covers": "What you want, what you want to keep, and why."
+  },
+  {
+   "id": "daily-life",
+   "label": "Daily life",
+   "covers": "Work, school and the things that make up a week."
+  }
+ ],
+ "moments": [
+  {
+   "entry_id": "s01",
+   "created_at": "2026-09-28T20:00:00Z",
+   "question_text": "Think of one recent moment you held something back with someone. What did you want to say, and what did you say instead?",
+   "text": "Priya took my bike again without asking. I wanted to tell her it bothered me, and when she handed the key back I said no worries.",
+   "client_emotion": "annoyed",
+   "relational_episode": {
+    "wish": "Priya to ask before taking the bike",
+    "response_of_other": "Handed the key back like it was nothing",
+    "response_of_self": "Said no worries"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s02",
+   "created_at": "2026-10-01T20:00:00Z",
+   "question_text": "What did your sleep and your mornings look like this week compared with last? Give one night or one morning.",
+   "text": "I was up until three most nights finishing the lab and slept through my alarm twice. Last week I was up by eight.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s03",
+   "created_at": "2026-10-04T20:00:00Z",
+   "question_text": "Think of a mistake from this week. What was the first sentence that went through your head, and what did you do in the next few minutes?",
+   "text": "I sent the group the wrong version of the slides. The first thing in my head was 'of course you did', and I rewrote the apology four times.",
+   "client_emotion": "embarrassed",
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s04",
+   "created_at": "2026-10-08T20:00:00Z",
+   "question_text": "Think of a recent time you wanted something from someone close to you and did not ask. What was it, and what did you do instead?",
+   "text": "I wanted my sister to come to my showcase and didn't ask. I was sure she'd say she was too busy, so I told her it was no big deal. She said okay and talked about work.",
+   "client_emotion": null,
+   "relational_episode": {
+    "wish": "My sister to come to the showcase",
+    "response_of_other": "Said okay and talked about work",
+    "response_of_self": "Never told her I wanted her there"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s05",
+   "created_at": "2026-10-12T20:00:00Z",
+   "question_text": "What is one thing that went well this week, and what did you do that helped it go that way?",
+   "text": "The demo on Monday went fine. I'd practiced the first two minutes out loud the night before, so I wasn't scrambling.",
+   "client_emotion": "relieved",
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s06",
+   "created_at": "2026-10-16T20:00:00Z",
+   "question_text": "Pick one thing you put off this week. At the moment you would have started it, what did you do instead?",
+   "text": "I meant to email my advisor about switching sections. I opened a blank message and then cleaned my whole desk.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s07",
+   "created_at": "2026-10-20T20:00:00Z",
+   "question_text": "Think of a moment this week when you noticed something in your body before you knew what you felt. Where was it, and what was happening around you?",
+   "text": "My shoulders were up near my ears the whole time I waited for Priya to get home. I'd told myself tonight was the night I'd bring up the bike.",
+   "client_emotion": "tense",
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s08",
+   "created_at": "2026-10-24T20:00:00Z",
+   "question_text": "Think of one part of your life you have mixed feelings about. What, if anything, makes you want it to be different, and what makes you want to leave it as it is?",
+   "text": "I want to stop being the one who plans every dinner. But if I stop, I'm scared we just won't see each other.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": "I want to stop being the one who plans every dinner.",
+   "sustain_talk": "If I stop, I'm scared we just won't see each other."
+  },
+  {
+   "entry_id": "s09",
+   "created_at": "2026-10-29T20:00:00Z",
+   "question_text": "Think of the most recent time a comment got under your skin. What was said, and what did you do in the minutes after?",
+   "text": "In lab Marcus called my idea cute. I didn't say anything to him, and I went over the way he said it on the bus and again in bed.",
+   "client_emotion": "small",
+   "relational_episode": {
+    "wish": "Marcus to take the idea seriously",
+    "response_of_other": "Called it cute",
+    "response_of_self": "Said nothing and went over it all night"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s10",
+   "created_at": "2026-11-03T20:00:00Z",
+   "question_text": "How did things go with friends this week? Give one example.",
+   "text": "Three of us finally got dinner after a month of cancelling. Nobody had to be talked into it, and we stayed until they closed.",
+   "client_emotion": "happy",
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s11",
+   "created_at": "2026-11-07T20:00:00Z",
+   "question_text": "What do you reach for when you want to stop thinking about something, and what were you thinking about the last time you reached for it?",
+   "text": "Every time the call with my dad came back into my head I picked up my phone. Last night that was about two hours, and I still hadn't called him back.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s12",
+   "created_at": "2026-11-11T20:00:00Z",
+   "question_text": "What is something you want that you have not said out loud, and what do you picture happening if you said it to one specific person?",
+   "text": "I want my sister to ask how school is going without me bringing it up. I haven't said it, because I can already hear her telling me I'm being dramatic.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": "I want my sister to ask how school is going without me bringing it up.",
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s13",
+   "created_at": "2026-11-15T20:00:00Z",
+   "question_text": "Think of a mistake from this week. What was the first sentence that went through your head, and what did you do in the next few minutes?",
+   "text": "I missed a question I knew on the quiz and called myself lazy the whole walk home. By dinner I'd looked at it again and it was one question out of twelve.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s14",
+   "created_at": "2026-11-17T20:00:00Z",
+   "question_text": "Think of a recent time you wanted something from someone close to you and did not ask. What was it, and what did you do instead?",
+   "text": "I wanted Sundays off at the cafe. I figured Dana would sigh and say everyone wants Sundays, so when she asked if there was anything else I said no.",
+   "client_emotion": null,
+   "relational_episode": {
+    "wish": "Sundays off",
+    "response_of_other": "Asked if there was anything else",
+    "response_of_self": "Said no"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s15",
+   "created_at": "2026-11-19T20:00:00Z",
+   "question_text": "Is there something you used to do regularly that you have not done lately? When was the last time, and what was going on that day?",
+   "text": "I went back to the climbing gym for the first time since September, and it was a good night. I signed up the evening before so I couldn't talk myself out of it.",
+   "client_emotion": "proud",
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s16",
+   "created_at": "2026-11-22T20:00:00Z",
+   "question_text": "Pick one thing you put off this week. At the moment you would have started it, what did you do instead?",
+   "text": "The aid form again. I made a playlist for doing it and then just listened to the playlist.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s17",
+   "created_at": "2026-11-24T20:00:00Z",
+   "question_text": "Was there a moment this week when you said what you needed and it worked out? What did you say, and what happened?",
+   "text": "I told Priya I need her to ask before she takes the bike. My voice shook a little. She said sure, I said thanks, and she has asked every time since.",
+   "client_emotion": "steady",
+   "relational_episode": {
+    "wish": "Priya to ask before taking the bike",
+    "response_of_other": "Said sure, and has asked every time since",
+    "response_of_self": "Said thanks and left it there"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s18",
+   "created_at": "2026-11-28T20:00:00Z",
+   "question_text": "Think of one recent interaction that stuck with you. What did you want from the other person, how did they respond, and what did you do next?",
+   "text": "At dinner my uncle asked about my grades in front of everyone. I wanted my mom to change the subject and she did, without making a thing of it. I helped her with the dishes after.",
+   "client_emotion": "grateful",
+   "relational_episode": {
+    "wish": "My mom to change the subject",
+    "response_of_other": "Changed it without making a thing of it",
+    "response_of_self": "Helped her with the dishes"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s19",
+   "created_at": "2026-12-03T20:00:00Z",
+   "question_text": "What did your sleep and your mornings look like this week compared with last? Give one night or one morning.",
+   "text": "Asleep by midnight four nights out of seven, and I ate breakfast on those days. The other three I was up late on the project.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s20",
+   "created_at": "2026-12-07T20:00:00Z",
+   "question_text": "When did you feel most like yourself this week? What were you doing, and who was there?",
+   "text": "I felt most like myself helping a first-year fix her code in the lab. I stayed an extra hour, because being useful to someone is the part of this I care about.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s21",
+   "created_at": "2026-12-11T20:00:00Z",
+   "question_text": "Think of one recent moment you held something back with someone. What did you want to say, and what did you say instead?",
+   "text": "My lab partner wanted to redo our intro the night before it was due. I thought it was fine as it was, kept that to myself and let him do it. It came out better.",
+   "client_emotion": null,
+   "relational_episode": {
+    "wish": "To leave the intro as it was",
+    "response_of_other": "Wanted to redo it the night before",
+    "response_of_self": "Kept quiet and let him"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s22",
+   "created_at": "2026-12-13T20:00:00Z",
+   "question_text": "Pick one thing you put off this week. At the moment you would have started it, what did you do instead?",
+   "text": "I left the advisor email until Thursday again. Then I wrote it in my notes app and sent it before I could reread it.",
+   "client_emotion": null,
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s23",
+   "created_at": "2026-12-15T20:00:00Z",
+   "question_text": "Think of a mistake from this week. What was the first sentence that went through your head, and what did you do in the next few minutes?",
+   "text": "I forgot my sister's birthday until the evening. I was annoyed with myself for about a minute, let it go, and called her.",
+   "client_emotion": "sorry",
+   "relational_episode": null,
+   "change_talk": null,
+   "sustain_talk": null
+  },
+  {
+   "entry_id": "s24",
+   "created_at": "2026-12-19T20:00:00Z",
+   "question_text": "Pick one moment from this week that had a strong feeling in it. What is one word you would use for it, and what made it that word and not another?",
+   "text": "The word is lighter. I told my sister I'd wanted her at the showcase. She asked when the next one is and I sent her the date that night.",
+   "client_emotion": "lighter",
+   "relational_episode": {
+    "wish": "My sister to know I'd wanted her there",
+    "response_of_other": "Asked when the next one is",
+    "response_of_self": "Sent her the date that night"
+   },
+   "change_talk": null,
+   "sustain_talk": null
+  }
+ ],
+ "links": [
+  {
+   "source": "self-criticism-after-mistake",
+   "target": "putting-off-task",
+   "label": "often comes before",
+   "drawn_at": "2026-12-19T20:00:00Z"
+  },
+  {
+   "source": "naming-a-need",
+   "target": "went-well",
+   "label": "helps with",
+   "drawn_at": "2026-12-19T20:00:00Z"
+  }
+ ],
+ "generated_at": "2026-12-19T20:00:00Z"
+}

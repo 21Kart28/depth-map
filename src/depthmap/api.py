@@ -208,7 +208,7 @@ def create_app(
 
     @app.post("/map/actions", status_code=201)
     def add_theme_action(body: ThemeActionRequest) -> ThemeAction:
-        payload = body.model_dump(include={"into", "label", "entry_ids"}, exclude_none=True)
+        payload = body.model_dump(exclude={"client_id", "theme_id", "action"}, exclude_none=True)
         action = ThemeAction(
             client_id=body.client_id, theme_id=body.theme_id, action=body.action, payload=payload
         )

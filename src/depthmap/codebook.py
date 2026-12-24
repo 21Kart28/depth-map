@@ -3,16 +3,16 @@
 import json
 from importlib import resources
 
-from depthmap.models import Code
+from depthmap.models import Branch, Code
 
-GROUPS = {"interpersonal", "avoidance", "repetitive-thinking", "functioning", "change", "positive"}
 REQUIRED_TEXT = ("definition", "example", "counter_example")
 
 
 class Codebook:
-    def __init__(self, version: str, codes: list[Code]):
+    def __init__(self, version: str, codes: list[Code], branches: list[Branch]):
         self.version = version
         self.codes = codes
+        self.branches = branches
         self._by_id = {code.id: code for code in codes}
 
     def get(self, code_id: str) -> Code | None:
@@ -25,6 +25,8 @@ class Codebook:
 
 def parse_codebook(data: dict) -> Codebook:
     """Check the shape of a codebook and build it, naming the code that is wrong."""
+    branches = [Branch(**item) for item in data["branches"]]
+    branch_ids = {branch.id for branch in branches}
     codes = []
     seen = set()
     for item in data["codes"]:
@@ -32,8 +34,8 @@ def parse_codebook(data: dict) -> Codebook:
         if code_id in seen:
             raise ValueError(f"code {code_id}: duplicate id")
         seen.add(code_id)
-        if item.get("group") not in GROUPS:
-            raise ValueError(f"code {code_id}: unknown group {item.get('group')!r}")
+        if item.get("branch") not in branch_ids:
+            raise ValueError(f"code {code_id}: unknown branch {item.get('branch')!r}")
         for field in REQUIRED_TEXT:
             if not item.get(field, "").strip():
                 raise ValueError(f"code {code_id}: missing {field}")
@@ -42,7 +44,7 @@ def parse_codebook(data: dict) -> Codebook:
         for other in code.contradicted_by:
             if other not in seen or other == code.id:
                 raise ValueError(f"code {code.id}: unknown contradicted_by {other!r}")
-    return Codebook(data["version"], codes)
+    return Codebook(data["version"], codes, branches)
 
 
 def load_codebook() -> Codebook:
