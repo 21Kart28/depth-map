@@ -1,102 +1,50 @@
-import type { MapResponse, MapTheme } from "./api";
-import exampleMap from "./exampleMap.json";
+import { useState } from "react";
+import type { MapAction, MapResponse } from "./api";
+import { Board } from "./Board";
+import { ExampleMap } from "./ExampleMap";
 
-function day(date: string | number): string {
-  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
+type Props = { map: MapResponse | null; error: string | null; onAction: (action: MapAction) => void };
 
-export function MapView({ map }: { map: MapResponse | null }) {
-  const ownThemes = map?.themes ?? [];
-  const isExample = ownThemes.length === 0;
+export function MapView({ map, error, onAction }: Props) {
+  const [wantsExample, setWantsExample] = useState(false);
+  const own = map && map.moments.length > 0 ? map : null;
+  const example = wantsExample || !own;
   return (
     <section aria-label="Map" className="map">
       <div className="map-intro">
         <div>
           <h2>What keeps coming back</h2>
           <p>
-            Answer one question about something specific. The reply names the themes it found, and
-            the ones that keep coming back over a couple of weeks get a row here. Each dot is one
-            answer.
+            Answer a short question about one real moment. This map collects the themes in your
+            answers and shows which ones keep coming back.
           </p>
           <p className="emergency-line">
             In the US, call 911 if you are in danger right now, or call or text 988 at any hour.
           </p>
         </div>
-        <a href="#question" className="jump">
-          Answer a question
-        </a>
+        <div className="map-links">
+          <a href="#question" className="jump">
+            Answer a question
+          </a>
+          {own && (
+            <button type="button" className="text" onClick={() => setWantsExample(!wantsExample)}>
+              {wantsExample ? "Back to my Map" : "See an example Map"}
+            </button>
+          )}
+        </div>
       </div>
-      <div className="sheet">
-        {isExample && (
-          <div className="example-label">
-            <h3>Example with made-up answers</h3>
-            <p>
-              {map
-                ? "Your own Map has nothing in it yet. A theme needs 3 answers over at least 14 days."
-                : "Your own Map shows here once the server answers."}
-            </p>
-          </div>
-        )}
-        <Themes
-          themes={isExample ? exampleMap.themes : ownThemes}
-          noun={isExample ? "made-up answers" : "answers"}
-        />
-      </div>
+      {example && (
+        <div className="example-label">
+          <h3>Example with made-up answers</h3>
+          <p>
+            {!map && "Your own Map shows here once the server answers. "}
+            {map && !own && "Your own Map has nothing in it yet. "}
+            Changes you make to this map are not saved.
+          </p>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {example ? <ExampleMap /> : <Board map={own} onAction={onAction} />}
     </section>
-  );
-}
-
-function Themes({ themes, noun }: { themes: MapTheme[]; noun: string }) {
-  const start = Math.min(...themes.map((theme) => Date.parse(theme.first_seen)));
-  const end = Math.max(...themes.map((theme) => Date.parse(theme.last_seen)));
-
-  // every row has the same first and last day, so dots above each other are close in time;
-  // one answer on its own has no span to divide by
-  function percent(date: string): number {
-    return ((Date.parse(date) - start) / (end - start || 1)) * 100;
-  }
-
-  return (
-    <>
-      <div className="dates" aria-hidden="true">
-        {[0, 25, 50, 75, 100].map((left) => (
-          <span key={left} style={{ left: `${left}%` }}>
-            {day(start + ((end - start) * left) / 100)}
-          </span>
-        ))}
-      </div>
-      <ul className="themes">
-        {themes.map((theme) => (
-          <li key={theme.id}>
-            <strong>{theme.label}</strong>
-            <div className="timeline" aria-hidden="true">
-              <div
-                className="stretch"
-                style={{
-                  left: `${percent(theme.first_seen)}%`,
-                  right: `${100 - percent(theme.last_seen)}%`,
-                }}
-              />
-              {theme.passages.map((passage) => (
-                <span key={passage.entry_id} style={{ left: `${percent(passage.created_at)}%` }} />
-              ))}
-            </div>
-            <details>
-              <summary>
-                {theme.count} {noun}, {day(theme.first_seen)} to {day(theme.last_seen)}
-              </summary>
-              <ol>
-                {theme.passages.map((passage) => (
-                  <li key={passage.entry_id}>
-                    <time dateTime={passage.created_at}>{day(passage.created_at)}</time>
-                    <span>{passage.text}</span>
-                  </li>
-                ))}
-              </ol>
-            </details>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
