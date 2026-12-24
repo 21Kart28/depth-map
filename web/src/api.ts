@@ -40,6 +40,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error("Could not reach the server. Check your connection and try again.");
   }
   if (reply.ok) return reply.json();
+  if (reply.status === 429) {
+    const { error } = await reply.json().catch(() => ({}));
+    const wait = error === "daily_limit_reached" ? "tomorrow" : "in 10 minutes";
+    throw new Error(
+      `Too many answers came in, so yours was not saved. It is still in the box, and you can send it again ${wait}.`,
+    );
+  }
   // the host can send a 502 of its own, as an HTML page; the API's means the analysis failed
   if (reply.status === 502 && reply.headers.get("content-type")?.includes("json")) {
     throw new Error(

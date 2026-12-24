@@ -6,7 +6,7 @@ from depthmap.analysis import AnalysisParseError, AnalysisValidationError
 from depthmap.config import Settings
 from depthmap.map import compute
 from depthmap.models import DEFAULT_CLIENT_ID, QuestionV2
-from depthmap.pipeline import Pipeline
+from depthmap.pipeline import DailyLimitReached, Pipeline
 from depthmap.providers import ProviderError, get_embedding_provider, get_provider
 from depthmap.questions import load_bank
 from depthmap.safety import SafeResponse
@@ -73,7 +73,7 @@ def main():
             for violation in error.violations:
                 print(f"  {violation.rule_id}: {violation.message}")
             continue
-        except ProviderError as error:
+        except (ProviderError, DailyLimitReached) as error:
             print(f"\n{error}")
             continue
         except KeyboardInterrupt:

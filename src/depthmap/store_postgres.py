@@ -41,6 +41,15 @@ GROUP BY day ORDER BY day
 """
 
 
+# one statement, so two requests at the same moment cannot both take the last place; it returns
+# no row when the limit is used up
+CLAIM_MODEL_ANSWER = """
+INSERT INTO model_use (day, answers) VALUES (%s, 1)
+ON CONFLICT (day) DO UPDATE SET answers = model_use.answers + 1 WHERE model_use.answers < %s
+RETURNING answers
+"""
+
+
 def to_entry(row) -> Entry:
     fields = dict(row)
     del fields["embedding"]
@@ -176,6 +185,10 @@ class PostgresRepository:
         with self.connect() as db:
             rows = db.execute(USAGE_BY_DAY).fetchall()
         return [DayCounts(**row) for row in rows]
+
+    def claim_model_answer(self, day: str, limit: int) -> bool:
+        with self.connect() as db:
+            return db.execute(CLAIM_MODEL_ANSWER, (day, limit)).fetchone() is not None
 
     def ping(self) -> None:
         self.connect().close()

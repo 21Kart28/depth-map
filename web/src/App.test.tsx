@@ -128,6 +128,18 @@ test("a failed analysis is explained and the answer stays in the box", async () 
   expect(screen.getByDisplayValue("Something happened.")).toBeTruthy();
 });
 
+test.each([
+  ["too_many_requests", /not saved.*in 10 minutes/],
+  ["daily_limit_reached", /not saved.*tomorrow/],
+])("a limit is explained and the answer stays in the box: %s", async (error, message) => {
+  fakeApi({ error, detail: "" }, 429);
+  render(<App />);
+  await answer("Something happened.");
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(message);
+  expect(screen.getByDisplayValue("Something happened.")).toBeTruthy();
+});
+
 test("an HTML error page from the host is not blamed on the analysis", async () => {
   fakeApi({});
   render(<App />);

@@ -1,6 +1,7 @@
 """One answer from start to finish: the risk check, retrieval, the analysis, then storage."""
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from depthmap.analysis import analyze
 from depthmap.codebook import Codebook, load_codebook
@@ -9,9 +10,21 @@ from depthmap.models import DEFAULT_CLIENT_ID, Entry, Question, QuestionV2
 from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
 from depthmap.providers import EmbeddingProvider, LLMProvider
 from depthmap.retrieval import retrieve
-from depthmap.safety import Lexicon, SafeResponse, build_safe_response, load_lexicon, screen
+from depthmap.safety import (
+    Lexicon,
+    SafeResponse,
+    assess,
+    build_safe_response,
+    load_lexicon,
+    screen,
+)
 from depthmap.store import Repository
 from depthmap.validator import Rule, load_rules
+
+
+class DailyLimitReached(Exception):
+    def __init__(self):
+        super().__init__("the model's daily limit is used up, it starts again at 00:00 UTC")
 
 
 @dataclass
@@ -33,6 +46,10 @@ class Pipeline:
             self.settings.review_latency, self.settings.emergency_instructions
         )
 
+    def phrase_lists_flag(self, response: str) -> bool:
+        """The offline half of the risk check, which no limit may turn away."""
+        return assess(response, self.lexicon).flagged
+
     def submit(
         self,
         question: Question | QuestionV2,
@@ -41,6 +58,17 @@ class Pipeline:
         client_emotion: str | None = None,
     ) -> Entry | SafeResponse:
         """Check, analyze and store one answer. A flagged answer gets the fixed reply instead."""
+        limit = self.settings.daily_model_answers
+        today = datetime.now(UTC).date().isoformat()
+        # claimed before the first model call and once per answer: the second half of the risk
+        # check is a model call too, and an answer must not lose it halfway
+        if (
+            limit
+            and not self.phrase_lists_flag(response)
+            and not self.repo.claim_model_answer(today, limit)
+        ):
+            raise DailyLimitReached
+
         classifier = self.provider if self.settings.risk_classifier else None
         risk = screen(response, self.lexicon, classifier)
         entry = Entry(

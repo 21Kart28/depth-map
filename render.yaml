@@ -16,3 +16,7 @@ services:
       # the offline provider: a public URL with no login must not spend a real API key
       - key: DEPTHMAP_PROVIDER
         value: fake
+      # Render's servers are behind Cloudflare, which sets this header itself; a visitor can add
+      # anything to X-Forwarded-For
+      - key: DEPTHMAP_CLIENT_IP_HEADER
+        value: CF-Connecting-IP

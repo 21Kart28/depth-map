@@ -1,0 +1,49 @@
+"""How many answers the API takes in ten minutes, per client address and from everyone together.
+
+The count is kept in memory, so a restart clears it and two server processes would each keep
+their own. The daily limit on model use is the one that has to last, and it is in the database.
+"""
+
+import time
+from collections import deque
+from ipaddress import ip_address, ip_network
+from threading import Lock
+
+WINDOW_SECONDS = 600
+
+
+def client_key(host: str) -> str:
+    """The name one client's answers are counted under."""
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return host
+    if address.version == 4:
+        return host
+    # one home connection usually gets a whole /64 network, so its owner could use a new
+    # address for every request
+    return str(ip_network((address, 64), strict=False))
+
+
+class RateLimiter:
+    """Lets an answer in while its client and everyone together are under their limits."""
+
+    def __init__(self, per_client: int, total: int, clock=time.monotonic):
+        self.per_client = per_client
+        self.total = total
+        self._clock = clock
+        self._recent = deque()
+        # two requests in two worker threads could both take the last free place
+        self._lock = Lock()
+
+    def allow(self, client: str) -> bool:
+        with self._lock:
+            now = self._clock()
+            while self._recent and now - self._recent[0][0] >= WINDOW_SECONDS:
+                self._recent.popleft()
+            mine = sum(1 for _, who in self._recent if who == client)
+            if mine >= self.per_client or len(self._recent) >= self.total:
+                # a refused answer is not counted, so trying again does not make the wait longer
+                return False
+            self._recent.append((now, client))
+            return True

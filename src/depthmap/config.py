@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     # the web addresses a browser may call the API from, comma separated; the default is the
     # Vite dev server
     cors_origins: str = "http://localhost:5173"
+    # answers POST /entries takes in ten minutes, from one client address and from everyone
+    rate_limit_client: int = 30
+    rate_limit_total: int = 100
+    # the header the host's proxy puts the visitor's address in; None means the address that
+    # connected. Only name a header the proxy overwrites: a client can send any other itself
+    client_ip_header: str | None = None
+    # answers a day that may reach a paid service; None means 200 when one is in use and no
+    # limit when everything runs offline
+    daily_model_answers: int | None = Field(default=None, ge=1)
     # opens GET /admin/stats; without one the route answers 404
     admin_token: SecretStr | None = None
 
@@ -58,4 +67,7 @@ class Settings(BaseSettings):
             self.provider = "anthropic" if self.anthropic_api_key else "fake"
         if self.risk_classifier is None:
             self.risk_classifier = self.provider == "anthropic"
+        paid = self.provider != "fake" or self.embedding_provider != "fake"
+        if self.daily_model_answers is None and paid:
+            self.daily_model_answers = 200
         return self

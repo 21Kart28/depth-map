@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC
+from threading import Lock
 from typing import Protocol
 
 from depthmap.config import Settings
@@ -25,6 +26,8 @@ class Repository(Protocol):
     list_actions() returns one client's theme actions in the order they were added.
     usage() counts clients and entries, and usage_by_day() splits them by UTC day, oldest
     first, with feedback. Both leave out the smoke script's own.
+    claim_model_answer() counts one answer against a day's limit and returns False once the
+    limit is used up.
     ping() raises if the database cannot be reached.
     """
 
@@ -48,6 +51,8 @@ class Repository(Protocol):
 
     def usage_by_day(self) -> list[DayCounts]: ...
 
+    def claim_model_answer(self, day: str, limit: int) -> bool: ...
+
     def ping(self) -> None: ...
 
 
@@ -57,6 +62,8 @@ class InMemoryRepository:
         self._embeddings = {}
         self._actions = []
         self._feedback = []
+        self._model_use = defaultdict(int)
+        self._model_use_lock = Lock()
 
     def add(self, entry: Entry, embedding: list[float] | None = None) -> Entry:
         self._entries.append(entry)
@@ -116,6 +123,13 @@ class InMemoryRepository:
             )
             for day in sorted({*clients, *notes})
         ]
+
+    def claim_model_answer(self, day: str, limit: int) -> bool:
+        with self._model_use_lock:
+            if self._model_use[day] >= limit:
+                return False
+            self._model_use[day] += 1
+            return True
 
     def ping(self) -> None:
         pass

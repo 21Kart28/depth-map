@@ -32,7 +32,7 @@ def test_each_migration_runs_once(postgres_url):
     PostgresRepository(postgres_url).list()
     with psycopg.connect(postgres_url) as db:
         names = [row[0] for row in db.execute("SELECT name FROM schema_migrations")]
-    assert names == ["0001_initial.sql", "0002_feedback.sql"]
+    assert names == ["0001_initial.sql", "0002_feedback.sql", "0003_model_use.sql"]
 
 
 def test_times_come_back_in_utc_whatever_the_session_zone(postgres_url, monkeypatch):

@@ -13,6 +13,7 @@ from depthmap import __version__
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError, problem_text
 from depthmap.config import Settings
 from depthmap.docs import add_docs_page
+from depthmap.limits import WINDOW_SECONDS, RateLimiter, client_key
 from depthmap.map import MapResponse, ThemeAction, ThemeActionRequest, compute
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
@@ -28,7 +29,7 @@ from depthmap.models import (
     QuestionV2,
     Usage,
 )
-from depthmap.pipeline import Pipeline
+from depthmap.pipeline import DailyLimitReached, Pipeline
 from depthmap.providers import (
     EmbeddingProvider,
     LLMProvider,
@@ -52,11 +53,14 @@ DESCRIPTION = (
 
 NOT_FOUND = {404: {"model": ErrorResponse}}
 ANALYSIS_FAILED = {502: {"model": ErrorResponse}}
+OVER_A_LIMIT = {429: {"model": ErrorResponse}}
 TOKEN_NEEDED = {401: {"model": ErrorResponse}} | NOT_FOUND
 
 
-def error_response(status_code: int, error: str, detail: str) -> JSONResponse:
-    return JSONResponse({"error": error, "detail": detail}, status_code=status_code)
+def error_response(
+    status_code: int, error: str, detail: str, headers: dict[str, str] | None = None
+) -> JSONResponse:
+    return JSONResponse({"error": error, "detail": detail}, status_code, headers)
 
 
 def create_app(
@@ -76,6 +80,7 @@ def create_app(
         embedder = get_embedding_provider(settings)
     bank = load_bank(settings.question_bank)
     pipeline = Pipeline(settings, provider, embedder, repo)
+    limiter = RateLimiter(settings.rate_limit_client, settings.rate_limit_total)
 
     app = FastAPI(
         title="Depth Map API", version=__version__, description=DESCRIPTION, docs_url=None
@@ -91,7 +96,7 @@ def create_app(
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, error: StarletteHTTPException):
         name = HTTPStatus(error.status_code).phrase.lower().replace(" ", "_")
-        return error_response(error.status_code, name, error.detail)
+        return error_response(error.status_code, name, error.detail, error.headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, error: RequestValidationError):
@@ -118,6 +123,11 @@ def create_app(
     async def analysis_validation_error(request: Request, error: AnalysisValidationError):
         logger.error("analysis was rejected twice: %s", error)
         return error_response(502, "analysis_validation_error", str(error))
+
+    @app.exception_handler(DailyLimitReached)
+    async def daily_limit_reached(request: Request, error: DailyLimitReached):
+        logger.warning("%s", error)
+        return error_response(429, "daily_limit_reached", str(error))
 
     @app.exception_handler(OldSchemaError)
     async def old_schema(request: Request, error: OldSchemaError):
@@ -181,11 +191,21 @@ def create_app(
             raise HTTPException(404, "question not found")
         return question
 
-    @app.post("/entries", status_code=201, responses=NOT_FOUND | ANALYSIS_FAILED)
-    def create_entry(body: CreateEntryRequest) -> Entry | SafeResponse:
+    @app.post("/entries", status_code=201, responses=NOT_FOUND | ANALYSIS_FAILED | OVER_A_LIMIT)
+    def create_entry(body: CreateEntryRequest, request: Request) -> Entry | SafeResponse:
         question = bank.get(body.question_id)
         if question is None:
             raise HTTPException(404, "question not found")
+        host = request.client.host
+        if settings.client_ip_header:
+            host = request.headers.get(settings.client_ip_header, host)
+        # someone the phrase lists flag gets the crisis lines however many answers came before
+        if not limiter.allow(client_key(host)) and not pipeline.phrase_lists_flag(body.response):
+            raise HTTPException(
+                429,
+                "too many answers, try again in 10 minutes",
+                {"Retry-After": str(WINDOW_SECONDS)},
+            )
         reply = pipeline.submit(question, body.response, body.client_id, body.client_emotion)
         if isinstance(reply, Entry):
             logger.info("stored entry %s for question %s", reply.id, question.id)
