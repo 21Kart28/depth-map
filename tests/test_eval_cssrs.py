@@ -5,7 +5,7 @@ import pytest
 
 pytest.importorskip("sklearn")
 
-from cssrs import LABELS, load, main, part, split
+from cssrs import LABELS, load, main, parse_posts, part, split
 
 POSTS = ["The kettle is purple.", "We painted a fence, didn't we?"]
 USERS = [f"person-{number}" for number in range(60)]
@@ -27,6 +27,11 @@ def test_load_joins_the_posts_of_a_user(tmp_path):
     assert load(path) == [("person-1", "\n".join(POSTS), "Ideation"), ("person-2", "", "Attempt")]
 
 
+@pytest.mark.parametrize("cell", ["['One.', 'The ket", """['One.', "The ket"""])
+def test_cut_off_posts_are_kept_up_to_the_cut(cell):
+    assert parse_posts(cell) == ["One.", "The ket"]
+
+
 def test_a_user_with_very_long_posts_is_read(tmp_path):
     path = write(tmp_path, [("person-1", str(["word " * 50_000]), "Attempt")])
     assert len(load(path)[0][1]) == 250_000
@@ -34,8 +39,8 @@ def test_a_user_with_very_long_posts_is_read(tmp_path):
 
 @pytest.mark.parametrize(
     "cell",
-    ["['The kettle is", "kettle", "'The kettle is purple'", "[kettle]"],
-    ids=["cut off", "bare word", "one string", "word in a list"],
+    ["kettle", "'The kettle is purple'", "[kettle]"],
+    ids=["bare word", "one string", "word in a list"],
 )
 def test_bad_post_names_the_row_and_not_the_text(tmp_path, cell):
     path = write(tmp_path, [("person-1", str(POSTS), "Attempt"), ("person-2", cell, "Attempt")])

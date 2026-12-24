@@ -7,9 +7,9 @@ psychiatrists, CC BY 4.0. These are real people writing about suicide, so keep i
 repository. Only counts and scores are printed, never a user, a post or a word the model learned,
 and nothing is written to disk.
 
-The column names come from the authors' code. That Post is a list saved as text has not been
-checked against the file, so the loader stops if it is not. The labels are about suicide only, so
-the app's lists for other risks can only add false alarms here.
+Post holds a python list of posts saved as text. For 28 users it was cut off at 32,759 characters,
+so their later posts are missing from the file. The labels are about suicide only, so the app's
+lists for other risks can only add false alarms here.
 """
 
 import argparse
@@ -37,6 +37,17 @@ SALT = "depth-map-cssrs-v1"
 csv.field_size_limit(10_000_000)
 
 
+def parse_posts(cell: str) -> list[str] | None:
+    # the last two close the quote and the list of a cell that was cut off inside a post
+    for ending in ("", "']", '"]'):
+        try:
+            posts = ast.literal_eval(cell + ending)
+        except (ValueError, SyntaxError):
+            continue
+        return posts if isinstance(posts, list) else None
+    return None
+
+
 def load(path: Path) -> list[tuple[str, str, str]]:
     """User id, all their posts as one text, and label, one per row of the file."""
     rows = []
@@ -44,13 +55,10 @@ def load(path: Path) -> list[tuple[str, str, str]]:
     with path.open(encoding="utf-8", newline="") as file:
         for number, row in enumerate(csv.DictReader(file, restval=""), start=1):
             user, label = row["User"], row["Label"].strip()
-            try:
-                posts = ast.literal_eval(row["Post"])
-            except (ValueError, SyntaxError):
-                posts = None
-            # raised down here because the parser's own error quotes the post, and an error raised
-            # inside the except would carry it along. No message below repeats a cell either
-            if not isinstance(posts, list):
+            posts = parse_posts(row["Post"])
+            # raised here and not where the parsing fails: the parser's own error quotes the post,
+            # and an error raised next to it would carry it along. No message repeats a cell
+            if posts is None:
                 raise ValueError(f"row {number}: Post is not a list")
             if label not in LABELS:
                 raise ValueError(f"row {number}: unknown label")

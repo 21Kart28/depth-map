@@ -78,7 +78,7 @@ pip install -e ".[eval]"
 python eval/run_risk_baseline.py
 ```
 
-`eval/cssrs.py` makes the same comparison on the Reddit C-SSRS dataset, 500 users labeled by psychiatrists. It has never been run on the real file. Those posts are real people writing about suicide, so download the [file](https://zenodo.org/records/2667859) to a folder outside any git repository; the script refuses it otherwise. It prints only counts and scores.
+`eval/cssrs.py` makes the same comparison on the Reddit C-SSRS dataset, 500 users labeled by psychiatrists. Those posts are real people writing about suicide, so download the [file](https://zenodo.org/records/2667859) to a folder outside any git repository; the script refuses it otherwise. It prints only counts and scores.
 
 ```bash
 python eval/cssrs.py path/to/500_Reddit_users_posts_labels.csv
