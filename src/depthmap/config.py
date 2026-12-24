@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -19,7 +20,9 @@ class Settings(BaseSettings):
     # never picked from a key that happens to be set: a hosted service gets entry text, so
     # it has to be asked for by name
     # none looks earlier entries up by shared words; fake makes a crude vector, for tests
-    embedding_provider: Literal["none", "fake", "openai", "voyage"] = "none"
+    embedding_provider: Literal["none", "local", "fake", "openai", "voyage"] = "none"
+    # where scripts/get_model.py puts the files of the local model
+    embedding_folder: Path = Path("models/all-MiniLM-L6-v2")
     # None means the service's default model
     embedding_model: str | None = None
     model: str = "claude-haiku-5-5"
@@ -37,8 +40,8 @@ class Settings(BaseSettings):
     emergency_instructions: str | None = None
     # how many earlier entries the model sees, and how alike they must be; k = 0 turns it off
     retrieval_k: int = Field(default=3, ge=0)
-    # None means 0.08 for shared words, picked by eval/run_retrieval.py, and 0.3 for vectors,
-    # which is a guess
+    # None means 0.08 for shared words and 0.3 for vectors. eval/run_retrieval.py picked both,
+    # the second one for the local model only, so for a hosted one it is a guess
     retrieval_threshold: float | None = None
     # the web addresses a browser may call the API from, comma separated; the default is the
     # Vite dev server
@@ -72,7 +75,7 @@ class Settings(BaseSettings):
             self.risk_classifier = self.provider == "anthropic"
         if self.retrieval_threshold is None:
             self.retrieval_threshold = 0.08 if self.embedding_provider == "none" else 0.3
-        paid = self.provider != "fake" or self.embedding_provider not in ("none", "fake")
+        paid = self.provider != "fake" or self.embedding_provider in ("openai", "voyage")
         if self.daily_model_answers is None and paid:
             self.daily_model_answers = 200
         return self

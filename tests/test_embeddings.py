@@ -8,6 +8,7 @@ from depthmap.config import Settings
 from depthmap.providers import (
     FakeEmbeddingProvider,
     HTTPEmbeddingProvider,
+    LocalEmbeddingProvider,
     ProviderError,
     get_embedding_provider,
 )
@@ -66,6 +67,33 @@ def test_words_outside_english_are_counted_whole():
     # split at the accents, "café naïve" would count as three words
     (vector,) = FakeEmbeddingProvider().embed(["café naïve"])
     assert sum(vector) == 2.0
+
+
+def test_local_model_without_its_files_says_how_to_get_them(tmp_path):
+    settings = Settings(_env_file=None, embedding_provider="local", embedding_folder=tmp_path)
+    with pytest.raises(ValueError, match="get_model.py"):
+        get_embedding_provider(settings)
+
+
+@pytest.fixture(scope="module")
+def local_model():
+    folder = Settings(_env_file=None).embedding_folder
+    if not folder.exists():
+        pytest.skip("no local model, see scripts/get_model.py")
+    return LocalEmbeddingProvider(folder)
+
+
+def test_local_model_compares_meaning_and_not_words(local_model):
+    sad, unhappy, hiking = local_model.embed(["I felt so sad.", "She was unhappy.", HIKING])
+    assert len(sad) == 384
+    # the two share no word at all
+    assert cosine(sad, unhappy) > cosine(sad, hiking)
+
+
+def test_local_model_reads_the_beginning_of_a_long_text(local_model):
+    start = "We went hiking. " * 100
+    short, long = local_model.embed([start, start + "The lease is late. " * 200])
+    assert short == long
 
 
 def http_provider(handler, service="openai", **options):

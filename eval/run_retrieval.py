@@ -3,7 +3,8 @@
     python eval/run_retrieval.py              the development people, for choosing
     python eval/run_retrieval.py --held-out   also the held-out people, with what was chosen
 
-Offline. The answers and labels are made up, so the numbers say nothing about real entries.
+Offline. The local model is scored only when scripts/get_model.py has been run. The answers and
+labels are made up, so the numbers say nothing about real entries.
 Thresholds are picked on the development people and used unchanged on the held-out ones.
 """
 
@@ -14,7 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
-from depthmap.providers import FakeEmbeddingProvider
+from depthmap.config import Settings
+from depthmap.providers import FakeEmbeddingProvider, get_embedding_provider
 from depthmap.retrieval import vector_scores, word_scores
 
 CASES = Path(__file__).with_name("retrieval.json")
@@ -38,15 +40,32 @@ def hash_scores(query: str, texts: list[str]) -> list[float]:
     return vector_scores(vector, vectors)
 
 
+def local_model_scores():
+    """The scoring method of the local model, which keeps every vector it has made."""
+    embedder = get_embedding_provider(Settings(_env_file=None, embedding_provider="local"))
+    made = {}
+
+    def scores(query: str, texts: list[str]) -> list[float]:
+        for text in (query, *texts):
+            if text not in made:
+                (made[text],) = embedder.embed([text])
+        return vector_scores(made[query], [made[text] for text in texts])
+
+    return scores
+
+
 def newest_first(query: str, texts: list[str]) -> list[float]:
     # the texts come newest first, and equal scores keep their order
     return [0.0] * len(texts)
 
 
+WORDS = "shared words, rare ones count more (TF-IDF)"
+MODEL = "meaning, small local model (MiniLM)"
+NEWEST = f"the {K} newest"
 METHODS = {
-    "shared words, rare ones count more (TF-IDF)": word_scores,
+    WORDS: word_scores,
     "shared words, hashed into 64 counts": hash_scores,
-    f"the {K} newest": newest_first,
+    NEWEST: newest_first,
 }
 
 
@@ -139,6 +158,13 @@ def report(title: str, lookups: list[Lookup], thresholds: dict[str, float]) -> N
         above = [mine - luck for mine, luck in zip(recalls, chance, strict=True)]
         print(f"| {name} | {cell(recalls, some)} | {cell(above, some)} | {cell(ranks, some)} |")
     print(f"| {K} at random, on average | {np.mean(chance):.2f} | | |\n")
+    if MODEL in METHODS:
+        gains = [
+            recall(shown(lookup, MODEL), lookup.relevant)
+            - recall(shown(lookup, WORDS), lookup.relevant)
+            for lookup in some
+        ]
+        print(f"recall@{K} of the local model minus shared words: {cell(gains, some)}\n")
 
     print(
         f"| with a threshold | recall@{K} | shown and relevant | nothing relevant, stayed quiet |"
@@ -161,9 +187,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--held-out", action="store_true")
     args = parser.parse_args()
+    if Settings(_env_file=None).embedding_folder.exists():
+        METHODS[MODEL] = local_model_scores()
     cases = json.loads(CASES.read_text(encoding="utf-8"))
     dev = look_up(cases["dev"])
-    thresholds = {name: pick_threshold(dev, name) for name in METHODS if name != f"the {K} newest"}
+    thresholds = {name: pick_threshold(dev, name) for name in METHODS if name != NEWEST}
     report("Development people", dev, thresholds)
     if args.held_out:
         report("Held-out people", look_up(cases["held_out"]), thresholds)

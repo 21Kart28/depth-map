@@ -21,6 +21,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
+# for DEPTHMAP_EMBEDDING_PROVIDER=local
+local = ["onnxruntime", "tokenizers>=1.0"]
 # for eval/run_risk_baseline.py and eval/cssrs.py; 1.10 is the first with the alpha they use
 eval = ["scikit-learn>=1.10; python_version >= '3.12'"]
 
