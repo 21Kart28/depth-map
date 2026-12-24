@@ -20,6 +20,10 @@ def client_key(host: str) -> str:
         return host
     if address.version == 4:
         return host
+    # a server that takes both kinds writes an IPv4 visitor as ::ffff:203.0.113.7, and the /64
+    # of that is the same for every IPv4 address there is
+    if address.ipv4_mapped:
+        return str(address.ipv4_mapped)
     # one home connection usually gets a whole /64 network, so its owner could use a new
     # address for every request
     return str(ip_network((address, 64), strict=False))

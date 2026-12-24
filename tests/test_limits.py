@@ -68,6 +68,7 @@ def test_addresses_in_one_ipv6_network_are_one_client():
     assert client_key("2001:db8:1:2::1") == client_key("2001:db8:1:2:ffff::9")
     assert client_key("2001:db8:1:2::1") != client_key("2001:db8:1:3::1")
     assert client_key("203.0.113.7") == "203.0.113.7"
+    assert client_key("::ffff:203.0.113.7") == "203.0.113.7"
     assert client_key("not an address") == "not an address"
 
 
