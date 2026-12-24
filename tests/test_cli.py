@@ -150,3 +150,16 @@ def test_map_flag_prints_recurring_themes(run, stored):
 
 def test_map_flag_without_themes(run):
     assert "No theme has come back" in run([], "--map")
+
+
+def test_ask_prints_the_answer_and_its_entries(run):
+    run([ANSWER, "q"])
+    out = run([], "--ask", "What did I do about the landlord?")
+    assert ANSWER in out
+    assert "988" in run([], "--ask", "I've been thinking about killing myself.")
+
+
+def test_ask_without_a_usable_reply_stops_with_a_message(run):
+    run([ANSWER, "q"])
+    with pytest.raises(SystemExit, match="no usable answer"):
+        run([], "--ask", "What happened?", provider=FakeProvider(raw="not json"))
