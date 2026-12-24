@@ -85,65 +85,67 @@ export function App() {
 
   return (
     <main>
-      <header>
-        <h1>Depth Map</h1>
-        <p>
-          Answer one question about something specific. The reply names the themes it found, and
-          the ones that keep coming back over a couple of weeks show up in the Map.
-        </p>
-      </header>
-      <section aria-label="Question and reply" className="ask" ref={askSection} tabIndex={-1}>
-        {question && !reply && (
-          <form onSubmit={submit}>
-            <div>
-              {question.framing && <p>{question.framing}</p>}
-              <label htmlFor="answer">{question.text}</label>
-            </div>
-            <div>
-              <textarea
-                id="answer"
-                rows={7}
-                maxLength={5000}
-                value={answer}
-                onChange={(event) => setAnswer(event.target.value)}
-              />
-              <button type="submit" disabled={busy || !answer.trim()}>
-                Send
-              </button>
-            </div>
-          </form>
-        )}
-        {question && reply && !isSafeResponse(reply) && (
-          <div className="answered">
-            <div>
-              <h2>{question.text}</h2>
-              <blockquote>{answer}</blockquote>
-            </div>
-            <div>
-              <AnalysisView analysis={reply.analysis} />
-              {nextButton}
-            </div>
-          </div>
-        )}
-        {reply && isSafeResponse(reply) && (
-          <>
-            <SafeReply reply={reply} />
-            {nextButton}
-          </>
-        )}
-        {busy && <Waiting />}
-        {error && (
-          <p role="alert" className="panel">
-            {error}
+      <div className="chart">
+        <header>
+          <h1>Depth Map</h1>
+          <p>
+            Answer one question about something specific. The reply names the themes it found, and
+            the ones that keep coming back over a couple of weeks show up in the Map.
           </p>
-        )}
-        {error && !question && (
-          <button type="button" onClick={nextQuestion}>
-            Try again
-          </button>
-        )}
-        <Notice />
-      </section>
+        </header>
+        <section aria-label="Question and reply" className="ask" ref={askSection} tabIndex={-1}>
+          {question && !reply && (
+            <form onSubmit={submit}>
+              <div>
+                {question.framing && <p>{question.framing}</p>}
+                <label htmlFor="answer">{question.text}</label>
+              </div>
+              <div>
+                <textarea
+                  id="answer"
+                  rows={7}
+                  maxLength={5000}
+                  value={answer}
+                  onChange={(event) => setAnswer(event.target.value)}
+                />
+                <button type="submit" disabled={busy || !answer.trim()}>
+                  Send
+                </button>
+              </div>
+            </form>
+          )}
+          {question && reply && !isSafeResponse(reply) && (
+            <div className="answered">
+              <div>
+                <h2>{question.text}</h2>
+                <blockquote>{answer}</blockquote>
+              </div>
+              <div>
+                <AnalysisView analysis={reply.analysis} />
+                {nextButton}
+              </div>
+            </div>
+          )}
+          {reply && isSafeResponse(reply) && (
+            <>
+              <SafeReply reply={reply} />
+              {nextButton}
+            </>
+          )}
+          {busy && <Waiting />}
+          {error && (
+            <p role="alert" className="panel">
+              {error}
+            </p>
+          )}
+          {error && !question && (
+            <button type="button" onClick={nextQuestion}>
+              Try again
+            </button>
+          )}
+          <Notice />
+        </section>
+      </div>
       <MapView map={map} />
       <footer>
         <FeedbackForm clientId={clientId} />
