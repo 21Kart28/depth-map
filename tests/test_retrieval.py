@@ -46,6 +46,10 @@ def test_a_rare_shared_word_counts_more_than_a_common_one():
     assert lease > 2 * dog
 
 
+def test_a_curly_apostrophe_is_the_same_word():
+    assert word_scores("I didn't", ["I didn’t"]) == pytest.approx([1.0])
+
+
 def test_texts_without_shared_words_or_any_words_score_zero():
     assert word_scores("landlord", ["dinner", "", "?!"]) == [0.0, 0.0, 0.0]
     assert word_scores("?!", ["dinner"]) == [0.0]

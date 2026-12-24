@@ -4,6 +4,7 @@ import pytest
 from run_retrieval import (
     CASES,
     Lookup,
+    count_scores,
     interval,
     pick_threshold,
     random_recall,
@@ -18,13 +19,18 @@ DATA = json.loads(CASES.read_text(encoding="utf-8"))
 
 
 def lookup(ranked, relevant=(), situation="s"):
-    return Lookup(situation, set(relevant), len(ranked), {"m": ranked})
+    return Lookup("p", situation, set(relevant), len(ranked), {"m": ranked})
 
 
 def test_recall_and_reciprocal_rank():
     assert recall(["a", "x", "b"], {"a", "b", "c", "d"}) == 0.5
     assert reciprocal_rank(["x", "a", "b"], {"a", "b"}) == 0.5
     assert reciprocal_rank(["x"], {"a"}) == 0.0
+
+
+def test_counts_without_weights():
+    # (1, 1) against (1, 1) and against (2, 0): 2 / (sqrt 2 * 2) = 0.707
+    assert count_scores("a b", ["b a", "a a"]) == pytest.approx([1.0, 0.7071], abs=1e-4)
 
 
 def test_random_recall():

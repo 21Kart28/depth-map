@@ -34,7 +34,9 @@ def word_scores(query: str, texts: list[str]) -> list[float]:
 
     This is the cosine similarity of TF-IDF weights, and rare means in few of these texts.
     """
-    counts = [Counter(re.findall(r"[\w']+", text.lower())) for text in [query, *texts]]
+    # phones type a curly apostrophe, which would cut "didn’t" into two words
+    plain = [text.lower().replace("’", "'") for text in [query, *texts]]
+    counts = [Counter(re.findall(r"[\w']+", text)) for text in plain]
     having = Counter(word for count in counts for word in count)
     # only the words a text has are kept: one long row per text with a place for every word
     # would let a few hundred odd answers fill the server's memory
@@ -56,8 +58,7 @@ def word_scores(query: str, texts: list[str]) -> list[float]:
 def best(entries: list[Entry], scores: list[float], k: int, threshold: float) -> list[Scored]:
     """The k entries with the highest scores, best first, without any under threshold.
 
-    An empty list is a normal answer: a first entry has nothing to compare with, and an entry
-    unlike every earlier one should get no context rather than the least bad match.
+    An empty list is a normal answer: a first entry has nothing to compare with.
     """
     # a stable sort keeps equal scores in the order they came in, which is newest first
     scored = [Scored(entry, score) for entry, score in zip(entries, scores, strict=True)]

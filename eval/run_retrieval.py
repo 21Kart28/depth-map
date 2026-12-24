@@ -10,6 +10,8 @@ Thresholds are picked on the development people and used unchanged on the held-o
 
 import argparse
 import json
+import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,11 +30,20 @@ DRAWS = 10_000
 class Lookup:
     """One answer looked up against the same person's earlier ones."""
 
+    person: str
     situation: str
     relevant: set[str]
     earlier: int
     # method name -> (score, id) of every earlier answer, best first
     ranked: dict[str, list[tuple[float, str]]]
+
+
+def count_scores(query: str, texts: list[str]) -> list[float]:
+    """Shared words with every word counting the same, to see what weighting rare ones adds."""
+    counts = [Counter(re.findall(r"[\w']+", text.lower())) for text in [query, *texts]]
+    words = sorted(set().union(*counts))
+    vector, *vectors = [[count[word] for word in words] for count in counts]
+    return vector_scores(vector, vectors)
 
 
 def hash_scores(query: str, texts: list[str]) -> list[float]:
@@ -64,6 +75,7 @@ MODEL = "meaning, small local model (MiniLM)"
 NEWEST = f"the {K} newest"
 METHODS = {
     WORDS: word_scores,
+    "shared words, all counting the same": count_scores,
     "shared words, hashed into 64 counts": hash_scores,
     NEWEST: newest_first,
 }
@@ -71,7 +83,7 @@ METHODS = {
 
 def look_up(people: dict[str, list[dict]]) -> list[Lookup]:
     lookups = []
-    for answers in people.values():
+    for person, answers in people.items():
         for number, case in enumerate(answers):
             if "relevant" not in case:
                 continue
@@ -84,7 +96,7 @@ def look_up(people: dict[str, list[dict]]) -> list[Lookup]:
                 ranked[name] = sorted(pairs, key=lambda pair: -pair[0])
             # answers about one situation share its first answer, so that one names it
             situation = min(case["relevant"], default=case["id"])
-            lookups.append(Lookup(situation, set(case["relevant"]), number, ranked))
+            lookups.append(Lookup(person, situation, set(case["relevant"]), number, ranked))
     return lookups
 
 
@@ -108,8 +120,8 @@ def random_recall(earlier: int) -> float:
 def pick_threshold(lookups: list[Lookup], method: str) -> float:
     """The highest cut-off that keeps at least 90% of the recall the method has without one.
 
-    F1 would pick a cut-off that shows next to nothing, since showing nothing is right for
-    every lookup without a relevant answer.
+    An F1 averaged over the lookups would pick a cut-off that shows next to nothing, since
+    showing nothing is right for every lookup without a relevant answer.
     """
     some = [lookup for lookup in lookups if lookup.relevant]
 
@@ -158,6 +170,20 @@ def report(title: str, lookups: list[Lookup], thresholds: dict[str, float]) -> N
         above = [mine - luck for mine, luck in zip(recalls, chance, strict=True)]
         print(f"| {name} | {cell(recalls, some)} | {cell(above, some)} | {cell(ranks, some)} |")
     print(f"| {K} at random, on average | {np.mean(chance):.2f} | | |\n")
+    for name in (WORDS, MODEL):
+        if name in METHODS:
+            each = {
+                person: np.mean(
+                    [
+                        recall(shown(lookup, name), lookup.relevant)
+                        for lookup in some
+                        if lookup.person == person
+                    ]
+                )
+                for person in sorted({lookup.person for lookup in some})
+            }
+            people = ", ".join(f"{person} {value:.2f}" for person, value in each.items())
+            print(f"recall@{K} for each person, {name}: {people}")
     if MODEL in METHODS:
         gains = [
             recall(shown(lookup, MODEL), lookup.relevant)

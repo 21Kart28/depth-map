@@ -44,7 +44,8 @@ def parse_posts(cell: str) -> list[str] | None:
             posts = ast.literal_eval(cell + ending)
         except (ValueError, SyntaxError):
             continue
-        return posts if isinstance(posts, list) else None
+        is_list = isinstance(posts, list) and all(isinstance(post, str) for post in posts)
+        return posts if is_list else None
     return None
 
 
@@ -52,7 +53,7 @@ def load(path: Path) -> list[tuple[str, str, str]]:
     """User id, all their posts as one text, and label, one per row of the file."""
     rows = []
     seen = set()
-    with path.open(encoding="utf-8", newline="") as file:
+    with path.open(encoding="utf-8-sig", newline="") as file:
         for number, row in enumerate(csv.DictReader(file, restval=""), start=1):
             user, label = row["User"], row["Label"].strip()
             posts = parse_posts(row["Post"])

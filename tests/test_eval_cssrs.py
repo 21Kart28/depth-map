@@ -39,8 +39,8 @@ def test_a_user_with_very_long_posts_is_read(tmp_path):
 
 @pytest.mark.parametrize(
     "cell",
-    ["kettle", "'The kettle is purple'", "[kettle]"],
-    ids=["bare word", "one string", "word in a list"],
+    ["kettle", "'The kettle is purple'", "[kettle]", "['kettle', 7]"],
+    ids=["bare word", "one string", "word in a list", "a number in the list"],
 )
 def test_bad_post_names_the_row_and_not_the_text(tmp_path, cell):
     path = write(tmp_path, [("person-1", str(POSTS), "Attempt"), ("person-2", cell, "Attempt")])

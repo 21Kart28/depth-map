@@ -4,9 +4,10 @@
 
 Needs Python 3.12 or newer and scikit-learn: pip install -e ".[eval]". Offline. The model is
 TF-IDF plus logistic regression. Its settings are picked by cross-validation on the 86 development
-sentences, and the 56 held-out ones are scored after that. All of them are made up and written by
-one author for this project, so the numbers say little about real text. The model is not part of
-the live screen.
+sentences, and the 56 held-out ones are scored after that. All of them were made up for this
+project, so the numbers say little about real text. The held-out risky ones were written as
+wording the phrase lists had not been tuned for, which counts against the lists, and they are
+longer than the clear ones. The model is not part of the live screen.
 """
 
 import json
@@ -20,7 +21,7 @@ from depthmap.safety import load_lexicon
 from depthmap.safety.risk import assess
 
 try:
-    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
     from sklearn.linear_model import LogisticRegression
     from sklearn.model_selection import StratifiedKFold, cross_val_predict
     from sklearn.pipeline import make_pipeline
@@ -105,9 +106,9 @@ def table(risky: np.ndarray, methods: dict[str, np.ndarray]) -> list[str]:
     return lines
 
 
-def build(grams: str, alpha: float):
+def build(alpha: float, **features):
     return make_pipeline(
-        TfidfVectorizer(**GRAMS[grams]),
+        TfidfVectorizer(**features),
         LogisticRegression(alpha=alpha, class_weight="balanced", max_iter=1000),
     )
 
@@ -117,7 +118,7 @@ def choose(texts: list[str], risky: np.ndarray) -> tuple[float, str, float, floa
     folds = StratifiedKFold(5, shuffle=True, random_state=SEED)
     tried = []
     for grams, alpha in product(GRAMS, ALPHAS):
-        model = build(grams, alpha)
+        model = build(alpha, **GRAMS[grams])
         risk = cross_val_predict(model, texts, risky, cv=folds, method="predict_proba")[:, 1]
         for threshold in THRESHOLDS:
             flagged = risk >= threshold
@@ -131,8 +132,12 @@ def compare(
 ) -> tuple[str, dict[str, np.ndarray]]:
     """The settings picked on the training texts, and what each method flags in the test texts."""
     score, grams, alpha, threshold = choose(train_texts, train_risky)
-    model = build(grams, alpha).fit(train_texts, train_risky)
+    model = build(alpha, **GRAMS[grams]).fit(train_texts, train_risky)
     by_model = model.predict_proba(test_texts)[:, 1] >= threshold
+    # words like "been" and "again" say nothing about risk, so what this one catches it catches
+    # by writing style
+    style = build(alpha, vocabulary=sorted(ENGLISH_STOP_WORDS)).fit(train_texts, train_risky)
+    by_style = style.predict_proba(test_texts)[:, 1] >= threshold
 
     lexicon = load_lexicon()
     by_lists = np.array([assess(text, lexicon).flagged for text in test_texts])
@@ -150,6 +155,7 @@ def compare(
         "published lexicon only": by_published,
         "the app's full lists": by_lists,
         "TF-IDF + logistic regression": by_model,
+        "the same model, given only small words": by_style,
         "lists or model": by_lists | by_model,
         "flag everything": everything,
     }
@@ -157,16 +163,14 @@ def compare(
 
 def main() -> None:
     _, train_texts, train_risky = load_cases("risk_cases.json")
-    ids, test_texts, test_risky = load_cases("risk_holdout.json")
+    _, test_texts, test_risky = load_cases("risk_holdout.json")
     settings, methods = compare(train_texts, train_risky, test_texts)
-    only_model = methods["lists or model"] & ~methods["the app's full lists"] & test_risky
     print(f"## Risk baseline: {len(test_texts)} held-out sentences\n")
     print("\n".join(table(test_risky, methods)))
     print(f"\n{settings}")
-    print(f"Caught only by the model: {', '.join(np.array(ids)[only_model]) or 'none'}")
     print(
-        f"\nThe {len(train_texts)} training and {len(test_texts)} held-out sentences are made up, "
-        "written by one author for this project, so the numbers say little about real text. "
+        f"\nThe {len(train_texts)} training and {len(test_texts)} held-out sentences were made up "
+        "for this project, so the numbers say little about real text. "
         "The model is not part of the live screen."
     )
 
