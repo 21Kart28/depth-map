@@ -7,6 +7,7 @@ Know these before you start:
 - There is no login. Anyone with the URL can read every entry by guessing a `client_id`, so type only made-up answers into a deployed copy.
 - `render.yaml` sets `DEPTHMAP_PROVIDER=fake`, the offline provider. With a real `ANTHROPIC_API_KEY` on a public URL, anyone could spend your key.
 - A free web service goes to sleep after 15 minutes without requests. The next request wakes it, which takes about a minute.
+- While the service is awake, Render calls `/health` every few seconds. That route does not open the database, so Neon can sleep in the meantime. The cost is that a deploy with a wrong database URL still shows as healthy: `/health/db` opens the database, and the smoke script calls it.
 - Neon's free plan gives a project 1 GB of space and 100 CU-hours of compute a month. The database stops when nothing uses it and starts again on the next connection, which adds a moment to that request. Neon does not pause or delete a free project for being inactive.
 
 ## Steps

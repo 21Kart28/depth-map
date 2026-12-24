@@ -44,6 +44,9 @@ else:
     check("server answers", False, f"nothing at {BASE}")
 check("GET /health", status == 200 and health["status"] == "ok", health)
 
+status, database = call("GET", "/health/db")
+check("GET /health/db opens the database", status == 200, database)
+
 client = f"smoke-{int(time.time())}"
 status, question = call("GET", f"/questions/next?client_id={client}")
 check("GET /questions/next", status == 200 and "text" in question, question)

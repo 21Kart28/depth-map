@@ -45,8 +45,9 @@ def post_entry(client, question_id="avoid-01", response=ANSWER):
     return client.post("/entries", json={"question_id": question_id, "response": response})
 
 
-def test_health_shape(client):
-    reply = client.get("/health")
+@pytest.mark.parametrize("path", ["/health", "/health/db"])
+def test_health_shape(client, path):
+    reply = client.get(path)
     assert reply.status_code == 200
     assert reply.json() == {"status": "ok", "version": __version__, "provider": "fake"}
 
@@ -362,11 +363,13 @@ def test_merge_without_a_target_is_422(client):
     assert "merge needs into" in reply.json()["detail"]
 
 
-def test_health_fails_when_the_database_cannot_be_opened(settings, tmp_path):
+def test_only_the_database_check_fails_when_the_database_cannot_be_opened(settings, tmp_path):
     # a folder is not a file sqlite can open
     repo = SQLiteRepository(str(tmp_path))
     app = create_app(settings=settings, provider=FakeProvider(), repo=repo)
-    reply = TestClient(app, raise_server_exceptions=False).get("/health")
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.get("/health").status_code == 200
+    reply = client.get("/health/db")
     assert reply.status_code == 500
     assert reply.json()["error"] == "internal_error"
 

@@ -26,7 +26,7 @@ docker compose up --build
 python scripts/smoke.py
 ```
 
-The API is then at `http://localhost:8000`. The smoke script checks it end to end: health, the next question, one clear and one flagged answer, the entry list and the Map. It uses only the standard library and takes another base URL as its argument. The container reads every setting from environment variables; `.env.example` lists them all. It uses the offline provider unless `ANTHROPIC_API_KEY` is set in the shell that runs `docker compose`. `DEPLOY.md` has the steps to put the same image on Render.
+The API is then at `http://localhost:8000`. The smoke script checks it end to end: health, the database, the next question, one clear and one flagged answer, the entry list and the Map. It uses only the standard library and takes another base URL as its argument. The container reads every setting from environment variables; `.env.example` lists them all. It uses the offline provider unless `ANTHROPIC_API_KEY` is set in the shell that runs `docker compose`. `DEPLOY.md` has the steps to put the same image on Render.
 
 The web app in `web/` (React, TypeScript, Vite) shows one question, sends the answer, and shows the analysis or the fixed reply, then the Map. With the API running and Node installed (CI uses Node 24):
 

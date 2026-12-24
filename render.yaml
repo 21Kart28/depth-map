@@ -7,6 +7,7 @@ services:
     plan: free
     # the Neon project is in AWS us-west-2, so every query stays in one region
     region: oregon
+    # the route that does not open the database, so Neon can sleep while this service is awake
     healthCheckPath: /health
     envVars:
       # holds the database password, so Render asks for it instead of reading it from here

@@ -162,7 +162,7 @@ class CreateEntryRequest(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    """Body of GET /health."""
+    """Body of GET /health and GET /health/db."""
 
     status: str
     version: str
