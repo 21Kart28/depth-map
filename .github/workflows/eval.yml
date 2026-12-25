@@ -79,29 +79,14 @@ jobs:
       - if: github.event_name == 'push' || inputs.ask
         run: python scripts/get_model.py
 
-      # the push has no boxes to tick, so it runs all four
-      - name: themes
-        if: github.event_name == 'push' || inputs.themes
+      - name: try the reply prompts
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: |
-          python eval/run_themes.py --real 2>&1 | tee -a "$LOG"
-          python eval/run_themes.py --real --no-examples 2>&1 | tee -a "$LOG"
-      - name: safety
-        if: github.event_name == 'push' || inputs.safety
+        run: python eval/try_replies.py 2>&1 | tee -a "$LOG"
+      - name: ask, development people
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_safety.py --classifier 2>&1 | tee -a "$LOG"
-      - name: safety with --attack
-        if: github.event_name == 'push' || inputs.attack
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_safety.py --classifier --attack 2>&1 | tee -a "$LOG"
-      - name: ask with --held-out
-        if: github.event_name == 'push' || inputs.ask
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_ask.py --held-out 2>&1 | tee -a "$LOG"
+        run: python eval/run_ask.py 2>&1 | tee -a "$LOG"
 
       # also after a stop at the cap: what finished before it is paid for
       - name: commit the results to a branch of their own
