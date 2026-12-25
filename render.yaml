@@ -17,7 +17,7 @@ services:
       # here, because the next sync writes this value over one set in the dashboard
       - key: DEPTHMAP_PROVIDER
         value: fake
-      # only accounts made with this code reach the provider above. Render makes the code up, so
+      # only people who give this code reach the provider above. Render makes the code up, so
       # there is no moment when everyone can spend the key; read it on the Environment page
       - key: DEPTHMAP_INVITE_CODE
         generateValue: true

@@ -233,15 +233,47 @@ test("the forms work with password managers, and say there is no reset", async (
   expect(account.getByLabelText("Invite code").closest("details")!.open).toBe(false);
 });
 
-test("an invite code is sent when there is one, and a wrong one is explained", async () => {
-  const server = fakeServer({ "POST /accounts": () => refuse(403, "wrong_invite_code") });
+async function sendCode(code: string) {
+  fireEvent.change(await screen.findByLabelText("Invite code"), { target: { value: code } });
+  fireEvent.submit(screen.getByLabelText("Invite code").closest("form")!);
+}
+
+test("an invite code works without an account, and the page then says who reads the answers", async () => {
+  const server = fakeServer();
   render(<App />);
-  const submit = await fill("Account", "kart", PASSWORD);
-  fireEvent.change(screen.getByLabelText("Invite code"), { target: { value: "abc" } });
-  submit(0);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/invite code is not right/);
-  expect(server.body("POST /accounts").invite_code).toBe("abc");
-  expect(screen.getByDisplayValue("kart")).toBeTruthy();
+  await sendCode("abc");
+  expect(await screen.findByText(/Your answer is sent to Anthropic/)).toBeTruthy();
+  expect(screen.getByText("An AI model writes the replies to your answers.")).toBeTruthy();
+  expect(screen.queryByLabelText("Invite code")).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Account");
+  expect(server.log()).toContain("POST /me/invite token-1");
+  expect(server.body("POST /me/invite")).toEqual({ invite_code: "abc" });
+});
+
+test("a guest who has answered stays the same guest with a code", async () => {
+  const server = fakeServer();
+  render(<App />);
+  await send();
+  await screen.findByText(ENTRY.analysis.reflection);
+  await sendCode("abc");
+  await screen.findByText(/Your answer is sent to Anthropic/);
+  expect(server.log().filter((line) => line.startsWith("POST /guests"))).toHaveLength(1);
+});
+
+test("a wrong code is explained and stays in the box", async () => {
+  fakeServer({ "POST /me/invite": () => refuse(403, "wrong_invite_code") });
+  render(<App />);
+  await sendCode("abc");
+  expect((await screen.findByRole("alert")).textContent).toBe("That invite code is not right.");
+  expect(screen.getByDisplayValue("abc")).toBeTruthy();
+});
+
+test("a right code on a site without a model says so", async () => {
+  const offline = { username: null, answers: 0, provider: "fake" };
+  fakeServer({ "POST /me/invite": () => Response.json(offline) });
+  render(<App />);
+  await sendCode("abc");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/no AI model is turned on/);
 });
 
 test.each([

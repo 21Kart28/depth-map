@@ -41,17 +41,17 @@ The page in `web/` is built once and served as static files. `web/vercel.json` t
 
 ## Turn on the real model
 
-People you give the invite code to get the Anthropic model. Guests, and accounts made without the code, stay on the keyword program. If you choose so in step 4, the model also checks their answers for danger, and only that.
+People you give the invite code to get the Anthropic model. They do not need an account for it. Everyone else stays on the keyword program. If you choose so in step 4, the model also checks their answers for danger, and only that.
 
 1. Set a limit at Anthropic first. This one is outside the app's code, so it holds even when the code has a bug: open [Spend limits](https://platform.claude.com/spending/spend-limits) in the Claude Console and set a **Monthly spend limit**, for example $5. [Anthropic's page on limits](https://platform.claude.com/docs/en/api/rate-limits) shows the steps.
 2. Make an API key in the Console. On Render open `depthmap-api`, then **Environment**, and add it as `ANTHROPIC_API_KEY`.
 3. On the same page, look at `DEPTHMAP_INVITE_CODE`. Render made it up from `render.yaml`. If it is missing or empty, stop and add one, because without a code everyone gets the real model. `python -c "import secrets; print(secrets.token_urlsafe(16))"` prints one.
 4. In `render.yaml` change the value of `DEPTHMAP_PROVIDER` to `anthropic` and, if you want another budget than $5, the value of `DEPTHMAP_MONTHLY_BUDGET`. If people you do not know can open the site, also change `DEPTHMAP_CHECK_EVERYONE` to `"true"`: the phrase lists alone missed 20 of 60 sentences that say danger plainly. The page then tells guests that Anthropic reads their answers for this. Commit and push. Do this in the file: [the next sync overwrites](https://render.com/docs/infrastructure-as-code) a change made only in the dashboard.
 5. When Render shows **Live**, run `python scripts/smoke.py` with your URL. The last line has to say `fake provider`, which is what a visitor without the code gets, and `risk check: anthropic` if you turned that on. If it says `anthropic provider`, set `DEPTHMAP_PROVIDER` back to `fake` and `DEPTHMAP_CHECK_EVERYONE` to `"false"`, and check step 3.
-6. On the page, make an account with the code and answer a question. The page then says that answers go to Anthropic. Check that "What is stored" is still true.
+6. On the page, open **I have an invite code** under Account, enter it and answer a question. The page then says that answers go to Anthropic. Check that "What is stored" is still true.
 7. Send the code to the people you invite. Send it as text, never in a link.
 
-A new code locks nobody out: accounts made with the old one keep the real model. To change one account, run this in Neon's **SQL Editor** with `true` or `false`:
+A new code locks nobody out: people who gave the old one keep the real model. To change one account, run this in Neon's **SQL Editor** with `true` or `false`. For all guests at once, end it with `WHERE username IS NULL`:
 
 ```sql
 UPDATE people SET invited = false WHERE username = 'their-name';

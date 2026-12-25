@@ -92,9 +92,9 @@ class Accounts:
             raise Refused("too_many_requests")
         if guest and guest.username:
             raise Refused("already_signed_in")
-        invited = bool(request.invite_code)
-        if invited and not self._is_invite_code(request.invite_code):
+        if request.invite_code and not self._is_invite_code(request.invite_code):
             raise Refused("wrong_invite_code")
+        invited = bool(request.invite_code or (guest and guest.invited))
         person = (guest or Person(id=self._new_id())).model_copy(
             update={
                 "username": request.username,
@@ -108,6 +108,15 @@ class Accounts:
             # another request with the same token got there first
             raise Refused("already_signed_in")
         return person, self._new_token(person)
+
+    def invite(self, person: Person, code: str, address: str) -> Person:
+        """The same guest or account, from now on with the provider in the settings."""
+        if not self._by_address.allow(address):
+            raise Refused("too_many_requests")
+        if not self._is_invite_code(code):
+            raise Refused("wrong_invite_code")
+        self._repo.invite(person.id)
+        return person.model_copy(update={"invited": True})
 
     def sign_in(self, request: SignInRequest, address: str) -> tuple[Person, str]:
         # names that do not exist are counted too, or the 429 would tell which ones do

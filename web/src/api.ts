@@ -82,7 +82,7 @@ export type MapAction =
 export type Readers = { provider: string; risk_check?: string | null };
 export type Me = Readers & { username: string | null; answers: number };
 
-export type Credentials = { username: string; password: string; invite_code?: string };
+export type Credentials = { username: string; password: string };
 
 export class ApiError extends Error {
   status: number;
@@ -111,12 +111,12 @@ const MESSAGES: Record<string, string> = {
   not_signed_in: "The server no longer knows this browser.",
   username_taken: "That name is taken. Pick another one.",
   already_signed_in: "This browser is signed in already. Reload the page to see the account.",
-  wrong_invite_code: "That invite code is not right. Leave it empty if you do not have one.",
+  wrong_invite_code: "That invite code is not right.",
   wrong_username_or_password: "No account has that name and password.",
 };
 
 function explain(path: string, status: number, error: string, detail: string): string {
-  if (error === "too_many_requests" && ["/accounts", "/sessions"].includes(path)) {
+  if (error === "too_many_requests" && ["/accounts", "/sessions", "/me/invite"].includes(path)) {
     return "Too many tries. Wait 10 minutes and try again.";
   }
   if (status === 422) return `The server did not take that: ${detail}.`;
@@ -152,11 +152,16 @@ async function enter(path: string, body: object): Promise<void> {
 
 export const newGuest = () => enter("/guests", {});
 
-export const newAccount = ({ invite_code, ...rest }: Credentials) =>
-  enter("/accounts", { ...rest, invite_code: invite_code || undefined });
+export const newAccount = (typed: Credentials) => enter("/accounts", typed);
 
 export const signIn = ({ username, password }: Credentials) =>
   enter("/sessions", { username, password });
+
+// for a guest or an account, and for a new guest when the server knows nobody here yet
+export async function sendInviteCode(invite_code: string): Promise<Me> {
+  if (!savedSession()) await newGuest();
+  return call<Me>("/me/invite", "POST", { invite_code });
+}
 
 export const signOut = () => call<void>("/sessions", "DELETE");
 

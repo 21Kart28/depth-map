@@ -103,6 +103,8 @@ class Repository(Protocol):
 
     def upgrade_guest(self, person: Person) -> bool: ...
 
+    def invite(self, client_id: str) -> None: ...
+
     def find_account(self, username: str) -> Person | None: ...
 
     def find_person(self, token_hash: str, now: datetime) -> Person | None: ...
@@ -253,6 +255,12 @@ class InMemoryRepository:
             self._people[person.id] = person
             self._end_sessions(person.id)
             return True
+
+    def invite(self, client_id: str) -> None:
+        with self._lock:
+            # someone who deleted themselves meanwhile is not made again
+            if person := self._people.get(client_id):
+                self._people[client_id] = person.model_copy(update={"invited": True})
 
     def find_account(self, username: str) -> Person | None:
         return next((p for p in self._people.values() if p.username == username), None)

@@ -46,11 +46,12 @@ export const refuse = (status: number, error: string, rest: object = {}) =>
   Response.json({ error, detail: "", ...rest }, { status });
 
 type Override = () => Response | Promise<Response>;
+type Known = { username: string | null; answers: number; provider?: string };
 
 // the parts of the API the page uses. people is who the server knows, by token; answers replaces
 // the reply of one route, such as "POST /entries"
 export function fakeServer(answers: Record<string, Override> = {}) {
-  const people = new Map<string, { username: string | null; answers: number }>();
+  const people = new Map<string, Known>();
   let made = 0;
 
   const fetch = vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {
@@ -59,10 +60,10 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     const sent = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
     const person = people.get(sent);
     const body = init?.body ? JSON.parse(init.body as string) : {};
-    const enter = (who: { username: string | null; answers: number }) => {
+    const enter = (who: Known) => {
       const token = `token-${++made}`;
       people.set(token, who);
-      return Response.json({ ...who, provider: "fake", token }, { status: 201 });
+      return Response.json({ provider: "fake", ...who, token }, { status: 201 });
     };
 
     if (answers[route]) return answers[route]();
@@ -79,7 +80,10 @@ export function fakeServer(answers: Record<string, Override> = {}) {
       person.answers++;
       return Response.json(ENTRY, { status: 201 });
     }
-    if (route === "GET /me") return Response.json({ ...person, provider: "fake" });
+    if (route === "POST /me/invite") person.provider = "anthropic";
+    if (route === "GET /me" || route === "POST /me/invite") {
+      return Response.json({ provider: "fake", ...person });
+    }
     if (route === "GET /me/export") return Response.json({ username: person.username, entries: [] });
     if (route === "GET /map") return Response.json(person.answers ? MAP : NO_MAP);
     if (route === "DELETE /me/answers") person.answers = 0;

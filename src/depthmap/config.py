@@ -58,8 +58,8 @@ class Settings(BaseSettings):
     # answers a day that may reach a paid service; None means 200 when one is in use and no
     # limit when everything runs offline. The checks of check_everyone do not count
     daily_model_answers: int | None = Field(default=None, ge=1)
-    # when set, only accounts made with this code reach the provider above, and everyone else
-    # gets the offline keyword program
+    # when set, only people who give this code reach the provider above, and everyone else gets
+    # the offline keyword program
     invite_code: SecretStr | None = None
     # with an invite code set, the provider above also reads everyone else's answers, for the
     # risk check and nothing more. The keyword program still writes their replies

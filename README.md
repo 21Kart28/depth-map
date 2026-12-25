@@ -4,7 +4,7 @@ Depth Map is a journal that asks the questions. It asks one specific question at
 
 **Try it: https://depth-map-gray.vercel.app** (type made-up answers only). The free server sleeps when nobody is using it, so the first question can take about a minute.
 
-The live copy runs on a keyword program instead of an AI model, because each model call costs money. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model for people who made an account with an invite code, and stops at a monthly budget in dollars.
+The live copy runs on a keyword program instead of an AI model, because each model call costs money. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model for people who type in an invite code, and stops at a monthly budget in dollars.
 
 ![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
 

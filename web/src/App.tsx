@@ -304,6 +304,7 @@ export function App() {
             <YourData me={me} onDeleted={startOver} onLost={() => run(refresh)} />
             <Account
               me={me}
+              onInvited={() => run(refresh)}
               onMade={() => run(refresh)}
               onSignedIn={signedIn}
               onSignedOut={startOver}

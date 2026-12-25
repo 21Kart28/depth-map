@@ -1,5 +1,5 @@
 import { type FormEvent, useId, useRef, useState } from "react";
-import { type Credentials, type Me, newAccount, signIn, signOut } from "./api";
+import { type Credentials, type Me, newAccount, sendInviteCode, signIn, signOut } from "./api";
 import { answers } from "./kinds";
 import { saveSession } from "./session";
 
@@ -52,17 +52,10 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
         required
       />
       {isNew && (
-        <>
-          <p className="hint">
-            At least 15 characters, for example a few words in a row. Keep it somewhere safe: this
-            page never asks for your email, so there is no password reset.
-          </p>
-          <details>
-            <summary>I have an invite code</summary>
-            <label htmlFor={`${id}-code`}>Invite code</label>
-            <input id={`${id}-code`} name="invite_code" autoComplete="off" maxLength={200} />
-          </details>
-        </>
+        <p className="hint">
+          At least 15 characters, for example a few words in a row. Keep it somewhere safe: this
+          page never asks for your email, so there is no password reset.
+        </p>
       )}
       <button type="submit" disabled={busy}>
         {isNew ? "Make the account" : "Sign in"}
@@ -72,9 +65,45 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
   );
 }
 
-type Props = { me: Me | null; onMade: () => void; onSignedIn: () => void; onSignedOut: () => void };
+function InviteForm({ onDone }: { onDone: (me: Me) => void }) {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const id = useId();
 
-export function Account({ me, onMade, onSignedIn, onSignedOut }: Props) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = new FormData(event.currentTarget).get("code") as string;
+    setBusy(true);
+    setMessage("");
+    try {
+      const me = await sendInviteCode(code);
+      onDone(me);
+      if (me.provider === "fake") setMessage("The code is right, but no AI model is turned on here.");
+    } catch (failure) {
+      setMessage((failure as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <form className="account-form" onSubmit={submit}>
+      <p className="hint">
+        With it an AI model writes the replies to your next answers. It does not use what you wrote
+        before. You do not need an account.
+      </p>
+      <label htmlFor={id}>Invite code</label>
+      <input id={id} name="code" autoComplete="off" spellCheck={false} maxLength={200} required />
+      <button type="submit" disabled={busy}>
+        Use the code
+      </button>
+      {message && <p role="alert">{message}</p>}
+    </form>
+  );
+}
+
+type Props = { me: Me | null; onInvited: () => void; onMade: () => void; onSignedIn: () => void; onSignedOut: () => void };
+
+export function Account({ me, onInvited, onMade, onSignedIn, onSignedOut }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
 
   // the form or button that was used is gone afterwards, so the focus moves to the heading
@@ -126,6 +155,16 @@ export function Account({ me, onMade, onSignedIn, onSignedOut }: Props) {
             <AccountForm onDone={() => done(onSignedIn)} />
           </details>
         </>
+      )}
+      {me && me.provider !== "fake" ? (
+        <p>An AI model writes the replies to your answers.</p>
+      ) : (
+        <details>
+          <summary>I have an invite code</summary>
+          <InviteForm
+            onDone={({ provider }) => (provider === "fake" ? onInvited() : done(onInvited))}
+          />
+        </details>
       )}
     </section>
   );

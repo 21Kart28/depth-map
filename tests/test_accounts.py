@@ -364,6 +364,52 @@ def test_only_the_accounts_with_the_code_are_sent_to_a_paid_embedder(make_visito
     assert embedder.texts == 0
 
 
+def test_a_guest_with_the_code_gets_the_real_model_and_stays_the_same_guest(make_checked):
+    visitor = make_checked(Checker(), check_everyone=False)
+    guest = bearer(new_token(visitor))
+    assert post_entry(visitor, headers=guest).json()["provider"] == "fake"
+    code = {"invite_code": " the code "}
+    assert refusal(visitor.post("/me/invite", json=code)) == (401, "not_signed_in")
+    wrong = visitor.post("/me/invite", json={"invite_code": "a guess"}, headers=guest)
+    assert refusal(wrong) == (403, "wrong_invite_code")
+    assert visitor.get("/me", headers=guest).json()["provider"] == "fake"
+
+    me = visitor.post("/me/invite", json=code, headers=guest).json()
+    assert me == visitor.get("/me", headers=guest).json()
+    assert (me["username"], me["provider"], me["answers"]) == (None, "anthropic", 1)
+    assert post_entry(visitor, headers=guest).json()["provider"] == "anthropic"
+    # making an account later without typing the code again does not take it away
+    account = new_token(visitor, "/accounts", NAMED, guest["Authorization"].split()[1])
+    assert visitor.get("/me", headers=bearer(account)).json()["provider"] == "anthropic"
+
+
+def test_an_account_made_without_the_code_can_add_it(make_checked):
+    visitor = make_checked(Checker())
+    account = bearer(new_token(visitor, "/accounts", NAMED))
+    assert visitor.get("/me", headers=account).json()["provider"] == "fake"
+    visitor.post("/me/invite", json={"invite_code": "the code"}, headers=account)
+    assert visitor.get("/me", headers=account).json()["provider"] == "anthropic"
+
+
+@pytest.mark.parametrize("settings", [{}, {"invite_code": ""}])
+def test_no_code_is_right_when_none_is_set(make_visitor, settings):
+    visitor = make_visitor(**settings)
+    guest = bearer(new_token(visitor))
+    for code in ("a guess", "None"):
+        reply = visitor.post("/me/invite", json={"invite_code": code}, headers=guest)
+        assert refusal(reply) == (403, "wrong_invite_code")
+    assert visitor.post("/me/invite", json={"invite_code": " "}, headers=guest).status_code == 422
+
+
+def test_codes_cannot_be_guessed_quickly(make_checked):
+    visitor = make_checked(Checker())
+    guest = bearer(new_token(visitor))
+    for _ in range(accounts.TRIES):
+        visitor.post("/me/invite", json={"invite_code": "a guess"}, headers=guest)
+    reply = visitor.post("/me/invite", json={"invite_code": "the code"}, headers=guest)
+    assert refusal(reply) == (429, "too_many_requests")
+
+
 # with DEPTHMAP_CHECK_EVERYONE the real model reads guests' answers for the risk check
 
 
@@ -678,6 +724,15 @@ def test_a_username_is_unique(repo):
     with pytest.raises(NameTaken):
         repo.upgrade_guest(Person(id="a", username="sam", password_hash="x"))
     assert repo.find_person(accounts.token_hash("a"), datetime.now(UTC)).username is None
+
+
+def test_an_invitation_is_for_one_person_and_makes_nobody(repo):
+    add_guests(repo, "a", "b")
+    repo.invite("a")
+    repo.invite("gone")
+    found = [repo.find_person(accounts.token_hash(id), datetime.now(UTC)) for id in ("a", "b")]
+    assert [person.invited for person in found] == [True, False]
+    assert repo.find_person(accounts.token_hash("gone"), datetime.now(UTC)) is None
 
 
 def test_a_person_comes_back_as_stored(repo):

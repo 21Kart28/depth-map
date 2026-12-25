@@ -313,6 +313,10 @@ class PostgresRepository:
             raise NameTaken from None
         return bool(changed)
 
+    def invite(self, client_id: str) -> None:
+        with self.connect() as db:
+            db.execute("UPDATE people SET invited = true WHERE id = %s", (client_id,))
+
     def find_account(self, username: str) -> Person | None:
         with self.connect() as db:
             row = db.execute("SELECT * FROM people WHERE username = %s", (username,)).fetchone()

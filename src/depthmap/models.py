@@ -219,7 +219,7 @@ class Person(BaseModel):
     id: str
     username: str | None = None
     password_hash: str | None = None
-    # made with the invite code
+    # gave the invite code
     invited: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -249,6 +249,14 @@ class AccountRequest(BaseModel):
     # OWASP calls a password under 15 characters weak when there is no second factor
     password: Annotated[str, StringConstraints(min_length=15, max_length=200)]
     invite_code: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+
+
+class InviteRequest(BaseModel):
+    """Body of POST /me/invite."""
+
+    invite_code: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
 
 
 class SignInRequest(BaseModel):

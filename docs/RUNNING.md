@@ -98,6 +98,7 @@ curl localhost:8000/entries -H "Authorization: Bearer the-token-from-the-reply"
 | --- | --- |
 | `POST /guests` | a new guest and their token, which never expires |
 | `POST /accounts` | a new account from `username`, `password` and maybe `invite_code`; with a guest's token the guest becomes the account and keeps the answers |
+| `POST /me/invite` | `invite_code`, for a guest or an account that has none yet; the answers stay |
 | `POST /sessions` | sign in with `username` and `password`, for a token that lasts 30 days |
 | `DELETE /sessions` | end this token |
 | `GET /me`, `GET /me/export` | who the token belongs to; everything they wrote and did, with each analysis |
@@ -105,9 +106,9 @@ curl localhost:8000/entries -H "Authorization: Bearer the-token-from-the-reply"
 
 A username is 3 to 30 letters, digits, `_` or `-`, and capitals make no difference. A password has 15 to 200 characters, because [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) calls anything shorter weak without a second factor. It is stored as a scrypt hash with one of the [settings OWASP lists](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). There is no email address, so a forgotten password cannot be reset. Of a token only the SHA-256 is stored.
 
-With `DEPTHMAP_INVITE_CODE` set, only accounts made with that code get the provider in the settings; everyone else gets the keyword program. `GET /health` names the provider that someone without an account gets, and as `risk_check` the one that reads their answers for danger.
+With `DEPTHMAP_INVITE_CODE` set, only guests and accounts that have given that code get the provider in the settings; everyone else gets the keyword program. `GET /health` names the provider that someone without an account gets, and as `risk_check` the one that reads their answers for danger.
 
-`DEPTHMAP_CHECK_EVERYONE=true` adds the second half of the risk check for those people: the provider in the settings reads each answer the phrase lists let through, and the keyword program still writes the reply. When the model does not answer, the answer is refused with a 502 and not stored, as for everyone else. With Anthropic it needs a budget, and it stops once the month's spending reaches half of it; after that the phrase lists check alone, and `/health` still names Anthropic. What a guest wrote is never shown to the model later, even when they join with the invite code.
+`DEPTHMAP_CHECK_EVERYONE=true` adds the second half of the risk check for those people: the provider in the settings reads each answer the phrase lists let through, and the keyword program still writes the reply. When the model does not answer, the answer is refused with a 502 and not stored, as for everyone else. With Anthropic it needs a budget, and it stops once the month's spending reaches half of it; after that the phrase lists check alone, and `/health` still names Anthropic. What a guest wrote is never shown to the model later, even when they give the invite code afterwards.
 
 When the phrase lists flag an answer that cannot be stored, because the token is missing or expired, the question is gone or the database is down, the fixed reply cannot be sent, since it says "Your entry is saved". The error then also has `emergency`, `resources_intro` and `resources`, the crisis lines from that reply, for the page to show.
 

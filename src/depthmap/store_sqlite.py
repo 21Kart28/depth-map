@@ -302,6 +302,10 @@ class SQLiteRepository:
             raise NameTaken from None
         return bool(changed)
 
+    def invite(self, client_id: str) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.execute("UPDATE people SET invited = 1 WHERE id = ?", (client_id,))
+
     def find_account(self, username: str) -> Person | None:
         with closing(connect(self.path)) as db:
             row = db.execute("SELECT * FROM people WHERE username = ?", (username,)).fetchone()

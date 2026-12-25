@@ -38,6 +38,7 @@ from depthmap.models import (
     FeedbackRequest,
     GuestRequest,
     HealthResponse,
+    InviteRequest,
     Me,
     NewMe,
     Person,
@@ -381,6 +382,10 @@ def create_app(
     @app.get("/me", responses=NOT_SIGNED_IN)
     def get_me(person: SignedIn) -> Me:
         return Me(**about(person))
+
+    @app.post("/me/invite", responses=NOT_SIGNED_IN | WRONG_INVITE_CODE | OVER_A_LIMIT)
+    def use_invite_code(body: InviteRequest, request: Request, person: SignedIn) -> Me:
+        return Me(**about(accounts.invite(person, body.invite_code, address(request))))
 
     @app.get("/me/export", responses=NOT_SIGNED_IN)
     def export(person: SignedIn) -> Export:
