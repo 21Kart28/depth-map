@@ -179,6 +179,20 @@ test("a flagged answer shows the crisis lines when no guest can be made", async 
   expect((await box()).value).toBe(TEXT);
 });
 
+test("the crisis lines are scrolled to before a slow second try ends", async () => {
+  const server = fakeServer({
+    "POST /entries": () => refuse(401, "not_signed_in", LINES),
+    "POST /guests": () => new Promise(() => {}),
+  });
+  server.remember({ token: "guest", username: null });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  await send();
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain(FLAGGED.emergency);
+  expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(alert);
+});
+
 test("nothing can be deleted while an answer is on its way", async () => {
   let arrive = (_: Response) => {};
   const slow = new Promise<Response>((resolve) => (arrive = resolve));

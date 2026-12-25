@@ -134,7 +134,7 @@ export function App() {
 
   useEffect(() => {
     failed.current?.scrollIntoView({ block: "nearest" });
-  }, [error]);
+  }, [error, help]);
 
   async function sendAnswer(questionId: string) {
     // when no guest can be made the answer goes out anyway: it cannot be saved, but the server
