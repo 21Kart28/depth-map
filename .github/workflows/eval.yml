@@ -83,11 +83,6 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
         run: python eval/try_replies.py 2>&1 | tee -a "$LOG"
-      - name: ask, development people
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_ask.py 2>&1 | tee -a "$LOG"
-
       # also after a stop at the cap: what finished before it is paid for
       - name: commit the results to a branch of their own
         if: always() && steps.key.outcome == 'success'
