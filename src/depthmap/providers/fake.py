@@ -60,8 +60,6 @@ class FakeProvider:
         words = set(re.findall(r"[a-z']{4,}", answer.lower()))
         # a code is picked when one of the longer words in its id is in the answer
         themes = [code_id for code_id in self._code_ids if words & set(code_id.split("-"))][:4]
-        if not themes:
-            themes = [self._code_ids[len(answer) % len(self._code_ids)]]
         # the answer is not quoted back: the wording rules cannot tell a quote from the model's
         # own words, so "I felt depressed" in an answer would get the whole entry refused
         reflection = (

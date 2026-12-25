@@ -15,8 +15,10 @@ on these sentences and nothing about real entries.
 import argparse
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import httpx
@@ -30,6 +32,8 @@ from depthmap.store import InMemoryRepository
 from depthmap.trace import summarize
 
 CASES = Path(__file__).with_name("themes.json")
+# this many words in a row shared with an example is more than chance phrases such as "I went to"
+COPIED = 4
 
 
 @dataclass
@@ -70,6 +74,27 @@ def score(pairs: list[tuple[set[str], set[str]]], codes: list[str]) -> tuple[dic
     return per_code, total
 
 
+def words_in_a_row(one: str, other: str) -> int:
+    """How long the longest run of words is that both texts have."""
+    a, b = (re.findall(r"[\w']+", text.lower()) for text in (one, other))
+    return SequenceMatcher(None, a, b, autojunk=False).find_longest_match().size
+
+
+def split_by_example(
+    scored: list[tuple[str, set[str], set[str]]], examples: dict[str, str]
+) -> tuple[list[bool], list[bool]]:
+    """Whether each label was found: first where the answer repeats the theme's example.
+
+    The examples are in the model's prompt, so those labels are easier to find.
+    """
+    repeats, others = [], []
+    for text, labeled, picked in scored:
+        for code in sorted(labeled):
+            alike = words_in_a_row(text, examples[code]) >= COPIED
+            (repeats if alike else others).append(code in picked)
+    return repeats, others
+
+
 def show(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.2f}"
 
@@ -93,7 +118,7 @@ def main() -> None:
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     run = f"smoke-eval-{int(time.time())}"
-    pairs = []
+    scored = []
     not_scored, different = [], []
     for case in cases:
         # one client per case, so no answer is shown to the model next to another
@@ -108,15 +133,17 @@ def main() -> None:
             not_scored.append(f"- {case['id']}: {why}")
             continue
         labeled, picked = set(case["themes"]), set(reply["analysis"]["themes"])
-        pairs.append((labeled, picked))
+        scored.append((case["text"], labeled, picked))
         if labeled != picked:
             extra = ", ".join(sorted(picked - labeled)) or "nothing"
             missed = ", ".join(sorted(labeled - picked)) or "nothing"
             different.append(f"- {case['id']}: added {extra}, missed {missed}")
 
-    if not pairs:
+    if not scored:
         raise SystemExit("no answer was scored, nothing saved")
-    per_code, total = score(pairs, load_codebook().active_ids())
+    codes = load_codebook().codes
+    pairs = [(labeled, picked) for _, labeled, picked in scored]
+    per_code, total = score(pairs, [code.id for code in codes])
     lines = [
         f"## Theme agreement: {provider} provider, {len(pairs)} of {len(cases)} answers",
         "",
@@ -129,6 +156,13 @@ def main() -> None:
             f"| {code} | {labeled} | {picked} | {c.right} | {show(c.precision)} "
             f"| {show(c.recall)} |"
         )
+    repeats, others = split_by_example(scored, {code.id: code.example for code in codes})
+    lines += [
+        "",
+        f"Labels where the answer shares {COPIED} or more words in a row with the theme's example "
+        f"in the prompt: found {sum(repeats)} of {len(repeats)}",
+        f"All other labels: found {sum(others)} of {len(others)}",
+    ]
     lines += ["", "Not scored:", *(not_scored or ["none"])]
     lines += ["", "Different from the labels:", *(different or ["none"])]
     if not args.url:
