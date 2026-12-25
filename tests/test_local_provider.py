@@ -5,7 +5,7 @@ from threading import Thread
 import pytest
 
 from depthmap.models import AnalysisOutput
-from depthmap.providers import LocalProvider, ProviderError, Reply
+from depthmap.providers import LocalProvider, ProviderError, Reply, UnusableReply
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def test_request_shape_and_returned_text(server):
 
 def test_a_cut_off_reply_raises_with_its_tokens(server):
     server.reply = chat_reply('{"themes": [', finish_reason="length")
-    with pytest.raises(ProviderError, match="cut off") as raised:
+    with pytest.raises(UnusableReply, match="cut off") as raised:
         ask(server)
     assert raised.value.output_tokens == 5
 
@@ -67,6 +67,12 @@ def test_a_reply_without_text_raises(server, reply):
     server.reply = reply
     with pytest.raises(ProviderError):
         ask(server)
+
+
+def test_a_proxy_on_the_machine_gets_nothing(server, monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:1")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    assert ask(server).text == '{"a": 1}'
 
 
 def test_an_error_status_raises_without_the_body(server):

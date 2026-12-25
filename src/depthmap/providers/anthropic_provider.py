@@ -1,7 +1,7 @@
 import anthropic
 from pydantic import BaseModel
 
-from depthmap.providers.base import ProviderError, ProviderRefusal, Reply
+from depthmap.providers.base import ProviderError, ProviderRefusal, Reply, UnusableReply
 
 
 class AnthropicProvider:
@@ -50,9 +50,9 @@ class AnthropicProvider:
         # a reply that ran out of tokens is half a JSON object, and analyze() would only ask
         # again with the same limit, so it fails here with the real reason
         if message.stop_reason == "max_tokens":
-            raise ProviderError("provider reply was cut off", *tokens)
+            raise UnusableReply("provider reply was cut off", *tokens)
         # thinking blocks can come before the text block
         text = next((block.text for block in message.content if block.type == "text"), "")
         if not text:
-            raise ProviderError("provider returned no text", *tokens)
+            raise UnusableReply("provider returned no text", *tokens)
         return Reply(text, *tokens)

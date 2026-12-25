@@ -1,7 +1,7 @@
 import httpx
 from pydantic import BaseModel
 
-from depthmap.providers.base import ProviderError, Reply
+from depthmap.providers.base import ProviderError, Reply, UnusableReply
 
 
 class LocalProvider:
@@ -15,7 +15,8 @@ class LocalProvider:
     def __init__(self, url: str, model: str, timeout: float = 60.0):
         self.model = model
         self._url = f"{url}/v1/chat/completions"
-        self._client = httpx.Client(timeout=timeout)
+        # without trust_env=False a proxy set on this machine would be sent every answer
+        self._client = httpx.Client(timeout=timeout, trust_env=False)
 
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> Reply:
         body = {
@@ -45,7 +46,7 @@ class LocalProvider:
             # the type only: an error body can repeat the text that was sent
             raise ProviderError(f"provider failed: {type(error).__name__}") from error
         if choice["finish_reason"] == "length":
-            raise ProviderError("provider reply was cut off", *tokens)
+            raise UnusableReply("provider reply was cut off", *tokens)
         if not text:
-            raise ProviderError("provider returned no text", *tokens)
+            raise UnusableReply("provider returned no text", *tokens)
         return Reply(text, *tokens)

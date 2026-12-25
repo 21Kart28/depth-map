@@ -1,6 +1,12 @@
 from depthmap.config import Settings
 from depthmap.providers.anthropic_provider import AnthropicProvider
-from depthmap.providers.base import LLMProvider, ProviderError, ProviderRefusal, Reply
+from depthmap.providers.base import (
+    LLMProvider,
+    ProviderError,
+    ProviderRefusal,
+    Reply,
+    UnusableReply,
+)
 from depthmap.providers.embeddings import (
     EmbeddingProvider,
     FakeEmbeddingProvider,
@@ -22,6 +28,7 @@ __all__ = [
     "ProviderError",
     "ProviderRefusal",
     "Reply",
+    "UnusableReply",
     "get_embedding_provider",
     "get_provider",
 ]

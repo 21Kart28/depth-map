@@ -62,8 +62,9 @@ def analyze(
         except ValidationError as invalid:
             problems = [problem_text(problem) for problem in invalid.errors()]
         else:
-            # the schema cannot list the codebook ids, so a made-up id is caught here
-            problems = [f"themes: unknown id {t}" for t in output.themes if t not in known]
+            # the schema cannot list the codebook ids, so a made-up id is caught here; it is not
+            # repeated, because the error is logged and the model can put the answer's words in it
+            problems = [] if known.issuperset(output.themes) else ["themes: use only listed ids"]
         if problems:
             error = AnalysisParseError(raw, problems)
             logger.warning("reply %d of 2 failed validation: %s", attempt, error)

@@ -2,13 +2,28 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
 
 DEFAULT_CLIENT_ID = "local"
 # one definition for the request body and the query strings, so they cannot drift apart
 ClientId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 
 Theme = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=60)]
+
+
+def storable(text):
+    # Postgres takes neither a NUL character nor half an emoji, which is what a text cut at the
+    # length limit can end in, and a refused text would cost its writer the crisis lines
+    if isinstance(text, str):
+        return text.replace("\0", "").encode("utf-8", "ignore").decode()
+    return text
+
+
+Written = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=5000),
+    BeforeValidator(storable),
+]
 
 
 class Question(BaseModel):
@@ -154,17 +169,15 @@ class CreateEntryRequest(BaseModel):
     """Body of POST /entries."""
 
     question_id: str
-    response: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
-    ]
-    client_emotion: str | None = Field(default=None, max_length=60)
+    response: Written
+    client_emotion: Annotated[str | None, Field(max_length=60), BeforeValidator(storable)] = None
     client_id: ClientId = DEFAULT_CLIENT_ID
 
 
 class AskRequest(BaseModel):
     """Body of POST /ask."""
 
-    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    question: Written
     client_id: ClientId = DEFAULT_CLIENT_ID
 
 

@@ -96,7 +96,7 @@ def test_unknown_theme_id_is_rejected():
     provider = FakeProvider(raw=reply)
     with pytest.raises(AnalysisParseError) as raised:
         analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
-    assert raised.value.problems == ["themes: unknown id shadow-work"]
+    assert raised.value.problems == ["themes: use only listed ids"]
     assert provider.calls == 2
 
 

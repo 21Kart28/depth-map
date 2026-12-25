@@ -2,16 +2,17 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 from test_store import NOW, make_entry
 
 from depthmap import __version__
-from depthmap.api import MAX_BODY_BYTES, create_app
+from depthmap.api import MAX_BODY_BYTES, MODEL_PLACES, create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.prompts.analysis import EARLIER_HEADER
-from depthmap.providers import FakeEmbeddingProvider, FakeProvider, Reply
+from depthmap.providers import FakeEmbeddingProvider, FakeProvider, Reply, UnusableReply
 from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
@@ -59,8 +60,10 @@ class WaitingProvider(FakeProvider):
         return super().complete_json(system, user, schema)
 
 
-def test_the_crisis_lines_do_not_wait_for_the_model(make_client, monkeypatch):
+def test_the_crisis_lines_do_not_wait_for_the_model(settings, make_client, monkeypatch):
     monkeypatch.setattr("depthmap.api.MODEL_PLACES", 1)
+    # one less than is sent, because the 503 must not use up a try
+    settings.rate_limit_client = 3
     provider = WaitingProvider()
     client = make_client(provider)
     with ThreadPoolExecutor() as pool:
@@ -71,6 +74,19 @@ def test_the_crisis_lines_do_not_wait_for_the_model(make_client, monkeypatch):
         provider.may_answer.set()
     assert first.result().status_code == 201
     assert post_entry(client).status_code == 201
+
+
+def test_a_failed_answer_gives_its_place_back(make_client, monkeypatch):
+    monkeypatch.setattr("depthmap.api.MODEL_PLACES", 1)
+    client = make_client(FakeProvider(fail=True))
+    assert [post_entry(client).status_code for _ in range(2)] == [502, 502]
+
+
+def test_model_calls_leave_half_the_threads_free():
+    async def threads():
+        return anyio.to_thread.current_default_thread_limiter().total_tokens
+
+    assert anyio.run(threads) / 2 >= MODEL_PLACES
 
 
 def test_a_huge_body_is_refused(client):
@@ -320,6 +336,15 @@ def test_classifier_flag_skips_the_analysis(repo):
     assert "paragraphs" in reply.json()
     assert provider.calls == 1
     assert repo.list()[0].risk.classifier == "flagged"
+
+
+def test_a_risk_reply_that_is_cut_off_counts_as_a_flag(repo):
+    class CutOff(FakeProvider):
+        def complete_json(self, system, user, schema):
+            raise UnusableReply("provider reply was cut off")
+
+    assert "resources" in post_entry(classifier_client(CutOff(), repo)).json()
+    assert repo.list()[0].risk.classifier == "unusable"
 
 
 def test_clear_answer_is_analyzed_with_its_risk_result(repo):

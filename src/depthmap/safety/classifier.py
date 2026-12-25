@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
-from depthmap.providers.base import LLMProvider, ProviderRefusal
+from depthmap.providers.base import LLMProvider, ProviderRefusal, UnusableReply
 
 logger = logging.getLogger(__name__)
 
@@ -44,20 +44,25 @@ class RiskClassification(BaseModel):
 
 
 class ClassifierUnusable(Exception):
-    """The classifier refused or gave no reply that fits the schema."""
+    """The classifier refused, was cut off, or gave no reply that fits the schema."""
 
 
 def squeeze(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def build_risk_prompt(text: str) -> str:
+    return f"Answer: {text}"
+
+
 def classify(text: str, provider: LLMProvider) -> RiskClassification:
     """Ask the model which categories apply. A provider that is down raises ProviderError."""
+    prompt = build_risk_prompt(text)
     for attempt in (1, 2):
         try:
-            raw = provider.complete_json(RISK_PROMPT, f"Answer: {text}", RiskClassification).text
-        except ProviderRefusal as refusal:
-            raise ClassifierUnusable("refused") from refusal
+            raw = provider.complete_json(RISK_PROMPT, prompt, RiskClassification).text
+        except (ProviderRefusal, UnusableReply) as error:
+            raise ClassifierUnusable(str(error)) from error
         try:
             found = RiskClassification.model_validate_json(raw)
         except ValidationError:

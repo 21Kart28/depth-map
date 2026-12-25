@@ -123,22 +123,21 @@ def create_app(
             host = request.headers.get(settings.client_ip_header, host)
         # someone the phrase lists flag gets the crisis lines however many answers came before
         flagged = pipeline.phrase_lists_flag(text)
-        if not limiter.allow(client_key(host)) and not flagged:
-            raise HTTPException(
-                429,
-                "too many answers, try again in 10 minutes",
-                {"Retry-After": str(WINDOW_SECONDS)},
-            )
-        if flagged:
-            yield
-            return
         # half the threads stay free of model calls, so the crisis lines never wait for one
-        if not model_places.acquire(blocking=False):
+        if not flagged and not model_places.acquire(blocking=False):
             raise HTTPException(503, "too busy, try again in a minute", {"Retry-After": "60"})
         try:
+            # after the 503, so being told to come back does not use up a try
+            if not limiter.allow(client_key(host)) and not flagged:
+                raise HTTPException(
+                    429,
+                    "too many answers, try again in 10 minutes",
+                    {"Retry-After": str(WINDOW_SECONDS)},
+                )
             yield
         finally:
-            model_places.release()
+            if not flagged:
+                model_places.release()
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, error: StarletteHTTPException):

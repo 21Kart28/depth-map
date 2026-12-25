@@ -8,7 +8,13 @@ import pytest
 from anthropic.types import TextBlock, ThinkingBlock
 
 from depthmap.models import AnalysisOutput
-from depthmap.providers import AnthropicProvider, ProviderError, ProviderRefusal, Reply
+from depthmap.providers import (
+    AnthropicProvider,
+    ProviderError,
+    ProviderRefusal,
+    Reply,
+    UnusableReply,
+)
 
 
 class StubMessages:
@@ -68,7 +74,7 @@ def test_refusal_raises_its_own_error():
 def test_cut_off_reply_raises():
     for content in ([TextBlock(type="text", text='{"themes": ["putting-off')], []):
         provider, _ = make_provider(content, stop_reason="max_tokens")
-        with pytest.raises(ProviderError, match="provider reply was cut off") as raised:
+        with pytest.raises(UnusableReply, match="provider reply was cut off") as raised:
             provider.complete_json("s", "u", AnalysisOutput)
         assert raised.value.output_tokens == 5
 

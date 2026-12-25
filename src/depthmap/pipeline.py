@@ -91,7 +91,7 @@ class Pipeline:
             # no threshold: the model reads what is found and says when it settles nothing
             found = self.closest(question, embedding, client_id, ENTRIES_SHOWN, threshold=-1.0)
             if not found:
-                return AskReply(answer="There are no earlier answers to look through.", entries=[])
+                return AskReply(answer="No earlier answers can be searched.", entries=[])
             output = ask(question, found, provider, self.rules)
         finally:
             self._save_calls(provider.calls)

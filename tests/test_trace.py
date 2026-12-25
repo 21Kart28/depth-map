@@ -5,7 +5,7 @@ from test_store import make_call
 
 from depthmap.api import create_app
 from depthmap.config import Settings
-from depthmap.providers import FakeProvider
+from depthmap.providers import FakeProvider, ProviderRefusal
 from depthmap.store import InMemoryRepository
 from depthmap.trace import percentile, summarize
 
@@ -48,6 +48,16 @@ def test_a_refusal_is_told_from_a_failure(repo, send):
     # the classifier refusing counts as a flag, so the person still gets the fixed reply
     assert "resources" in send(FakeProvider(refuse=True)).json()
     assert outcomes(repo) == [("RiskClassification", "refused")]
+
+
+def test_a_refused_call_keeps_its_tokens(repo, send):
+    class Refusing(FakeProvider):
+        def complete_json(self, system, user, schema):
+            raise ProviderRefusal(7, 3)
+
+    send(Refusing())
+    (call,) = repo.list_model_calls(limit=10)
+    assert (call.input_tokens, call.output_tokens) == (7, 3)
 
 
 def test_an_answer_the_phrase_lists_flag_reaches_no_model(repo, send):

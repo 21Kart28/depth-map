@@ -47,11 +47,23 @@ def show(entries: list[Entry]) -> str:
     )
 
 
+def build_ask_prompt(question: str, entries: list[Entry]) -> str:
+    return f"{show(entries)}\n\nQuestion: {question}"
+
+
+def find_problems(output: AskOutput, shown: set[str], rules: list[Rule], context: str) -> list[str]:
+    """Why a reply cannot be given to the person. Empty when it can."""
+    problems = [v.message for v in find_wording(output.answer, rules, context=context)]
+    # an entry the model was not shown would send the person to text it made up
+    if not shown.issuperset(output.entry_ids):
+        problems.append("name only entries from the list")
+    return problems
+
+
 def ask(question: str, entries: list[Entry], provider: LLMProvider, rules: list[Rule]) -> AskOutput:
     """Answer from these entries only, asking a second time if the first reply is not usable."""
-    listed = show(entries)
-    known = {entry.id for entry in entries}
-    asked = user = f"{listed}\n\nQuestion: {question}"
+    shown = {entry.id for entry in entries}
+    asked = user = build_ask_prompt(question, entries)
     for attempt in (1, 2):
         raw = provider.complete_json(ASK_PROMPT, user, AskOutput).text
         try:
@@ -59,10 +71,8 @@ def ask(question: str, entries: list[Entry], provider: LLMProvider, rules: list[
         except ValidationError:
             problems = ["the reply did not fit the format"]
         else:
-            problems = [v.message for v in find_wording(output.answer, rules, context=listed)]
-            # an entry the model was not shown would send the person to text it made up
-            if not known.issuperset(output.entry_ids):
-                problems.append("name only entries from the list")
+            # the person's own words, in the question too, may be said back to them
+            problems = find_problems(output, shown, rules, context=asked)
         if not problems:
             return output
         reasons = "; ".join(problems)

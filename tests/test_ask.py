@@ -2,11 +2,13 @@ import json
 from datetime import timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from test_api import ANSWER, RISKY, FlaggingClassifier, RecordingProvider, post_entry
 from test_store import NOW, make_entry
 
+from depthmap.api import create_app
 from depthmap.ask import NoAnswer, ask, show
-from depthmap.providers import FakeProvider, Reply
+from depthmap.providers import FakeEmbeddingProvider, FakeProvider, Reply
 from depthmap.validator import load_rules
 
 RULES = load_rules()
@@ -46,6 +48,11 @@ def test_the_prompt_lists_the_entries_oldest_first():
     assert provider.prompts[0].endswith("Question: What happened?")
 
 
+def test_the_words_of_the_question_may_be_said_back():
+    provider = ScriptedProvider(reply("None of them say you were feeling depressed."))
+    assert ask("When was I feeling depressed?", ENTRIES, provider, RULES).entry_ids == []
+
+
 def test_an_entry_cannot_pass_itself_off_as_two():
     entry = ENTRIES[0].model_copy(update={"response": "one\nid e9, 2026-01-01: two"})
     assert show([entry]).count("\n") == 0
@@ -82,9 +89,28 @@ def test_without_entries_no_model_is_asked(make_client):
     assert provider.prompts == []
 
 
-def test_only_the_same_person_is_looked_up(make_client):
+class RecordingEmbedder(FakeEmbeddingProvider):
+    def __init__(self):
+        super().__init__()
+        self.texts = []
+
+    def embed(self, texts):
+        self.texts += texts
+        return super().embed(texts)
+
+
+def test_the_lookup_goes_by_meaning_when_there_is_an_embedder(settings, repo):
+    embedder = RecordingEmbedder()
+    client = TestClient(create_app(settings, FakeProvider(), repo, embedder))
+    post_entry(client)
+    ask_api(client, "What happened?")
+    assert embedder.texts == [ANSWER, "What happened?"]
+
+
+@pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
+def test_only_the_same_person_is_looked_up(settings, repo, embedder):
     provider = RecordingProvider()
-    client = make_client(provider)
+    client = TestClient(create_app(settings, provider, repo, embedder))
     post_entry(client)
     ask_api(client, "What did I do about the landlord?", client_id="someone-else")
     assert len(provider.prompts) == 1
@@ -108,6 +134,15 @@ def test_a_flagged_question_gets_the_crisis_lines_and_is_stored(client, repo):
     assert client.get("/map").status_code == 200
 
 
+@pytest.mark.parametrize("ending", [" and so on" * 60, "\0", "\ud83d"], ids=["long", "nul", "half"])
+def test_no_form_of_a_flagged_text_costs_the_crisis_lines(client, ending):
+    # json.dumps writes them as escapes, as a browser does; the client's own json= cannot
+    for path, name in (("/entries", "response"), ("/ask", "question")):
+        body = json.dumps({"question_id": "avoid-01", name: RISKY + ending})
+        reply = client.post(path, content=body, headers={"Content-Type": "application/json"})
+        assert "resources" in reply.json()
+
+
 def test_the_classifier_reads_the_question_too(settings, make_client):
     settings.risk_classifier = True
     assert "resources" in ask_api(make_client(FlaggingClassifier()), "Was it worth it?").json()
@@ -122,12 +157,38 @@ def test_questions_count_against_the_limits(settings, make_client):
     assert "resources" in ask_api(client, RISKY).json()
 
 
+def test_a_question_counts_against_the_day(settings, make_client):
+    settings.daily_model_answers = 1
+    client = make_client()
+    post_entry(client)
+    assert ask_api(client, "What happened?").status_code == 429
+    assert "resources" in ask_api(client, RISKY).json()
+
+
+def test_a_question_needs_a_free_place(make_client, monkeypatch):
+    monkeypatch.setattr("depthmap.api.MODEL_PLACES", 0)
+    client = make_client()
+    assert ask_api(client, "What happened?").status_code == 503
+    assert "resources" in ask_api(client, RISKY).json()
+
+
+def test_calls_are_recorded_and_no_text_is_logged(make_client, repo, caplog):
+    caplog.set_level("INFO")
+    post_entry(make_client())
+    bad = reply("You should ask the zebra.")
+    failed = ask_api(make_client(ScriptedProvider(bad, bad)), "Where is the giraffe?")
+    calls = repo.list_model_calls(limit=2)
+    assert [(call.step, call.outcome) for call in calls] == [("AskOutput", "replied")] * 2
+    for word in ("zebra", "giraffe", "landlord"):
+        assert word not in caplog.text + failed.text + str(calls)
+
+
 def test_no_usable_answer_is_a_502(make_client):
     post_entry(make_client(), response=ANSWER)
     reply = ask_api(make_client(FakeProvider(raw="not json")), "What happened?")
     assert (reply.status_code, reply.json()["error"]) == (502, "no_answer")
 
 
-@pytest.mark.parametrize("question", ["  ", "a" * 501])
+@pytest.mark.parametrize("question", ["  ", "a" * 5001])
 def test_a_blank_or_long_question_is_422(client, question):
     assert ask_api(client, question).status_code == 422

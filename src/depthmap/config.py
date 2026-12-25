@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     # the web addresses a browser may call the API from, comma separated; the default is the
     # Vite dev server
     cors_origins: str = "http://localhost:5173"
-    # answers POST /entries takes in ten minutes, from one client address and from everyone
+    # answers and questions the API takes in ten minutes, from one client address and from everyone
     rate_limit_client: int = 30
     rate_limit_total: int = 100
     # the header the host's proxy puts the visitor's address in; None means the address uvicorn

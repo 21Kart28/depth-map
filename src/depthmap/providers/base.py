@@ -19,6 +19,10 @@ class ProviderError(Exception):
         self.output_tokens = output_tokens
 
 
+class UnusableReply(ProviderError):
+    """The model was reached, but its reply is cut off or empty."""
+
+
 class ProviderRefusal(ProviderError):
     def __init__(self, input_tokens: int = 0, output_tokens: int = 0):
         super().__init__("model refused to answer", input_tokens, output_tokens)
