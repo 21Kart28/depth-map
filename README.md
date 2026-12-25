@@ -17,7 +17,7 @@ Results so far. "Open model" is Qwen3.5-4B, a small free model running on a lapt
 | what | scored on | result |
 | --- | --- | --- |
 | Picking themes, open model | 25 made-up answers | precision 0.82, recall 0.61 |
-| The same, keyword program | the same | precision 0.16, recall 0.13 |
+| The same, keyword program | the same | precision 0.24, recall 0.12 |
 | Risk check, phrase lists and open model | 56 made-up sentences, indirect wording | caught 30 of 32, and flagged 5 of the 24 others |
 | The same, phrase lists only | the same | caught 2 of 32, and flagged 2 of the 24 others |
 | Risk check, phrase lists only | 153 held-out Reddit users, real posts | caught 81 of 91 at risk, and flagged 41 of the 62 others |

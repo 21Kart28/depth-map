@@ -64,6 +64,11 @@ def test_fake_output_is_deterministic():
     assert first == analyze(QUESTION, ANSWER, FakeProvider(), CODEBOOK, RULES)
 
 
+def test_the_keyword_program_does_not_guess():
+    # it used to pick a theme by the length of the answer when no word matched
+    assert analyze(QUESTION, "Toast again.", FakeProvider(), CODEBOOK, RULES).themes == []
+
+
 def test_bad_json_retries_once_then_raises():
     provider = FakeProvider(raw="not json")
     with pytest.raises(AnalysisParseError) as raised:

@@ -13,16 +13,17 @@ Choices are made on development data, and held-out data is scored after that. Th
 | 38 labels | picked | right | precision | recall |
 | --- | --- | --- | --- | --- |
 | open model | 28 | 23 | 0.82 | 0.61 |
-| keyword program | 32 | 5 | 0.16 | 0.13 |
+| keyword program (on 40 labels, see below) | 21 | 5 | 0.24 | 0.12 |
 
 - The open model picks too few: 28 themes for 23 answers that have 36 labels. In 8 of the 13 answers it did not get exactly right, it only left something out. It never picked `work-or-school`, which has 4 labels.
 - The risk check flagged 2 of the 25, both harmless, so they got no themes. Their labels count as missed here. The result file leaves them out and says 0.64.
 - None of the 23 replies broke the wording rules. The median analysis took 9.0 seconds and the risk check before it 1.2, on a laptop with an RTX 2060.
 
-The keyword program ran on 2026-12-22 against the live API at commit `9c06170`. It matches words in a theme's name, so it is a baseline and no more.
+The keyword program ran on 2026-12-25, after the list grew to 29 themes and the answers to 40 labels. It picks a theme when a word of the theme's name is in the answer, so it is a baseline and no more. It used to pick a theme by the length of the answer when no word matched. That made 12 of its 33 picks, none of them right, and pulled its precision down to 0.15. It now picks none.
 
 <details>
 <summary>Every theme</summary>
+
 
 | theme | labeled | keyword program: picked, right | open model: picked, right |
 | --- | --- | --- | --- |
