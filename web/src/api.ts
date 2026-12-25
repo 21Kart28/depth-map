@@ -78,7 +78,9 @@ export type MapAction =
   | { action: "rename"; theme_id: string; label: string }
   | { action: "retire" | "add"; theme_id: string };
 
-export type Me = { username: string | null; provider: string; answers: number };
+// provider writes the reply; risk_check is the model that only looks for danger, if there is one
+export type Readers = { provider: string; risk_check?: string | null };
+export type Me = Readers & { username: string | null; answers: number };
 
 export type Credentials = { username: string; password: string; invite_code?: string };
 
@@ -166,7 +168,7 @@ export const deleteAnswers = () => call<void>("/me/answers", "DELETE");
 
 export const deleteMe = () => call<void>("/me", "DELETE");
 
-export const getHealth = () => call<{ provider: string }>("/health");
+export const getHealth = () => call<Readers>("/health");
 
 export const getNextQuestion = () => call<Question>("/questions/next");
 

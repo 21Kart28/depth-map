@@ -90,6 +90,18 @@ MODEL_PLACES = 20
 Token = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
 
 
+def checker_for_guests(settings: Settings, provider: LLMProvider) -> dict:
+    """The model that checks what guests write, and the dollars it may use in a month."""
+    if provider.name == "anthropic" and not settings.anthropic_api_key:
+        raise ValueError("DEPTHMAP_CHECK_EVERYONE needs ANTHROPIC_API_KEY")
+    # without a budget strangers could spend without an end, and with one of 0 nothing is checked
+    if provider.name == "anthropic" and not settings.monthly_budget:
+        raise ValueError("DEPTHMAP_CHECK_EVERYONE needs DEPTHMAP_MONTHLY_BUDGET above 0")
+    # half, so a flood of guests cannot use up what invited people have; a local model is free
+    budget = settings.monthly_budget / 2 if provider.name == "anthropic" else None
+    return {"checker": provider, "checker_budget": budget}
+
+
 def create_app(
     settings: Settings | None = None,
     provider: LLMProvider | None = None,
@@ -107,10 +119,18 @@ def create_app(
         embedder = get_embedding_provider(settings)
     bank = load_bank(settings.question_bank)
     pipeline = guest_pipeline = Pipeline(settings, provider, embedder, repo)
+    # the page would say a model checks answers while none does
+    if settings.check_everyone and (provider.name == "fake" or not settings.risk_classifier):
+        raise ValueError(
+            "DEPTHMAP_CHECK_EVERYONE needs a real model: set DEPTHMAP_PROVIDER and leave "
+            "DEPTHMAP_RISK_CLASSIFIER on"
+        )
     if settings.invite_code:
         guest_pipeline = replace(
             pipeline, settings=settings.offline(), provider=FakeProvider(), embedder=None
         )
+        if settings.check_everyone:
+            guest_pipeline = replace(guest_pipeline, **checker_for_guests(settings, provider))
     accounts = Accounts(repo, settings.invite_code)
     limiter = RateLimiter(settings.rate_limit_client, settings.rate_limit_total)
     model_places = BoundedSemaphore(MODEL_PLACES)
@@ -119,7 +139,10 @@ def create_app(
     # the provider a visitor without an account gets, because the page tells them where their
     # answers go before they have a token
     healthy = HealthResponse(
-        status="ok", version=__version__, provider=guest_pipeline.provider.name
+        status="ok",
+        version=__version__,
+        provider=guest_pipeline.provider.name,
+        risk_check=guest_pipeline.risk_reader,
     )
 
     app = FastAPI(
@@ -189,6 +212,7 @@ def create_app(
         return {
             "username": person.username,
             "provider": pipeline_for(person).provider.name,
+            "risk_check": pipeline_for(person).risk_reader,
             "answers": repo.count_entries(person.id),
         }
 

@@ -1,34 +1,40 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
+import { About } from "./About";
 import { Notice } from "./Notice";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
+test("says when no AI model is behind the replies", () => {
+  render(<Notice readers={{ provider: "fake", risk_check: null }} />);
+  expect(screen.getByText(/keyword program instead of an AI model/)).toBeTruthy();
+  expect(screen.queryByText(/Anthropic|open AI model/)).toBeNull();
 });
 
-// what a visitor without an account gets
-function server(provider: string) {
-  vi.stubGlobal("fetch", async () => Response.json({ provider }));
-}
-
-test("says when no AI model is behind the replies", async () => {
-  server("fake");
-  render(<Notice />);
-  expect(await screen.findByText(/keyword program instead of an AI model/)).toBeTruthy();
+test("says when a model checks answers that a keyword program replies to", () => {
+  const { rerender } = render(<Notice readers={{ provider: "fake", risk_check: "anthropic" }} />);
+  expect(screen.getByText(/keyword program instead of an AI model/)).toBeTruthy();
+  expect(screen.getByText(/also sent to Anthropic, whose AI model only checks/)).toBeTruthy();
+  rerender(<Notice readers={{ provider: "fake", risk_check: "local" }} />);
+  expect(screen.getByText(/open AI model, hosted by the person who runs this site/)).toBeTruthy();
   expect(screen.queryByText(/Anthropic/)).toBeNull();
 });
 
-test("says when answers are sent to Anthropic", async () => {
-  server("anthropic");
-  render(<Notice />);
-  expect(await screen.findByText(/is sent to Anthropic/)).toBeTruthy();
+test("says when a model writes the replies", () => {
+  const { rerender } = render(
+    <Notice readers={{ provider: "anthropic", risk_check: "anthropic" }} />,
+  );
+  expect(screen.getByText(/is sent to Anthropic, whose AI model writes/)).toBeTruthy();
+  rerender(<Notice readers={{ provider: "local", risk_check: "local" }} />);
+  expect(screen.getByText(/open AI model.*writes the reply/)).toBeTruthy();
 });
 
-test("says what this person gets and not what others get", async () => {
-  server("anthropic");
-  const { rerender } = render(<Notice mine="fake" />);
-  expect(await screen.findByText(/keyword program/)).toBeTruthy();
-  expect(screen.queryByText(/Anthropic/)).toBeNull();
-  rerender(<Notice mine="anthropic" />);
-  expect(screen.getByText(/is sent to Anthropic/)).toBeTruthy();
+test("the emergency numbers do not wait for the server", () => {
+  render(<Notice />);
+  expect(screen.getByText(/call 911/)).toBeTruthy();
+});
+
+test("deleting is not said to reach what Anthropic got, whatever it was sent for", () => {
+  const { rerender } = render(<About readers={{ provider: "fake", risk_check: "anthropic" }} />);
+  expect(screen.getByText(/does not reach what was sent to Anthropic/)).toBeTruthy();
+  rerender(<About readers={{ provider: "fake", risk_check: null }} />);
+  expect(screen.queryByText(/does not reach what was sent to Anthropic/)).toBeNull();
 });

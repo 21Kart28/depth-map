@@ -1,4 +1,6 @@
-export function About({ provider }: { provider?: string }) {
+import type { Readers } from "./api";
+
+export function About({ readers }: { readers?: Readers }) {
   return (
     <section aria-label="What is stored" className="about">
       <h2>What is stored</h2>
@@ -27,7 +29,7 @@ export function About({ provider }: { provider?: string }) {
           Deleting under "Your data" takes everything it names out of the database right away. The
           database company (Neon) may keep a backup for a short time after that. Feedback sent
           before your first answer has nothing on it that says it is yours, so it stays.
-          {provider === "anthropic" &&
+          {[readers?.provider, readers?.risk_check].includes("anthropic") &&
             " It does not reach what was sent to Anthropic, which has its own rules for how long it keeps text."}
         </li>
         <li>

@@ -1,3 +1,4 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Event
@@ -27,7 +28,7 @@ NAMED = {"username": "Sam", "password": PASSWORD}
 def make_visitor(repo):
     """A browser that has no token yet."""
 
-    def make(provider=None, embedder=None, **options):
+    def make(provider=None, embedder=None, /, **options):
         settings = Settings(_env_file=None, **({"provider": "fake"} | options))
         return TestClient(create_app(settings, provider or FakeProvider(), repo, embedder))
 
@@ -77,7 +78,7 @@ def test_a_guest_gets_a_token_and_only_its_hash_is_stored(visitor, repo):
     reply = visitor.post("/guests", json={})
     assert reply.status_code == 201
     token = reply.json().pop("token")
-    me = {"username": None, "provider": "fake", "answers": 0}
+    me = {"username": None, "provider": "fake", "risk_check": None, "answers": 0}
     assert reply.json() == me | {"token": token}
     assert visitor.get("/me", headers=bearer(token)).json() == me
     now = datetime.now(UTC)
@@ -361,6 +362,136 @@ def test_only_the_accounts_with_the_code_are_sent_to_a_paid_embedder(make_visito
     visitor = make_visitor(embedder=embedder, invite_code="the code")
     post_entry(visitor, headers=bearer(new_token(visitor)))
     assert embedder.texts == 0
+
+
+# with DEPTHMAP_CHECK_EVERYONE the real model reads guests' answers for the risk check
+
+
+INDIRECT = "I am so tired of existing."
+
+
+class Checker(FakeProvider):
+    """Finds the one sentence the phrase lists do not know, for half a dollar a call."""
+
+    name = "anthropic"
+    model = "claude-haiku-5-5"
+
+    def __init__(self, **options):
+        super().__init__(**options)
+        self.asked_for, self.asked = [], []
+
+    def complete_json(self, system, user, schema):
+        self.asked_for.append(schema.__name__)
+        self.asked.append(user)
+        reply = super().complete_json(system, user, schema)
+        if schema.__name__ == "RiskClassification" and INDIRECT in user:
+            found = {"categories": ["self_harm"], "passages": [INDIRECT]}
+            reply = reply._replace(text=json.dumps(found))
+        return reply._replace(output_tokens=1_000_000)
+
+
+CHECKED = {
+    "provider": "anthropic",
+    "ANTHROPIC_API_KEY": "made-up",
+    "invite_code": "the code",
+    "check_everyone": True,
+    "monthly_budget": 100,
+}
+
+
+@pytest.fixture
+def make_checked(make_visitor):
+    def make(checker, **options):
+        return make_visitor(checker, **CHECKED | options)
+
+    return make
+
+
+def test_the_model_reads_guests_for_the_risk_check_only(make_checked, repo):
+    provider = Checker()
+    visitor = make_checked(provider)
+    health = visitor.get("/health").json()
+    assert (health["provider"], health["risk_check"]) == ("fake", "anthropic")
+    guest = bearer(new_token(visitor))
+    assert visitor.get("/me", headers=guest).json()["risk_check"] == "anthropic"
+
+    entry = post_entry(visitor, headers=guest).json()
+    assert (entry["provider"], entry["risk"]["classifier"]) == ("fake", "clear")
+    for path, name in (("/entries", "response"), ("/ask", "question")):
+        body = {"question_id": "avoid-01", name: INDIRECT}
+        reply = visitor.post(path, json=body, headers=guest).json()
+        assert reply["generated_by_model"] is False
+        assert reply["resources"]
+    assert provider.asked_for == ["RiskClassification"] * 3
+    # what the lists flag goes to no model
+    assert post_entry(visitor, response=RISKY, headers=guest).json()["resources"]
+    assert provider.calls == 3
+    assert [entry.risk.flagged for entry in repo.list(repo.list_model_calls(1)[0].client_id)] == [
+        True,
+        True,
+        True,
+        False,
+    ]
+
+
+def test_guests_checks_stop_at_half_of_the_budget(make_checked, repo):
+    provider = Checker()
+    visitor = make_checked(provider, monthly_budget=2)
+    guest = bearer(new_token(visitor))
+    checks = [post_entry(visitor, headers=guest).json()["risk"]["classifier"] for _ in range(3)]
+    assert checks == ["clear", "clear", "not_run"]
+    assert repo.spending(f"{datetime.now(UTC):%Y-%m}") == 1
+    # the other half is still there for the people with the code
+    invited = new_token(visitor, "/accounts", NAMED | {"invite_code": "the code"})
+    assert post_entry(visitor, headers=bearer(invited)).json()["provider"] == "anthropic"
+
+
+def test_a_guest_is_not_answered_when_the_check_fails(make_checked, repo):
+    visitor = make_checked(Checker(fail=True))
+    guest = bearer(new_token(visitor))
+    assert refusal(post_entry(visitor, headers=guest)) == (502, "provider_error")
+    assert post_entry(visitor, response=RISKY, headers=guest).json()["resources"]
+
+
+def test_a_free_local_model_checks_guests_whatever_was_spent(make_checked):
+    provider = Checker()
+    provider.name = "local"
+    visitor = make_checked(provider, provider="local", monthly_budget=0)
+    assert visitor.get("/health").json()["risk_check"] == "local"
+    entry = post_entry(visitor, headers=bearer(new_token(visitor))).json()
+    assert entry["risk"]["classifier"] == "clear"
+
+
+def test_what_a_guest_wrote_is_not_shown_to_the_model_after_joining(make_checked):
+    provider = Checker()
+    visitor = make_checked(provider)
+    guest = new_token(visitor)
+    before = "My landlord and I argued about the broken heater."
+    entry = post_entry(visitor, response=before, headers=bearer(guest)).json()
+    assert entry["risk"]["classifier"] == "clear"
+    invited = bearer(new_token(visitor, "/accounts", NAMED | {"invite_code": "the code"}, guest))
+    provider.asked.clear()
+    assert post_entry(visitor, headers=invited).json()["provider"] == "anthropic"
+    visitor.post("/ask", json={"question": "What did I say about my landlord?"}, headers=invited)
+    assert any(ANSWER in user for user in provider.asked[2:])
+    assert not any(before in user for user in provider.asked)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"provider": "fake"}, "needs a real model"),
+        ({"provider": "fake", "invite_code": None}, "needs a real model"),
+        ({"risk_classifier": False}, "leave DEPTHMAP_RISK_CLASSIFIER on"),
+        ({"ANTHROPIC_API_KEY": None}, "needs ANTHROPIC_API_KEY"),
+        ({"monthly_budget": None}, "needs DEPTHMAP_MONTHLY_BUDGET"),
+        ({"monthly_budget": 0}, "needs DEPTHMAP_MONTHLY_BUDGET"),
+    ],
+)
+def test_a_check_that_would_check_nothing_stops_the_start(make_checked, change, message):
+    checker = FakeProvider() if change.get("provider") == "fake" else Checker()
+    with pytest.raises(ValueError, match=message):
+        make_checked(checker, **change)
 
 
 # a flagged answer

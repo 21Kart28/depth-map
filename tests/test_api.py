@@ -135,7 +135,12 @@ def test_the_longest_answer_allowed_is_not_too_large(client):
 def test_health_shape(client, path):
     reply = client.get(path)
     assert reply.status_code == 200
-    assert reply.json() == {"status": "ok", "version": __version__, "provider": "fake"}
+    assert reply.json() == {
+        "status": "ok",
+        "version": __version__,
+        "provider": "fake",
+        "risk_check": None,
+    }
 
 
 @pytest.mark.parametrize("provider", [FakeProvider(), FlaggingClassifier()], ids=["lists", "model"])

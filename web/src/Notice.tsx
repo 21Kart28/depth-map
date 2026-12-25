@@ -1,25 +1,20 @@
-import { useEffect, useState } from "react";
-import { getHealth } from "./api";
+import type { Readers } from "./api";
 
 export const IN_DANGER =
   "In the US, call 911 if you are in danger right now, or call or text 988 at any hour.";
 
-// mine is what writes the replies for this person; guests are told before there is a guest
-export function Notice({ mine }: { mine?: string }) {
-  const [forGuests, setForGuests] = useState("");
-  const provider = mine ?? forGuests;
-
-  useEffect(() => {
-    // a server that is down already shows as an error where the question would be
-    getHealth().then((health) => setForGuests(health.provider), () => {});
-  }, []);
-
+export function Notice({ readers }: { readers?: Readers }) {
+  const { provider, risk_check } = readers ?? {};
   return (
     <div className="notice">
       {provider === "fake" && (
         <p>
-          A keyword program instead of an AI model reads your answers, so the themes are rough and
+          A keyword program instead of an AI model writes the replies, so the themes are rough and
           the reflection is a placeholder.
+          {risk_check === "anthropic" &&
+            " While this month's budget lasts, your answer is also sent to Anthropic, whose AI model only checks it for signs that someone may be in danger."}
+          {risk_check === "local" &&
+            " An open AI model, hosted by the person who runs this site, checks your answer for signs that someone may be in danger."}
         </p>
       )}
       {provider === "anthropic" && (

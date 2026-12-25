@@ -56,11 +56,14 @@ class Settings(BaseSettings):
     # reports. Only name a header the proxy overwrites: a client can send any other itself
     client_ip_header: str | None = None
     # answers a day that may reach a paid service; None means 200 when one is in use and no
-    # limit when everything runs offline
+    # limit when everything runs offline. The checks of check_everyone do not count
     daily_model_answers: int | None = Field(default=None, ge=1)
     # when set, only accounts made with this code reach the provider above, and everyone else
     # gets the offline keyword program
     invite_code: SecretStr | None = None
+    # with an invite code set, the provider above also reads everyone else's answers, for the
+    # risk check and nothing more. The keyword program still writes their replies
+    check_everyone: bool = False
     # dollars the Anthropic model may cost in one UTC month; None means no limit
     monthly_budget: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     # opens GET /admin/stats; without one the route answers 404

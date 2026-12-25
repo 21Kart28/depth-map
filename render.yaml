@@ -21,6 +21,10 @@ services:
       # there is no moment when everyone can spend the key; read it on the Environment page
       - key: DEPTHMAP_INVITE_CODE
         generateValue: true
+      # "true" also sends guests' answers to that provider, for the risk check and nothing more.
+      # It needs a real model above: with fake the app refuses to start
+      - key: DEPTHMAP_CHECK_EVERYONE
+        value: "false"
       # dollars a month the Anthropic model may cost
       - key: DEPTHMAP_MONTHLY_BUDGET
         value: "5"

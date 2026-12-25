@@ -199,6 +199,8 @@ class HealthResponse(BaseModel):
     status: str
     version: str
     provider: str
+    # which provider reads answers for the risk check after the phrase lists, if any
+    risk_check: str | None
 
 
 class FeedbackRequest(BaseModel):
@@ -265,6 +267,7 @@ class Me(BaseModel):
 
     username: str | None
     provider: str
+    risk_check: str | None
     answers: int
 
 

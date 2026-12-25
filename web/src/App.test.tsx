@@ -93,6 +93,20 @@ test("a mark that could not be saved is taken back and explained", async () => {
   await waitFor(() => expect(neither.getAttribute("aria-pressed")).toBe("false"));
 });
 
+test("the page says where a guest's answers go before there is a guest, and then what this person gets", async () => {
+  const health = { provider: "fake", risk_check: "anthropic" };
+  fakeServer({ "GET /health": () => Response.json(health) });
+  const { unmount } = render(<App />);
+  expect(await screen.findByText(/also sent to Anthropic/)).toBeTruthy();
+  expect(screen.getByText(/does not reach what was sent to Anthropic/)).toBeTruthy();
+  unmount();
+
+  guestWithAMap({ "GET /health": () => Response.json({ provider: "anthropic" }) });
+  render(<App />);
+  expect(await screen.findByText(/keyword program/)).toBeTruthy();
+  expect(screen.queryByText(/Anthropic/)).toBeNull();
+});
+
 test("two quick marks are sent one after the other, and an older Map does not undo them", async () => {
   const { fetch } = guestWithAMap();
   render(<App />);

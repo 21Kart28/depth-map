@@ -12,7 +12,9 @@ import {
   type MapResponse,
   type Me,
   type Question,
+  type Readers,
   type SafeResponse,
+  getHealth,
   getMap,
   getMe,
   getNextQuestion,
@@ -36,6 +38,8 @@ const EMPTY_MAP: MapResponse = { themes: [], emerging: [], branches: [], moments
 export function App() {
   // undefined until the server has said who this is, null for someone it stores nothing about
   const [me, setMe] = useState<Me | null>();
+  // what reads a guest's answers, for the page to say so before there is a guest
+  const [forGuests, setForGuests] = useState<Readers>();
   // the name of an account whose token the server no longer takes
   const [signedOut, setSignedOut] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
@@ -122,6 +126,8 @@ export function App() {
     // older versions of the page kept an id here that opened someone's answers
     localStorage.removeItem("depthmap-client-id");
     nextQuestion();
+    // a server that is down already shows as an error where the question would be
+    getHealth().then(setForGuests, () => {});
   }, []);
 
   // the button that was clicked is gone once the reply shows, so the focus moves to the reply
@@ -289,7 +295,7 @@ export function App() {
             </button>
           )}
         </div>
-        <Notice mine={me?.provider} />
+        <Notice readers={me ?? forGuests} />
       </section>
       <footer>
         {me !== undefined && !signedOut && (
@@ -305,7 +311,7 @@ export function App() {
           </fieldset>
         )}
         <FeedbackForm />
-        <About provider={me?.provider} />
+        <About readers={me ?? forGuests} />
         <a href="https://github.com/21Kart28/depth-map">Code on GitHub</a>
       </footer>
     </main>

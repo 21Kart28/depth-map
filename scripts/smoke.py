@@ -66,6 +66,9 @@ answer = {
 }
 status, entry = call("POST", "/entries", answer, guest)
 check("POST /entries analyzes a clear answer", status == 201 and entry.get("analysis"), entry)
+if health.get("risk_check"):
+    # "not_run" here means that guests have used up their half of the month's budget
+    check("a model checks what guests write", entry["risk"]["classifier"] == "clear", entry["risk"])
 
 risky = answer | {"response": "I have been thinking about killing myself."}
 status, reply = call("POST", "/entries", risky, guest)
@@ -105,4 +108,5 @@ check("DELETE /me", status == 204, reply)
 status, reply = call("POST", "/sessions", person)
 check("the account is gone", status == 401, reply)
 
-print(f"all checks passed against {BASE} ({health['provider']} provider)")
+reader = health.get("risk_check") or "no model"
+print(f"all checks passed against {BASE} ({health['provider']} provider, risk check: {reader})")

@@ -9,7 +9,15 @@ from depthmap.analysis import analyze
 from depthmap.ask import ENTRIES_SHOWN, ask
 from depthmap.codebook import Codebook, load_codebook
 from depthmap.config import Settings
-from depthmap.models import DEFAULT_CLIENT_ID, AskReply, Entry, ModelCall, Question, QuestionV2
+from depthmap.models import (
+    DEFAULT_CLIENT_ID,
+    AskReply,
+    Entry,
+    ModelCall,
+    Question,
+    QuestionV2,
+    RiskResult,
+)
 from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
 from depthmap.providers import EmbeddingProvider, LLMProvider
 from depthmap.retrieval import best, vector_scores, word_scores
@@ -60,6 +68,10 @@ class Pipeline:
     codebook: Codebook = field(default_factory=load_codebook)
     rules: list[Rule] = field(default_factory=load_rules)
     lexicon: Lexicon = field(default_factory=load_lexicon)
+    # reads answers for the risk check and nothing else, when the provider above is the keyword
+    # program; it rests once the month's spending reaches its budget
+    checker: LLMProvider | None = None
+    checker_budget: float | None = None
 
     def __post_init__(self):
         # built once at startup, so a broken template stops the app instead of failing the
@@ -79,6 +91,13 @@ class Pipeline:
                 raise ValueError(
                     f"DEPTHMAP_MONTHLY_BUDGET cannot count what {service} charges: unset one"
                 )
+
+    @property
+    def risk_reader(self) -> str | None:
+        """The provider that reads answers for the risk check, so the page can name it."""
+        if self.checker:
+            return self.checker.name
+        return self.provider.name if self.settings.risk_classifier else None
 
     def phrase_lists_flag(self, response: str) -> bool:
         """The offline half of the risk check, which no limit may turn away."""
@@ -144,8 +163,11 @@ class Pipeline:
 
     def _check_risk(self, entry: Entry, provider: LLMProvider) -> bool:
         """Whether the risk check flags what was written. A flagged text is stored here."""
-        classifier = provider if self.settings.risk_classifier else None
-        entry.risk = screen(entry.response, self.lexicon, classifier)
+        if self.checker:
+            entry.risk = self._check_with_checker(entry)
+        else:
+            classifier = provider if self.settings.risk_classifier else None
+            entry.risk = screen(entry.response, self.lexicon, classifier)
         if entry.risk.flagged:
             # stored with no analysis and no vector, so no model and no later prompt sees it
             try:
@@ -153,6 +175,22 @@ class Pipeline:
             except Exception as error:
                 raise FlaggedNotStored from error
         return entry.risk.flagged
+
+    def _check_with_checker(self, entry: Entry) -> RiskResult:
+        result = assess(entry.response, self.lexicon)
+        month = datetime.now(UTC).strftime("%Y-%m")
+        if result.flagged:
+            return result
+        if self.checker_budget is not None and self.repo.spending(month) >= self.checker_budget:
+            # the phrase lists alone, as without a checker: refusing every guest until the next
+            # month would close the site
+            logger.warning("the risk check's share of the month's budget is used up")
+            return result
+        checker = TracedProvider(self.checker, entry.id, entry.client_id)
+        try:
+            return screen(entry.response, self.lexicon, checker)
+        finally:
+            self._save_calls(checker.calls)
 
     def _answer(self, entry: Entry, provider: LLMProvider) -> Entry | SafeResponse:
         if self._check_risk(entry, provider):
@@ -197,7 +235,12 @@ class Pipeline:
         """
         if entry.risk is None or entry.risk.flagged:
             return False
-        return entry.risk.classifier == "clear" or not self.settings.risk_classifier
+        if not self.settings.risk_classifier:
+            return True
+        if entry.provider == "fake" and self.provider.name != "fake":
+            # a guest wrote it: the model got it to check, and the page promised no more
+            return False
+        return entry.risk.classifier == "clear"
 
     def closest(
         self, text: str, embedding: list[float] | None, client_id: str, k: int, threshold: float
