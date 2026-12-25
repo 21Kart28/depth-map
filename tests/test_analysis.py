@@ -204,6 +204,13 @@ def test_date_of_a_shown_entry_is_allowed_in_the_reply():
     assert "2026-11-03" in analysis.reflection
 
 
+def test_date_in_a_follow_up_question_is_allowed_in_the_reply():
+    reply = fake_reply(reflection="On 2026-11-03 you called the landlord, and nobody answered.")
+    question = "What happened when you called on 2026-11-03?"
+    analysis = analyze(question, "Nobody answered.", FakeProvider(raw=reply), CODEBOOK, RULES)
+    assert "2026-11-03" in analysis.reflection
+
+
 def test_date_of_an_entry_that_was_not_shown_is_rejected():
     reply = fake_reply(
         reflection="On 2026-11-04 you wrote about the lease, and now about the call."

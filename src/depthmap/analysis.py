@@ -50,9 +50,10 @@ def analyze(
     """
     system = build_system_prompt(codebook)
     user = build_user_prompt(question, response, earlier)
-    # a date in the reply is allowed when the answer or one of the shown entries has it
+    # a date in the reply is allowed when the answer or one of the shown entries has it, or a
+    # follow-up question, which may repeat it from the answer before
     shown = [f"{e.created_at.date().isoformat()} {e.response}" for e in earlier]
-    context = "\n".join([response, *shown])
+    context = "\n".join([question, response, *shown])
     known = set(codebook.active_ids())
     for attempt in (1, 2):
         # Postgres refuses a NUL, and its error would quote the words around it in the log

@@ -38,6 +38,8 @@ __all__ = [
 class Repository(Protocol):
     """Where entries are kept. For one client, list() is newest first, question_history() oldest.
 
+    question_history() leaves out answers to follow-up questions, which are not from the bank.
+
     An entry can be stored with an embedding, the vector retrieval compares entries by, and
     the name of the provider that made it. list_with_embeddings() returns one client's entries
     with a vector from that provider, newest first.
@@ -153,7 +155,7 @@ class InMemoryRepository:
         return next((entry for entry in self._entries if entry.id == entry_id), None)
 
     def question_history(self, client_id: str) -> list[str]:
-        mine = [e for e in self._entries if e.client_id == client_id]
+        mine = [e for e in self._entries if e.client_id == client_id and not e.follow_up_to]
         return [e.question_id for e in sorted(mine, key=lambda e: e.created_at)]
 
     def list(

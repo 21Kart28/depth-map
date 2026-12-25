@@ -147,6 +147,16 @@ def test_question_history_ignores_other_clients(repo):
     assert repo.question_history("local") == ["avoidance-01", "avoidance-01"]
 
 
+def test_a_follow_up_keeps_its_link_and_is_not_in_the_question_history(repo):
+    first = repo.add(make_entry())
+    follow_up = make_entry(created_at=NOW + timedelta(minutes=1))
+    follow_up.follow_up_to = first.id
+    repo.add(follow_up)
+    assert repo.get(follow_up.id) == follow_up
+    assert repo.list() == [follow_up, first]
+    assert repo.question_history("local") == ["avoidance-01"]
+
+
 def make_call(**changes):
     call = {
         "answer_id": "e1",

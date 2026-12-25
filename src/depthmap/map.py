@@ -261,12 +261,18 @@ def compute(
     """Build one client's Map from their entries and the clinician's actions.
 
     A theme is recurring when it is in at least min_entries entries whose first and last are at
-    least min_span_days apart. A theme the clinician added is always shown.
+    least min_span_days apart. An answer and its follow-ups are about one moment, so they count
+    as one entry there and for themes seen together. A theme the clinician added is always shown.
     """
     state = Actions(actions)
     # an entry the risk check flagged has no analysis and takes no part in the Map
     analyzed = [entry for entry in entries if entry.analysis is not None]
     analyzed.sort(key=lambda entry: entry.created_at)
+
+    # the id of the answer each chain began with
+    begun_by: dict[str, str] = {}
+    for entry in analyzed:
+        begun_by[entry.id] = begun_by.get(entry.follow_up_to, entry.id)
 
     themes_of: dict[str, set[str]] = {}
     for entry in analyzed:
@@ -298,14 +304,13 @@ def compute(
         first, last = found[0].created_at, found[-1].created_at
         by_clinician = theme in added
         # the first answer that is both enough entries in and enough days after the first one
-        recurring_since = next(
-            (
-                entry.created_at
-                for entry in found[min_entries - 1 :]
-                if entry.created_at - first >= timedelta(days=min_span_days)
-            ),
-            None,
-        )
+        recurring_since, begun = None, set()
+        for entry in found:
+            begun.add(begun_by[entry.id])
+            long_enough = entry.created_at - first >= timedelta(days=min_span_days)
+            if long_enough and len(begun) >= min_entries:
+                recurring_since = entry.created_at
+                break
         since = None
         acknowledged = state.acknowledged_at(theme)
         if acknowledged is not None:
@@ -346,7 +351,7 @@ def compute(
                     for other, ids in sorted(
                         together.items(), key=lambda pair: (-len(pair[1]), pair[0])
                     )
-                    if len(ids) >= MIN_TOGETHER
+                    if len({begun_by[entry_id] for entry_id in ids}) >= MIN_TOGETHER
                 ],
                 contradicting_entry_ids=[
                     entry.id

@@ -304,8 +304,8 @@ function HowToRead() {
     <>
       <p>Each dot is one answer, oldest on the left. Pick a theme to read its answers.</p>
       <p>
-        Solid line: it keeps coming back, in at least 3 answers over at least 14 days. Dashed line:
-        not yet.
+        Solid line: it keeps coming back, in at least 3 answers over at least 14 days, where an
+        answer and its follow-ups count as one. Dashed line: not yet.
       </p>
       <p>+2 on a branch: two more themes that have not come back yet. Pick the branch to see them.</p>
       <p>

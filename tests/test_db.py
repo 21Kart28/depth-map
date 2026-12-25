@@ -123,6 +123,19 @@ def test_file_from_before_migrations_is_upgraded(tmp_path):
     assert entry.analysis == make_entry().analysis
 
 
+def test_a_version_without_follow_ups_can_still_store_answers(tmp_path):
+    path = str(tmp_path / "new.db")
+    with closing(connect(path)) as db, db:
+        db.execute(
+            "INSERT INTO entries (id, client_id, question_id, question_text, response, created_at,"
+            " prompt_version, codebook_version, provider, embedding, embedding_model, risk) VALUES"
+            " ('e1', 'local', 'q', 'q', 'text', '2026-01-01T00:00:00.000000+00:00', 'v2', 'test',"
+            " 'fake', NULL, NULL, NULL)"
+        )
+    (entry,) = SQLiteRepository(path).list()
+    assert (entry.id, entry.follow_up_to) == ("e1", None)
+
+
 def test_old_vectors_get_the_offline_name_by_their_size(tmp_path):
     path = str(tmp_path / "before.db")
     with closing(sqlite3.connect(path)) as db:
@@ -157,6 +170,7 @@ def test_each_migration_runs_once(tmp_path):
         "0006_model_calls.sql",
         "0007_people.sql",
         "0008_model_spending.sql",
+        "0009_follow_up.sql",
     ]
 
 

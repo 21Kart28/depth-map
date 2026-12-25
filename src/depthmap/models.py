@@ -2,7 +2,14 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 DEFAULT_CLIENT_ID = "local"
 # whose feedback it is when it comes without a token
@@ -162,8 +169,12 @@ class Entry(BaseModel):
     id: str = Field(default_factory=lambda: uuid4().hex)
     # the id of the person who wrote it; the command line has one user and uses the default
     client_id: str = DEFAULT_CLIENT_ID
+    # a question from the bank. An answer to a follow-up question keeps the id of the one its
+    # chain began with, and question_text is what was asked
     question_id: str
     question_text: str
+    # the entry whose follow-up question this one answers
+    follow_up_to: str | None = None
     response: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     analysis: Analysis | None = None
@@ -174,10 +185,18 @@ class Entry(BaseModel):
 
 
 class CreateEntryRequest(BaseModel):
-    """Body of POST /entries."""
+    """Body of POST /entries: an answer to a question from the bank, or to the follow-up question
+    of the person's own earlier entry with the id in follow_up_to."""
 
-    question_id: str
+    question_id: str | None = None
+    follow_up_to: Annotated[str, BeforeValidator(storable)] | None = None
     response: Written
+
+    @model_validator(mode="after")
+    def answers_one_question(self):
+        if (self.question_id is None) == (self.follow_up_to is None):
+            raise ValueError("send either question_id or follow_up_to")
+        return self
 
 
 class AskRequest(BaseModel):

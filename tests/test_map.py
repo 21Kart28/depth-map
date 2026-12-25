@@ -165,6 +165,32 @@ def test_themes_seen_together_three_times_are_listed_with_their_answers():
     ]
 
 
+def follow_up(entry_id, day, themes, to):
+    return make_entry(entry_id, day, themes).model_copy(update={"follow_up_to": to})
+
+
+def test_an_answer_and_its_follow_ups_count_as_one_moment():
+    themes = ["holding-back", "went-well"]
+    chain = [
+        make_entry("a", 0, themes),
+        follow_up("b", 0.01, themes, "a"),
+        follow_up("c", 0.02, themes, "b"),
+    ]
+    later = [make_entry("d", 14, themes), make_entry("e", 15, themes)]
+    result = build(chain + later[:1])
+    assert result.themes == []
+    assert [(theme.count, theme.co_occurring) for theme in result.emerging] == [(4, [])] * 2
+
+    theme = build(chain + later).themes[0]
+    assert theme.recurring_since == START + timedelta(days=15)
+    assert theme.co_occurring[0].entry_ids == ["a", "b", "c", "d", "e"]
+
+
+def test_a_follow_up_without_the_entry_it_follows_counts_on_its_own():
+    entries = [follow_up(f"e{day}", day, ["holding-back"], "deleted") for day in (0, 7, 14)]
+    assert theme_ids(build(entries)) == ["holding-back"]
+
+
 def test_a_question_that_asks_for_both_themes_does_not_count_as_together():
     asks_both = [make_question("both", "functioning", ["holding-back", "putting-off-task"])]
     bank = QuestionBankV2(parse_questions_v2({"questions": asks_both}))

@@ -27,7 +27,8 @@ from depthmap.models import (
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
-       e.prompt_version, e.codebook_version, e.provider, e.embedding, e.risk, a.payload
+       e.prompt_version, e.codebook_version, e.provider, e.follow_up_to, e.embedding,
+       e.risk, a.payload
 FROM entries e LEFT JOIN analyses a ON a.entry_id = e.id
 """
 
@@ -134,8 +135,8 @@ class PostgresRepository:
             db.execute(
                 "INSERT INTO entries (id, client_id, question_id, question_text, response,"
                 " created_at, prompt_version, codebook_version, provider, embedding,"
-                " embedding_model, risk)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " embedding_model, risk, follow_up_to)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     entry.id,
                     entry.client_id,
@@ -149,6 +150,7 @@ class PostgresRepository:
                     embedding,
                     embedding_model,
                     entry.risk.model_dump_json() if entry.risk else None,
+                    entry.follow_up_to,
                 ),
             )
             if entry.analysis is not None:
@@ -167,7 +169,8 @@ class PostgresRepository:
     def question_history(self, client_id: str) -> list[str]:
         with self.connect() as db:
             rows = db.execute(
-                "SELECT question_id FROM entries WHERE client_id = %s ORDER BY created_at, seq",
+                "SELECT question_id FROM entries WHERE client_id = %s"
+                " AND follow_up_to IS NULL ORDER BY created_at, seq",
                 (client_id,),
             ).fetchall()
         return [row["question_id"] for row in rows]

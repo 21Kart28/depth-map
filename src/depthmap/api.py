@@ -85,6 +85,8 @@ CONFLICT = {409: {"model": ErrorResponse}}
 MAX_BODY_BYTES = 100_000
 # answers that may wait for the model at once
 MODEL_PLACES = 20
+# in a row. Every reply ends with a question, so without a limit it would never stop
+MAX_FOLLOW_UPS = 2
 
 
 # reads the token from the Authorization header, and gives /docs its Authorize button
@@ -222,6 +224,28 @@ def create_app(
         if settings.client_ip_header:
             host = request.headers.get(settings.client_ip_header, host)
         return client_key(host)
+
+    def own_entry(entry_id: str, person: Person) -> Entry:
+        entry = repo.get(entry_id)
+        # the same reply for both, so nobody learns which ids exist
+        if entry is None or entry.client_id != person.id:
+            raise HTTPException(404, "entry not found")
+        return entry
+
+    def follow_up_question(entry_id: str, person: Person) -> Question:
+        """The question the model asked back about an entry, if it can still be answered."""
+        entry = earlier = own_entry(entry_id, person)
+        # the keyword program ends every reply with the same line, whatever the answer was
+        if entry.analysis is None or entry.provider == "fake":
+            raise HTTPException(409, "this entry has no question to answer")
+        in_a_row = 0
+        while earlier and earlier.follow_up_to:
+            in_a_row += 1
+            earlier = repo.get(earlier.follow_up_to)
+        if in_a_row >= MAX_FOLLOW_UPS:
+            raise HTTPException(409, "no more follow-up questions here, take the next question")
+        text = entry.analysis.follow_up_question
+        return Question(id=entry.question_id, category="follow-up", text=text)
 
     @contextmanager
     def place(request: Request, text: str, token: Token):
@@ -424,16 +448,21 @@ def create_app(
     @app.post(
         "/entries",
         status_code=201,
-        responses=TOKEN_NEEDED | ANALYSIS_FAILED | OVER_A_LIMIT | BUSY,
+        responses=TOKEN_NEEDED | CONFLICT | ANALYSIS_FAILED | OVER_A_LIMIT | BUSY,
     )
     def create_entry(
         body: CreateEntryRequest, request: Request, token: Token
     ) -> Entry | SafeResponse:
         with place(request, body.response, token) as person:
-            question = bank.get(body.question_id)
+            if body.follow_up_to is None:
+                question = bank.get(body.question_id)
+            else:
+                question = follow_up_question(body.follow_up_to, person)
             if question is None:
                 raise HTTPException(404, "question not found")
-            reply = pipeline_for(person).submit(question, body.response, person.id)
+            reply = pipeline_for(person).submit(
+                question, body.response, person.id, body.follow_up_to
+            )
         if isinstance(reply, Entry):
             logger.info("stored entry %s for question %s", reply.id, question.id)
         else:
@@ -455,11 +484,7 @@ def create_app(
 
     @app.get("/entries/{entry_id}", responses=TOKEN_NEEDED)
     def get_entry(entry_id: str, person: SignedIn) -> Entry:
-        entry = repo.get(entry_id)
-        # the same reply for both, so nobody learns which ids exist
-        if entry is None or entry.client_id != person.id:
-            raise HTTPException(404, "entry not found")
-        return entry
+        return own_entry(entry_id, person)
 
     @app.get("/map", responses=NOT_SIGNED_IN)
     def get_map(person: SignedIn) -> MapResponse:

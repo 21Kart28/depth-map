@@ -108,10 +108,15 @@ class Pipeline:
         question: Question | QuestionV2,
         response: str,
         client_id: str = DEFAULT_CLIENT_ID,
+        follow_up_to: str | None = None,
     ) -> Entry | SafeResponse:
-        """Check, analyze and store one answer. A flagged answer gets the fixed reply instead."""
+        """Check, analyze and store one answer. A flagged answer gets the fixed reply instead.
+
+        follow_up_to is the entry the question came from, when it is not from the bank.
+        """
         self._claim_place(response)
         entry = self._new_entry(client_id, question.id, question.text, response)
+        entry.follow_up_to = follow_up_to
         provider = TracedProvider(self.provider, entry.id, client_id)
         try:
             return self._answer(entry, provider)
