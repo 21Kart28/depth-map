@@ -233,8 +233,9 @@ def create_app(
 
     @app.exception_handler(ProviderError)
     async def provider_error(request: Request, error: ProviderError):
+        # the provider's own words are for the log: they can name the account or its balance
         logger.error("%s", error)
-        return error_response(request, 502, "provider_error", str(error))
+        return error_response(request, 502, "provider_error", "the model did not answer")
 
     # the handler for the closest class wins, so a refusal lands here and not in provider_error
     @app.exception_handler(ProviderRefusal)
@@ -399,9 +400,7 @@ def create_app(
             question = bank.get(body.question_id)
             if question is None:
                 raise HTTPException(404, "question not found")
-            reply = pipeline_for(person).submit(
-                question, body.response, person.id, body.client_emotion
-            )
+            reply = pipeline_for(person).submit(question, body.response, person.id)
         if isinstance(reply, Entry):
             logger.info("stored entry %s for question %s", reply.id, question.id)
         else:
@@ -432,7 +431,7 @@ def create_app(
     @app.get("/map", responses=NOT_SIGNED_IN)
     def get_map(person: SignedIn) -> MapResponse:
         with drawing_map:
-            entries = repo.list(person.id, limit=None)
+            entries = repo.list(person.id, limit=None, analyzed=True)
             return compute(entries, repo.list_actions(person.id), pipeline.codebook, bank)
 
     @app.post("/map/actions", status_code=201, responses=NOT_SIGNED_IN)

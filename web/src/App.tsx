@@ -24,7 +24,7 @@ import {
 } from "./api";
 import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
-import { Notice } from "./Notice";
+import { IN_DANGER, Notice } from "./Notice";
 import { CrisisLines, SafeReply } from "./SafeReply";
 import { dropToken, saveSession, savedSession } from "./session";
 import { ThemeButton } from "./ThemeButton";
@@ -247,8 +247,9 @@ export function App() {
             <>
               <AnalysisView analysis={reply.analysis} />
               <p className="saved">
-                Your answer is saved and its themes are on your Map. A theme gets a solid line once it
-                has come up in at least 3 answers over at least 14 days.
+                {reply.analysis.themes.length > 0
+                  ? "Your answer is saved and its themes are on your Map. A theme gets a solid line once it has come up in at least 3 answers over at least 14 days."
+                  : "Your answer is saved. No theme was found in it, so your Map stays as it was."}
               </p>
               {nextButton}
               <div className="answered">
@@ -265,6 +266,8 @@ export function App() {
           )}
           {busy && <Waiting />}
           {error && <p role="alert">{error}</p>}
+          {/* on a small phone the same words in the notice are below the edge of the screen */}
+          {error && !help && <p>{IN_DANGER}</p>}
           {help && !reply && (
             <section aria-label="Help right now" className="panel">
               <CrisisLines help={help} />

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { getHealth } from "./api";
 
+export const IN_DANGER =
+  "In the US, call 911 if you are in danger right now, or call or text 988 at any hour.";
+
 // mine is what writes the replies for this person; guests are told before there is a guest
 export function Notice({ mine }: { mine?: string }) {
   const [forGuests, setForGuests] = useState("");
@@ -28,8 +31,7 @@ export function Notice({ mine }: { mine?: string }) {
       <p>
         This is a demo, so type made-up answers only. It is not a medical device and does not
         diagnose, treat, or replace care from a licensed professional. Nobody reads answers as they
-        come in. In the US, call 911 if you are in danger right now, or call or text 988 at any
-        hour.
+        come in. {IN_DANGER}
       </p>
     </div>
   );

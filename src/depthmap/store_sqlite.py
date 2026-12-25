@@ -161,11 +161,16 @@ class SQLiteRepository:
             ).fetchall()
         return [row["question_id"] for row in rows]
 
-    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]:
+    def list(
+        self,
+        client_id: str = DEFAULT_CLIENT_ID,
+        limit: int | None = 20,
+        analyzed: bool = False,
+    ) -> list[Entry]:
+        where = "WHERE e.client_id = ? " + ("AND a.payload IS NOT NULL " if analyzed else "")
         with closing(connect(self.path)) as db:
             rows = db.execute(
-                SELECT_ENTRY
-                + "WHERE e.client_id = ? ORDER BY e.created_at DESC, e.rowid DESC LIMIT ?",
+                SELECT_ENTRY + where + "ORDER BY e.created_at DESC, e.rowid DESC LIMIT ?",
                 # sqlite rejects NULL as a limit but reads a negative one as no limit
                 (client_id, -1 if limit is None else limit),
             ).fetchall()

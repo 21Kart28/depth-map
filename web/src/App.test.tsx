@@ -42,6 +42,16 @@ test("sends the answer and shows the analysis and the map", async () => {
   });
 });
 
+test("an answer without a theme is not said to be on the Map", async () => {
+  const entry = { ...ENTRY, analysis: { ...ENTRY.analysis, themes: [] } };
+  fakeServer({ "POST /entries": () => Response.json(entry, { status: 201 }) });
+  render(<App />);
+  await answer("Not much happened.");
+
+  expect(await screen.findByText(/No theme was found in it/)).toBeTruthy();
+  expect(screen.queryByText(/its themes are on your Map/)).toBeNull();
+});
+
 test("the Map comes before the question", async () => {
   fakeServer();
   render(<App />);
@@ -146,7 +156,9 @@ test("a failed analysis is explained and the answer stays in the box", async () 
   render(<App />);
   await answer("Something happened.");
 
-  expect((await screen.findByRole("alert")).textContent).toMatch(/your answer was not saved/);
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(/your answer was not saved/);
+  expect(alert.nextElementSibling?.textContent).toMatch(/call 911 .* text 988/);
   expect(screen.getByDisplayValue("Something happened.")).toBeTruthy();
 });
 

@@ -42,7 +42,6 @@ def analyze(
     provider: LLMProvider,
     codebook: Codebook,
     rules: list[Rule],
-    client_emotion: str | None = None,
     earlier: Sequence[Entry] = (),
 ) -> Analysis:
     """Get an analysis of one answer, asking a second time if the first reply is not usable.
@@ -81,10 +80,8 @@ def analyze(
             user = f"Your last reply was rejected. This time: {reasons}.\n\n{user}"
             continue
 
-        # client_emotion is the client's own word and never comes from the model
         return Analysis(
             **output.model_dump(),
-            client_emotion=client_emotion,
             prompt_version=ANALYSIS_PROMPT_VERSION,
             codebook_version=codebook.version,
         )

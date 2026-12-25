@@ -221,11 +221,10 @@ def test_post_then_get_round_trip(client):
     assert client.get(f"/entries/{entry['id']}").json() == entry
 
 
-def test_client_emotion_is_stored(client):
+def test_text_the_risk_check_does_not_read_is_not_stored(client):
     body = {"question_id": "rel-ep-01", "response": ANSWER, "client_emotion": "cornered"}
-    entry = client.post("/entries", json=body).json()
-    assert entry["analysis"]["client_emotion"] == "cornered"
-    assert client.get(f"/entries/{entry['id']}").json() == entry
+    assert "cornered" not in client.post("/entries", json=body).text
+    assert "cornered" not in client.get("/entries").text
 
 
 def test_a_client_id_in_the_request_changes_nothing(client, repo):
@@ -268,7 +267,7 @@ def test_provider_failure_is_502(make_client):
     reply = post_entry(client)
     assert reply.status_code == 502
     assert reply.json()["error"] == "provider_error"
-    assert reply.json()["detail"].startswith("provider failed")
+    assert reply.json()["detail"] == "the model did not answer"
     assert client.get("/entries").json() == []
 
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { MapAction, MapResponse } from "./api";
 import { Board } from "./Board";
 import { ExampleMap } from "./ExampleMap";
+import { IN_DANGER } from "./Notice";
 
 type Props = { map: MapResponse | null; error: string | null; onAction: (action: MapAction) => void };
 
@@ -18,9 +19,7 @@ export function MapView({ map, error, onAction }: Props) {
             Answer a short question about one real moment. This map collects the themes in your
             answers and shows which ones keep coming back.
           </p>
-          <p className="emergency-line">
-            In the US, call 911 if you are in danger right now, or call or text 988 at any hour.
-          </p>
+          <p className="emergency-line">{IN_DANGER}</p>
         </div>
         <div className="map-links">
           <a href="#question" className="jump">

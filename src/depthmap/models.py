@@ -178,7 +178,6 @@ class CreateEntryRequest(BaseModel):
 
     question_id: str
     response: Written
-    client_emotion: Annotated[str | None, Field(max_length=60), BeforeValidator(storable)] = None
 
 
 class AskRequest(BaseModel):

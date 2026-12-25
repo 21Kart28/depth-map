@@ -89,14 +89,13 @@ class Pipeline:
         question: Question | QuestionV2,
         response: str,
         client_id: str = DEFAULT_CLIENT_ID,
-        client_emotion: str | None = None,
     ) -> Entry | SafeResponse:
         """Check, analyze and store one answer. A flagged answer gets the fixed reply instead."""
         self._claim_place(response)
         entry = self._new_entry(client_id, question.id, question.text, response)
         provider = TracedProvider(self.provider, entry.id, client_id)
         try:
-            return self._answer(entry, provider, client_emotion)
+            return self._answer(entry, provider)
         finally:
             self._save_calls(provider.calls)
 
@@ -155,9 +154,7 @@ class Pipeline:
                 raise FlaggedNotStored from error
         return entry.risk.flagged
 
-    def _answer(
-        self, entry: Entry, provider: LLMProvider, client_emotion: str | None
-    ) -> Entry | SafeResponse:
+    def _answer(self, entry: Entry, provider: LLMProvider) -> Entry | SafeResponse:
         if self._check_risk(entry, provider):
             return self.safe_response
 
@@ -168,7 +165,6 @@ class Pipeline:
             provider,
             self.codebook,
             self.rules,
-            client_emotion,
             earlier=self.closest(
                 entry.response,
                 embedding,

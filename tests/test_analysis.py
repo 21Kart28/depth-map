@@ -137,13 +137,10 @@ def test_confidence_for_another_theme_is_rejected():
     assert "theme_confidence" in raised.value.problems[0]
 
 
-def test_client_emotion_passes_through_untouched():
+def test_a_feeling_named_by_the_model_is_dropped():
     reply = fake_reply(client_emotion="calm")
-    analysis = analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, " Gutted ")
-    assert analysis.client_emotion == " Gutted "
-    assert (
-        analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES).client_emotion is None
-    )
+    analysis = analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES)
+    assert analysis.client_emotion is None
 
 
 def test_provider_error_propagates():

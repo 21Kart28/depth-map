@@ -89,6 +89,15 @@ def test_list_without_a_limit(repo):
     assert len(repo.list()) == 20
 
 
+def test_list_of_analyzed_entries_leaves_flagged_ones_out(repo):
+    analyzed = repo.add(make_entry())
+    flagged = make_entry()
+    flagged.analysis = None
+    repo.add(flagged)
+    assert repo.list(limit=None) == [flagged, analyzed]
+    assert repo.list(limit=None, analyzed=True) == [analyzed]
+
+
 def test_embedding_comes_back_with_its_entry(repo):
     entry = repo.add(make_entry(), embedding=[1.0, 0.5, 0.0, -2.0], embedding_model="m")
     assert repo.list_with_embeddings("local", "m") == [(entry, [1.0, 0.5, 0.0, -2.0])]

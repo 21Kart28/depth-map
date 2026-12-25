@@ -38,7 +38,7 @@ async function fill(section: string, name: string, password: string) {
 
 const crisisLines = () => {
   const ask = within(screen.getByRole("region", { name: "Question and reply" }));
-  return ask.getByText(/call 911 if you are in danger right now, or call or text 988/);
+  return ask.getAllByText(/call 911 if you are in danger right now, or call or text 988/)[0];
 };
 
 const firstVisit = async () => {

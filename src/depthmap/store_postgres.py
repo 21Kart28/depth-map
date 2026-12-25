@@ -172,11 +172,16 @@ class PostgresRepository:
             ).fetchall()
         return [row["question_id"] for row in rows]
 
-    def list(self, client_id: str = DEFAULT_CLIENT_ID, limit: int | None = 20) -> list[Entry]:
+    def list(
+        self,
+        client_id: str = DEFAULT_CLIENT_ID,
+        limit: int | None = 20,
+        analyzed: bool = False,
+    ) -> list[Entry]:
+        where = "WHERE e.client_id = %s " + ("AND a.payload IS NOT NULL " if analyzed else "")
         with self.connect() as db:
             rows = db.execute(
-                SELECT_ENTRY
-                + "WHERE e.client_id = %s ORDER BY e.created_at DESC, e.seq DESC LIMIT %s",
+                SELECT_ENTRY + where + "ORDER BY e.created_at DESC, e.seq DESC LIMIT %s",
                 # LIMIT NULL means no limit in postgres
                 (client_id, limit),
             ).fetchall()
