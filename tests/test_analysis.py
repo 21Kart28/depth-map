@@ -60,7 +60,7 @@ def test_analyze_returns_analysis():
     assert [item.theme for item in analysis.theme_confidence] == analysis.themes
     assert "Word count of your answer: 11" in analysis.reflection
     assert analysis.follow_up_question.endswith("?")
-    assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2.3"
+    assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2.4"
     assert analysis.codebook_version == CODEBOOK.version
     assert provider.calls == 1
 

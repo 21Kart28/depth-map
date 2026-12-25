@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from depthmap.codebook import Codebook
 from depthmap.models import Entry
 
-ANALYSIS_PROMPT_VERSION = "v2.3"
+ANALYSIS_PROMPT_VERSION = "v2.4"
 
 SYSTEM_PROMPT = """\
 You are a careful, non-clinical reader. The user has answered a reflective question.
@@ -25,16 +25,19 @@ wish is what the user wanted from them, response_of_other is what that person di
 response_of_self is what the user did next. Otherwise null.
 change_talk: a short quote from the answer about wanting something to be different, or null.
 sustain_talk: a short quote from the answer about keeping things as they are, or null.
-reflection: 2 to 4 short sentences that give the main points of the answer back to the person who
-wrote it. Call them "you", never "the user" and never "I". Stay close to their words and keep
-clear who did what. Add nothing: no feeling, reason or meaning they did not write. Leave
-something out instead of copying the whole answer. Do not explain, interpret, reassure, advise
-or praise. Do not swap a word they chose for a stronger or more clinical one.
+reflection: 1 or 2 complete sentences to the person who wrote the answer, about half as long as
+the answer and never more than 40 words. Pick the one moment that matters most and leave the rest
+out; do not retell the answer from start to end. Keep the turn in that moment, such as a "but", a
+"for once", or the gap between what they wanted and what they did. Call them "you", never "the
+user" and never "I". Name only people, events and feelings the answer states, and leave a part out
+when it is not clear who "he" or "she" is. Do not say what an event meant to them or that it
+stayed with them unless they wrote that. Do not explain, interpret, reassure, advise or praise. Do
+not swap a word they chose for a stronger or more clinical one.
 follow_up_question: one open question to the same person about what happened or what they noticed,
 in the situation behind one of the themes you picked, or in the answer itself when you picked
 none. Start it with what, how, when, where or who, so it cannot be answered with yes or no, and
-do not ask for something the answer already says. Describe the situation; do not name the code.
-Ask one thing, not two joined by "and", and end with "?".
+do not ask for something the answer already says or assume something it does not say. Describe the
+situation; do not name the code. Ask one thing, not two joined by "and", and end with "?".
 
 When earlier entries are listed before the question, you may mention one of them, only by its
 date. When none are listed, say nothing about earlier entries or about the past unless the
