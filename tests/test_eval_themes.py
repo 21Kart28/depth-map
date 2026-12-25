@@ -1,6 +1,6 @@
 import json
 
-from run_themes import CASES, Counts, score
+from run_themes import CASES, Counts, score, split_by_example, words_in_a_row
 
 from depthmap.codebook import load_codebook
 from depthmap.questions import load_bank
@@ -35,6 +35,17 @@ def test_an_answer_with_no_label_only_adds_wrong_picks():
     assert per_code["went-well"] == Counts(wrong=1)
     assert total.precision == 0.0
     assert total.recall is None
+
+
+def test_words_in_a_row():
+    assert words_in_a_row("We got dinner after a month.", "after a month, dinner") == 3
+    assert words_in_a_row("one", "two") == 0
+
+
+def test_labels_are_split_by_whether_the_answer_repeats_the_example():
+    examples = {"friendships": "We got dinner after a month.", "went-well": "It was fine."}
+    scored = [("Dinner after a month of waiting.", {"friendships", "went-well"}, {"friendships"})]
+    assert split_by_example(scored, examples) == ([True], [False])
 
 
 def test_cases_are_valid_and_not_flagged():
