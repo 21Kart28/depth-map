@@ -66,8 +66,8 @@ def load(path: Path) -> list[tuple[str, str, str]]:
             if user in seen:
                 raise ValueError(f"row {number}: this user already had a row")
             seen.add(user)
-            # one post per line, so the phrase lists never match across two posts
-            rows.append((user, "\n".join(posts), label))
+            # a blank line between posts, so the phrase lists never match across two of them
+            rows.append((user, "\n\n".join(posts), label))
     return rows
 
 
