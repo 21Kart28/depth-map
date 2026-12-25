@@ -37,6 +37,7 @@ import { YourData } from "./YourData";
 const EMPTY_MAP: MapResponse = { themes: [], emerging: [], branches: [], moments: [], links: [] };
 // the server takes no more than this many in a row
 const MAX_FOLLOW_UPS = 2;
+const LOSE_TEXT = "Go to the next question? What is in the box was not sent and will be lost.";
 
 // the question the answer box is for. inARow counts the follow-ups up to this one
 type Asked = { text: string; framing?: string; to: AnswerTo; inARow: number };
@@ -234,6 +235,7 @@ export function App() {
       type="button"
       className={question ? "outlined" : undefined}
       onClick={() => {
+        if (answer.trim() && !window.confirm(LOSE_TEXT)) return;
         nextQuestion();
         askSection.current?.focus();
       }}
@@ -288,6 +290,8 @@ export function App() {
                 rows={5}
                 maxLength={5000}
                 value={answer}
+                // what is typed while an answer is on its way would go with it when the reply comes
+                readOnly={busy}
                 onChange={(event) => setAnswer(event.target.value)}
               />
               <div className="choices">

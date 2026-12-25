@@ -260,6 +260,32 @@ test("the question asked back has a box of its own, next to the next question", 
   expect(body("POST /entries")).toEqual({ follow_up_to: "e2", response: "I turned the phone over." });
 });
 
+test("the next question asks before it drops what is in the box", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const { box } = await askedBack();
+  fireEvent.change(box, { target: { value: "I turned the phone over." } });
+  fireEvent.click(button("Next question"));
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(box.value).toBe("I turned the phone over.");
+
+  confirm.mockReturnValue(true);
+  fireEvent.click(button("Next question"));
+  expect(await screen.findByLabelText(QUESTION.text)).toHaveProperty("value", "");
+  confirm.mockRestore();
+});
+
+test("nothing can be typed while an answer is on its way", async () => {
+  let reply = (_: Response) => {};
+  const waiting = new Promise<Response>((resolve) => (reply = resolve));
+  fakeServer({ "POST /entries": () => waiting });
+  render(<App />);
+  await answer("I put off the landlord call again.");
+  const box = screen.getByLabelText(QUESTION.text);
+  expect(box).toHaveProperty("readOnly", true);
+  reply(Response.json(ENTRY, { status: 201 }));
+  await screen.findByText(ENTRY.analysis.reflection);
+});
+
 test("after two follow-ups in a row only the next question is left", async () => {
   const { body } = await askedBack();
   await followUp("one");
