@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -62,3 +64,11 @@ def test_risk_classifier_follows_the_provider():
         Settings(_env_file=None, provider="anthropic", risk_classifier=False).risk_classifier
         is False
     )
+
+
+def test_env_example_lists_every_setting():
+    text = (Path(__file__).parents[1] / ".env.example").read_text(encoding="utf-8")
+    names = [
+        f.validation_alias or f"DEPTHMAP_{n.upper()}" for n, f in Settings.model_fields.items()
+    ]
+    assert [name for name in names if f"{name}=" not in text] == []
