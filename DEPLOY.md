@@ -59,12 +59,12 @@ UPDATE people SET invited = false WHERE username = 'their-name';
 
 ### What it can cost
 
-- An ordinary answer should cost well under a cent. The open model read about 2,500 tokens and wrote 240 per answer in the evals; at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026 for `claude-haiku-5-5` that many cost $0.0004. The Anthropic model has not been measured.
+- An answer costs about a tenth of a cent with `claude-haiku-5-5`. In the evals it read 5,600 tokens and wrote 890 per answer, risk check included, which is $0.0010 at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026. A budget of $5 is then about 5,000 answers a month. Those answers were one paragraph with no earlier entries in the prompt; longer ones cost more.
 - `DEPTHMAP_MONTHLY_BUDGET` adds up what each call cost, from its tokens and the prices in `src/depthmap/trace.py`. When the month's sum reaches the budget, new answers for the real model get a 429 until the 1st at 00:00 UTC. A flagged answer still gets the crisis lines.
 - The check comes before an answer and the cost is known after it, so answers already with the model can go past the budget. At most 20 are at once. With `claude-haiku-5-5` the longest possible answer costs at most $0.06 and the longest possible question to `POST /ask` at most $0.23, so the most it can go over is about $4.60. That takes 20 people sending 5,000 emoji each at the same second to `POST /ask`, which the page does not use. With 20 of the longest answers it is about $1.20. A dearer model raises both by as much as its price is higher.
 - A call that times out returns no token count, so it is recorded as $0. Anthropic may still charge for it. This is one more reason for the limit in step 1.
 - The app refuses to start with a budget and a model that has no price in `trace.py`, or with a budget and a hosted embedder, because it could not count what they cost.
-- Checking a guest's answer for danger reads about 340 tokens and writes 20, so 1,000 of them cost about $0.05. These checks stop once the month's spending, by guests and invited people together, reaches half of the budget, so a flood of guests leaves the other half to invited people. After that the phrase lists check guests alone, and the log says so. They do not count towards the daily limit.
+- Checking a guest's answer for danger took Haiku about 850 tokens read and 60 written, so 1,000 of them cost about $0.12. These checks stop once the month's spending, by guests and invited people together, reaches half of the budget, so a flood of guests leaves the other half to invited people. After that the phrase lists check guests alone, and the log says so. They do not count towards the daily limit.
 - `DEPTHMAP_DAILY_MODEL_ANSWERS` limits a day to 200 answers and questions together. A failed call is not sent again.
 
 ## Answers nobody can reach

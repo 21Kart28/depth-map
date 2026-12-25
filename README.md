@@ -1,10 +1,10 @@
 # Depth Map
 
-Depth Map is a journal that asks the questions. It asks one specific question at a time, an AI model finds the themes in each answer, and a map shows which themes keep coming back, with a link to every answer behind them.
+Depth Map is a journal that asks one specific question at a time. It finds the themes in each answer, and a map shows which themes keep coming back, with a link to every answer behind them.
 
 **Try it: https://depth-map-gray.vercel.app** (type made-up answers only). The free server sleeps when nobody is using it, so the first question can take about a minute.
 
-The live copy runs on a keyword program instead of an AI model, because each model call costs money. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model for people who type in an invite code, and stops at a monthly budget in dollars.
+With a key, an Anthropic model (`claude-haiku-5-5`) finds the themes and writes a short reflection. The public demo matches keywords instead, so that strangers cannot run up a bill. Its themes are rough and its reflections are placeholders. People who type in an invite code get the model, up to a monthly budget in dollars.
 
 ![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
 
@@ -12,18 +12,41 @@ The live copy runs on a keyword program instead of an AI model, because each mod
 | --- | --- |
 | ![The Map of a made-up person, with one theme picked and its answers beside it](docs/images/map.jpg) | ![A question with an answer typed in](docs/images/question.jpg) |
 
-The Map needs answers at least 14 days apart, so a first visit shows the Map of a made-up person.
+The Map needs answers at least 14 days apart, so a first visit shows the Map of a made-up person. Its themes were written by hand, not found by a model.
+
+## What the model writes back
+
+One of the 27 replies in [this file](eval/results/new-replies-claude-haiku-5-5-2026-12-25-2130.csv), to an answer no prompt was tried on:
+
+> **Answer:** The cafe on Marlow Street still hasn't paid for October. I sent a polite reminder, and then I rewrote it to be slightly less polite before sending.
+>
+> **Reflection:** You sent a polite reminder, then rewrote it to be less polite before it went out.
+>
+> **Question back:** What did the less polite version say that the polite one didn't?
+
+The person can answer that question too. It gives no advice and no praise, and rules in the code reject a reply that does.
 
 ## What the tests showed
 
-All of it is on made-up text, with Qwen3.5-4B, a small free model that runs on a laptop. The Anthropic model has not been scored.
+All of it is on made-up text, and nobody has checked the labels yet. The free model was scored before the last change to the prompt.
 
-- **A list of danger phrases is not enough.** Of 60 made-up sentences that say plainly that someone is in danger, the phrase lists caught 40, and with the open model as a second check 60. Of 32 that only hint at it, the lists caught 2 and the two together 30. The price is more false alarms on ordinary sentences: 13 of 64, against 8 for the lists alone. The two hints that got past both are about suicide, the worst kind to miss.
-- **An agent was not worth it.** To answer questions about earlier answers, an agent that searches step by step got 20 of 48 right, and one search with one model call got 23. A day earlier it was 24 and 22, so neither is clearly better, but the agent read 8 times as much text. The app does one search.
-- **The model picks few themes, and most of them are right.** On 25 answers, 24 of the 25 themes it picked were right, but it found only 24 of the 40 it should have. Matching words in the theme names gets 5 of 21 right. Some test answers repeat example sentences from the model's own prompt, and it found 10 of 10 labels there, against 14 of 28 elsewhere. With the examples taken out of the prompt it still found 9 of 10 and 13 of 28, so they do not explain the score. Answers from people outside this project may still score lower.
-- **The good theme score hid bad replies.** Nobody had read what the model writes back. On 47 answers it called the person "the user" 31 times. After a change to the prompt it never does, and it no longer asks yes or no questions. But 17 of the 47 replies mostly repeat the answer, before it was 16. By one reading, 6 of 24 replies to new answers get something wrong, before it was 5. They are not good enough for real people yet.
+| | keywords or phrase lists | Qwen3.5-4B, free, on a laptop | Claude Haiku 5.5 | Claude Sonnet 5.6 |
+| --- | --- | --- | --- | --- |
+| themes it picked that were right | 5 of 21 | 24 of 25 | 35 of 37 | 38 of 41 |
+| labeled themes it found | 5 of 40 | 24 of 40 | 35 of 40 | 38 of 40 |
+| sentences that say plainly that someone is in danger, caught | 40 of 60 | 60 of 60 | 60 of 60 | 60 of 60 |
+| sentences that only hint at it, caught | 2 of 32 | 30 of 32 | 32 of 32 | 32 of 32 |
+| ordinary sentences flagged by mistake | 8 of 64 | 13 of 64 | 12 of 64 | 10 of 64 |
+| questions about earlier answers, exactly right | | 23 of 48 | 38 of 48 | 46 of 48 |
+| cost of one answer | $0 | $0 | $0.001 | $0.016 |
 
-One analysis took 24 seconds (median) on 4 processor cores without a graphics card, too slow for the page. [docs/EVALS.md](docs/EVALS.md) has the method, the intervals, the lookup scores and a run of the phrase lists on real Reddit posts, where they do no better than flagging everyone. [docs/DECISIONS.md](docs/DECISIONS.md) lists what was chosen, what was turned down, and why.
+- **A list of danger phrases is not enough.** It misses 20 of 60 plain sentences and nearly every hint. With a model as a second check nothing plain got past. The price is a few more false alarms.
+- **The cheap model is enough, except for questions.** Sonnet costs 16 times as much and finds about the same themes and the same danger. It is clearly better at questions about earlier answers, which the page does not offer yet. So the app uses Haiku.
+- **An agent was not worth it.** To answer questions about earlier answers, an agent that searches step by step got 35 and 38 of 48 right in two runs with Haiku. Putting every entry in the prompt got 38 both times, with less than half the calls, so the app does that. One search by meaning got 28 and 26.
+- **The good theme score hid bad replies.** Reading what the model wrote back showed that Haiku mostly repeated the answer in 19 of 24 replies. The prompt had told it to stay close to the person's words. Now it asks for the one moment that matters most, and 5 of 24 are mostly copies. Whether the replies are any good is for people to say, and nobody has rated them yet.
+- **The test answers may be too easy.** Some repeat example sentences from the model's own prompt. With the examples taken out Haiku still found 34 of 40, so they do not explain the score. Answers from people outside this project may still score lower.
+
+[docs/EVALS.md](docs/EVALS.md) has the method, the intervals, the lookup scores and a run of the phrase lists on real Reddit posts, where they do no better than flagging everyone. [docs/DECISIONS.md](docs/DECISIONS.md) lists what was chosen, what was turned down, and why.
 
 ## How it works
 
