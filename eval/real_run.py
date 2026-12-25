@@ -78,7 +78,8 @@ def real_provider(settings: Settings) -> LLMProvider:
 
 def real_settings() -> Settings:
     """The app's own settings, or a stop with a message when they would pick the offline program."""
-    settings = Settings()
+    # the evals answer as guests, who get the keyword program when an invite code is set
+    settings = Settings(invite_code=None)
     if settings.provider == "fake":
         raise SystemExit(
             "this run needs a real model: set ANTHROPIC_API_KEY, or DEPTHMAP_PROVIDER=local"

@@ -66,6 +66,14 @@ def test_themes_stop_at_the_cap_and_save_nothing(model, monkeypatch):
     assert not real_run.RESULTS.exists()
 
 
+def test_a_set_invite_code_still_scores_the_model(model, monkeypatch):
+    monkeypatch.setenv("DEPTHMAP_INVITE_CODE", "a-code")
+    monkeypatch.setattr("sys.argv", ["run_themes.py", "--real"])
+    with pytest.raises(SystemExit, match="dollar cap"):
+        run_themes.main()
+    assert model.calls == 3
+
+
 def test_the_next_eval_starts_from_what_the_last_one_spent(model, monkeypatch):
     real_run.SPENT.write_text("0.25\n")
     monkeypatch.setattr("sys.argv", ["run_safety.py", "--classifier"])
