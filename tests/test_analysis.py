@@ -86,6 +86,15 @@ def test_retry_succeeds_on_second_reply():
     assert analysis.themes
     # told what was wrong, or a model that picks the likeliest words would send the same again
     assert provider.user.startswith("Your last reply could not be used: Invalid JSON")
+    assert provider.user.endswith(ANSWER)
+
+
+def test_a_rejected_wording_is_asked_again_with_the_answer():
+    provider = RecordingProvider(violations="You should call them.")
+    with pytest.raises(AnalysisValidationError):
+        analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
+    assert provider.user.startswith("Your last reply was rejected.")
+    assert provider.user.endswith(ANSWER)
 
 
 def test_follow_up_without_question_mark_is_rejected():

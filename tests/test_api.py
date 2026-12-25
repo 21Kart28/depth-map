@@ -135,6 +135,17 @@ def test_health_shape(client, path):
     assert reply.json() == {"status": "ok", "version": __version__, "provider": "fake"}
 
 
+@pytest.mark.parametrize("provider", [FakeProvider(), FlaggingClassifier()], ids=["lists", "model"])
+def test_a_flagged_text_is_not_logged(repo, caplog, provider):
+    settings = Settings(_env_file=None, provider="fake", risk_classifier=True)
+    client = TestClient(create_app(settings, provider, repo))
+    caplog.set_level("DEBUG")
+    text = RISKY if type(provider) is FakeProvider else ANSWER
+    assert "paragraphs" in post_entry(client, response=text).json()
+    assert "paragraphs" in client.post("/ask", json={"question": text}).json()
+    assert text not in caplog.text
+
+
 def test_usage_counts_flagged_answers_too(client):
     post_entry(client)
     post_entry(client, response=RISKY)

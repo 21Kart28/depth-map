@@ -48,6 +48,15 @@ def test_the_prompt_lists_the_entries_oldest_first():
     assert provider.prompts[0].endswith("Question: What happened?")
 
 
+def test_the_model_reads_the_five_closest_answers(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    for _ in range(7):
+        post_entry(client)
+    ask_api(client, "What did I do about the landlord?")
+    assert provider.prompts[-1].count(ANSWER) == 5
+
+
 def test_the_words_of_the_question_may_be_said_back():
     provider = ScriptedProvider(reply("None of them say you were feeling depressed."))
     assert ask("When was I feeling depressed?", ENTRIES, provider, RULES).entry_ids == []

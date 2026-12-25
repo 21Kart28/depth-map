@@ -1,5 +1,7 @@
+from datetime import timedelta
+
 import pytest
-from test_store import make_entry
+from test_store import NOW, make_entry
 
 from depthmap.providers import FakeEmbeddingProvider
 from depthmap.retrieval import best, vector_scores, word_scores
@@ -13,7 +15,10 @@ EARLIER = {
 
 
 def ids(scores, k=3, threshold=0.0, names=("newest", "middle", "oldest")):
-    entries = [make_entry().model_copy(update={"id": name}) for name in names[: len(scores)]]
+    entries = [
+        make_entry(created_at=NOW - timedelta(days=age)).model_copy(update={"id": name})
+        for age, name in enumerate(names[: len(scores)])
+    ]
     return [scored.entry.id for scored in best(entries, scores, k, threshold)]
 
 
