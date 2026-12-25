@@ -1,4 +1,4 @@
-"""Send 24 answers no prompt was written with, and save what the model writes back.
+"""Send 28 answers that are not for choosing a prompt, and save what the model writes back.
 
     python eval/run_replies.py    the model in the settings (sends every answer to it)
 

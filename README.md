@@ -4,7 +4,7 @@ Depth Map is a journal that asks one specific question at a time. It finds the t
 
 **Try it: https://depth-map-gray.vercel.app** (type made-up answers only). The free server sleeps when nobody is using it, so the first question can take about a minute.
 
-With a key, an Anthropic model (`claude-haiku-5-5`) finds the themes and writes a short reflection. The public demo matches keywords instead, so that strangers cannot run up a bill. Its themes are rough and its reflections are placeholders. People who type in an invite code get the model, up to a monthly budget in dollars.
+With a key, an Anthropic model (`claude-haiku-5-5`) finds the themes and writes a short reflection. The public demo matches keywords instead, so that strangers cannot run up a bill. Its themes are rough and its reflections are placeholders. An invite code that gives people the model, up to a monthly budget in dollars, is built but not switched on.
 
 ![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
 
@@ -16,15 +16,15 @@ The Map needs answers at least 14 days apart, so a first visit shows the Map of 
 
 ## What the model writes back
 
-One of the 27 replies in [this file](eval/results/new-replies-claude-haiku-5-5-2026-12-25-2130.csv), to an answer no prompt was tried on:
+One of the better replies by Haiku, to a made-up answer. [This file](eval/results/new-replies-claude-haiku-5-5-2026-12-25-2130.csv) has all 27 of that run.
 
-> **Answer:** The cafe on Marlow Street still hasn't paid for October. I sent a polite reminder, and then I rewrote it to be slightly less polite before sending.
+> **Answer:** Had a swim for the first time since summer. Only eight lengths, but nobody could ask me anything while my head was under.
 >
-> **Reflection:** You sent a polite reminder, then rewrote it to be less polite before it went out.
+> **Reflection:** You got back in the water for the first time since summer, and under the surface nobody could ask you anything.
 >
-> **Question back:** What did the less polite version say that the polite one didn't?
+> **Question back:** What was it like to have nobody able to ask you anything for those eight lengths?
 
-The person can answer that question too. It gives no advice and no praise, and rules in the code reject a reply that does.
+The person can answer that question too. Rules in the code reject many replies with advice, praise or a diagnosis, but not all.
 
 ## What the tests showed
 
@@ -42,7 +42,7 @@ All of it is on made-up text, and nobody has checked the labels yet. The free mo
 
 - **A list of danger phrases is not enough.** It misses 20 of 60 plain sentences and nearly every hint. With a model as a second check nothing plain got past. The price is a few more false alarms.
 - **The cheap model is enough, except for questions.** Sonnet costs 16 times as much and finds about the same themes and the same danger. It is clearly better at questions about earlier answers, which the page does not offer yet. So the app uses Haiku.
-- **An agent was not worth it.** To answer questions about earlier answers, an agent that searches step by step got 35 and 38 of 48 right in two runs with Haiku. Putting every entry in the prompt got 38 both times, with less than half the calls, so the app does that. One search by meaning got 28 and 26.
+- **An agent was built and not shipped.** On 48 made-up questions about earlier answers it got 35 and 38 right in two runs with Haiku. Putting every entry in the prompt got 38 both times. On 36 practice questions the agent led, 30 to 26. Both gaps are within chance, so the app has the one that needs less than half the calls. One search by meaning got 28 and 26 of the 48.
 - **The good theme score hid bad replies.** Reading what the model wrote back showed that Haiku mostly repeated the answer in 19 of 24 replies. The prompt had told it to stay close to the person's words. Now it asks for the one moment that matters most, and 5 of 24 are mostly copies. Whether the replies are any good is for people to say, and nobody has rated them yet.
 - **The test answers may be too easy.** Some repeat example sentences from the model's own prompt. With the examples taken out Haiku still found 34 of 40, so they do not explain the score. Answers from people outside this project may still score lower.
 

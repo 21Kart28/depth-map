@@ -75,7 +75,7 @@ Each stored vector keeps the name of the model that made it, and only vectors fr
 
 ## An open model on this machine
 
-`DEPTHMAP_PROVIDER=local` sends every prompt to a model server on your own machine, so no key is needed, nothing is paid for and no answer leaves it. The scores in the README are for Qwen3.5-4B (Apache-2.0) on [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13368), with the 2.9 GB file `Qwen3.5-4B-Q4_K_M.gguf` from [Hugging Face](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF). It took 4 GB of memory on the graphics card.
+`DEPTHMAP_PROVIDER=local` sends every prompt to a model server on your own machine, so no key is needed, nothing is paid for and no answer leaves it. The free model in the README's table is Qwen3.5-4B (Apache-2.0) on [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13368), with the 2.9 GB file `Qwen3.5-4B-Q4_K_M.gguf` from [Hugging Face](https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF). It took 4 GB of memory on the graphics card.
 
 ```bash
 llama-server -m Qwen3.5-4B-Q4_K_M.gguf --alias qwen3.5-4b --port 8080 --ctx-size 24576 --parallel 2 --reasoning off
@@ -110,7 +110,7 @@ With `DEPTHMAP_INVITE_CODE` set, only guests and accounts that have given that c
 
 `DEPTHMAP_CHECK_EVERYONE=true` adds the second half of the risk check for those people: the provider in the settings reads each answer the phrase lists let through, and the keyword program still writes the reply. When the model does not answer, the answer is refused with a 502 and not stored, as for everyone else. With Anthropic it needs a budget, and it stops once the month's spending reaches half of it; after that the phrase lists check alone, and `/health` still names Anthropic. What a guest wrote is never shown to the model later, even when they give the invite code afterwards.
 
-When the phrase lists flag an answer that cannot be stored, because the token is missing or expired, the question is gone or the database is down, the fixed reply cannot be sent, since it says "Your entry is saved". The error then also has `emergency`, `resources_intro` and `resources`, the crisis lines from that reply, for the page to show.
+When an answer is flagged that cannot be stored, because the token is missing or expired, the question is gone or the database is down, the fixed reply cannot be sent, since it says "Your entry is saved". The error then also has `emergency`, `resources_intro` and `resources`, the crisis lines from that reply, for the page to show.
 
 ## What each model call took
 
@@ -159,7 +159,7 @@ Four scripts can score a real model. With a key, each run spends money and sends
 ```bash
 python eval/run_themes.py --real           # up to 50 model calls
 python eval/run_safety.py --classifier     # about 150 model calls
-python eval/run_replies.py                 # about 30 model calls: replies to 28 answers no prompt was written with
+python eval/run_replies.py                 # about 30 model calls: replies to 28 answers that are not for choosing a prompt
 ```
 
 The themes run makes one risk check call and one analysis call for each of the 25 answers. With `--no-examples` it takes the example answers out of the prompt first, to show how much the score leans on them; the app's prompt stays as it is. It also saves a sheet, `replies-*.csv`, with what the model wrote back to each answer. Two people rate a copy each with 0 or 1, without seeing the other's, and `python eval/rate_replies.py mine.csv theirs.csv` counts how often each rule held and how far the two agree. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.

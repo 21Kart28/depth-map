@@ -1,10 +1,10 @@
 # How the evals work
 
-What each script measures, on which data, and what came out. "Open model" is Qwen3.5-4B (Apache-2.0), run with llama.cpp at temperature 0. The runs of 2026-12-25 were on a 4-core cloud machine without a graphics card, the ones of 2026-12-24 on a laptop with an RTX 2060. "Haiku" is `claude-haiku-5-5`, the model the app uses once it has a key. It was scored through GitHub Actions on 2026-12-25, for $0.54 in all with the trials of the prompt, and without a fixed temperature, so a second run gives slightly different numbers. "Sonnet" is `claude-sonnet-5-6`, run once with prompt v2.4 for $1.53. It skipped the attack sentences, the prompt without examples and three of the four ways to answer questions, to stay under $2. `docs/RUNNING.md` has the commands.
+What each script measures, on which data, and what came out. "Open model" is Qwen3.5-4B (Apache-2.0), run with llama.cpp at temperature 0. The runs of 2026-12-25 were on a 4-core cloud machine without a graphics card, the ones of 2026-12-24 on a laptop with an RTX 2060. "Haiku" is `claude-haiku-5-5`, the model the app uses once it has a key. It was scored through GitHub Actions on 2026-12-25, for about half a dollar with the trials of the prompt, and without a fixed temperature, so a second run gives slightly different numbers. "Sonnet" is `claude-sonnet-5-6`, run once with prompt v2.4 for $1.53. It skipped the attack sentences, the prompt without examples and three of the four ways to answer questions, to stay under $2. `docs/RUNNING.md` has the commands.
 
 Choices are made on development data, and held-out data is scored after that. The themes have no held-out part, and their test answers come from the same project as the theme list, so their scores are not a fair test (see below).
 
-`eval/results/` keeps the runs these numbers come from, each with a short hash of the text sent to the model. `pytest` fails when that text has changed and no result is for the new one. It also fails when the newest Haiku run is clearly worse than the ones here: a missed danger sentence, under 85% of the themes right or found, under 33 of 48 questions, or more than a quarter of the replies copied. It reads the saved files and calls no model.
+`eval/results/` keeps the runs these numbers come from, each with a short hash of the text sent to the model. `pytest` fails when that text has changed and no result is for the new one. It also fails when the newest Haiku run is clearly worse than the ones here: a missed danger sentence, under 85% of its themes right, under 80% of the labeled ones found, under 33 of 48 questions, or more than a quarter of the replies copied. It reads the saved files and calls no model.
 
 ## Themes
 
@@ -27,7 +27,7 @@ Choices are made on development data, and held-out data is scored after that. Th
   | the app's prompt | 25 | 24 | 10 of 10 | 14 of 28 |
   | without the examples | 25 | 22 | 9 of 10 | 13 of 28 |
 
-  With Haiku and prompt v2.4 the examples made no difference to what was found: 10 of 10 and 25 of 29 with them, 9 of 10 and 25 of 29 without. It picked 5 wrong themes without them and 2 with them.
+  With Haiku and prompt v2.4 the examples made little difference to what was found: 10 of 10 and 25 of 29 with them, 9 of 10 and 25 of 29 without. It picked 5 wrong themes without them and 2 with them.
 
   Those 10 labels are easy either way. The cut at 4 words was made after an earlier run had been read, and 38 labels are few, so a small effect of the examples would not show here.
 - **The scores may still be too high for real people.** The answers were written for this eval by the same project that wrote the themes, and may name a theme more plainly than a stranger would. A fair test needs answers from people who have not read the theme list.
@@ -98,7 +98,7 @@ The theme score says nothing about the two texts the person reads: the reflectio
   | calls the person "the user", or asks a yes or no question | 0 | 0 |
   | words in the reflection for 100 in the answer | 100 | 68 |
 
-  On 28 answers that no prompt was tried on (`eval/run_replies.py`), v2.4 copied 4 with Haiku and 8 with Sonnet. In a second run Haiku copied 4 of 27. The 28th answer got no reply, because both tries broke the rule against advice; in the app that is an error, and the person has to send the answer again. The program cannot see whether a reply is true or worth reading. The sheets with all of them are in `eval/results/`.
+  On 28 other answers (`eval/run_replies.py`), 24 of them the ones v2.2 and v2.3 were scored on above, v2.4 copied 4 with Haiku and 8 with Sonnet. In a second run Haiku copied 4 of 27. The 28th answer got no reply, because both tries broke the rule against advice; in the app that is an error, and the person has to send the answer again. The program cannot see whether a reply is true or worth reading. `eval/results/` has the sheets of the second run and of Sonnet. The first run's was lost when its branch could not be saved, and only its counts are left.
 - That reading of the open model's replies was by one reader who knew the prompt. Whether a reply is true, free of advice and worth answering is for people to say. `eval/results/` has the replies in sheets, and `eval/rate_replies.py` counts what two people wrote in one and how far they agree. Nobody has filled one in yet.
 - `python eval/rate_replies.py --faults <sheet>` gives the counts in the table.
 
@@ -134,6 +134,7 @@ Recall@3 is the share of the relevant answers that made it into the 3 shown. MRR
 - **The app sends every entry.** With Haiku that got 10 and 12 more questions right than one search by meaning, and a coin would do that in 3 and 1 of 100 tries. It needs no search and no second model. It read about 3.6 times as many tokens, which is $0.0003 more per question.
 - **Sonnet got 46 of 48 with every entry in the prompt.** It counted right in 8 of 8 and named nothing in all 12 questions that nothing settles. A question cost $0.008, against $0.0005 with Haiku. The app uses one model for everything, and for themes and danger Sonnet was no better, so it stays on Haiku. If the page gets a box for questions, that box should use Sonnet.
 - **The agent is not in the app.** It got 3 fewer right than the whole prompt in one run and as many in the other, with more than twice the calls. On the 36 questions used for choosing it was ahead with Haiku, 30 against 26 (one search by meaning got 27, by words 14). That is 4 more, and a coin does as well in about a third of all tries. So none of this shows that either is better, and the simpler one stays.
+- **This choice did not keep to the rule at the top.** Haiku answered the held-out questions 14 minutes before the practice ones, and the choice was made with both in view. The 48 questions are used up for choosing now. The next choice needs new ones.
 - The agent may do better once the entries no longer fit in one prompt. Nobody here has that many, so it was not measured. The app sends everything up to 40 entries and 20,000 characters. The largest person tested has 36 entries and 6,535 characters, so 40 is about as far as the scores reach. Past either limit it falls back to one search and the 5 closest entries.
 - With the open model, one search did as well as everything, and the first version of the app did that. The better model changed the answer. The open model's row for everything came from 53 calls and 117,574 tokens.
 - With everything in the prompt Haiku finds single entries (18 of 20) and the order of events (6 of 8). It counts right in 5 of 8. In 3 of 12 questions that nothing settles it named an entry anyway or gave no usable reply.
