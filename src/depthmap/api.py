@@ -2,7 +2,7 @@ import logging
 import secrets
 from contextlib import contextmanager
 from http import HTTPStatus
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
 from depthmap import __version__
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError, problem_text
@@ -95,6 +96,8 @@ def create_app(
     pipeline = Pipeline(settings, provider, embedder, repo)
     limiter = RateLimiter(settings.rate_limit_client, settings.rate_limit_total)
     model_places = BoundedSemaphore(MODEL_PLACES)
+    # one at a time: 40 large Maps at once took more memory than the small host has
+    drawing_map = Lock()
     healthy = HealthResponse(status="ok", version=__version__, provider=provider.name)
 
     app = FastAPI(
@@ -107,6 +110,8 @@ def create_app(
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
+    # counts what arrives, for a request that does not say how long it is
+    app.add_middleware(RequestBodyLimitMiddleware, max_body_size=MAX_BODY_BYTES)
 
     @app.middleware("http")
     async def refuse_large_bodies(request: Request, call_next):
@@ -281,8 +286,9 @@ def create_app(
 
     @app.get("/map")
     def get_map(client_id: ClientId = DEFAULT_CLIENT_ID) -> MapResponse:
-        entries = repo.list(client_id, limit=None)
-        return compute(entries, repo.list_actions(client_id), pipeline.codebook, bank)
+        with drawing_map:
+            entries = repo.list(client_id, limit=None)
+            return compute(entries, repo.list_actions(client_id), pipeline.codebook, bank)
 
     @app.post("/map/actions", status_code=201)
     def add_theme_action(body: ThemeActionRequest) -> ThemeAction:

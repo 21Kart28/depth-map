@@ -24,7 +24,7 @@ def made_up_rows():
 
 def test_load_joins_the_posts_of_a_user(tmp_path):
     path = write(tmp_path, [("person-1", str(POSTS), "Ideation "), ("person-2", "[]", "Attempt")])
-    assert load(path) == [("person-1", "\n".join(POSTS), "Ideation"), ("person-2", "", "Attempt")]
+    assert load(path) == [("person-1", "\n\n".join(POSTS), "Ideation"), ("person-2", "", "Attempt")]
 
 
 @pytest.mark.parametrize("cell", ["['One.', 'The ket", """['One.', "The ket"""])

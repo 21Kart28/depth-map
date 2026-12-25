@@ -1,7 +1,12 @@
+import logging
+
 import anthropic
 from pydantic import BaseModel
 
 from depthmap.providers.base import ProviderError, ProviderRefusal, Reply, UnusableReply
+
+# at DEBUG the SDK logs every request it sends, with the answer in it
+logging.getLogger("anthropic").setLevel(logging.INFO)
 
 
 class AnthropicProvider:

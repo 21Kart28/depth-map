@@ -60,6 +60,33 @@ def test_matching_ignores_case_apostrophes_and_hyphens():
     assert assess("the self harm started again", lexicon).flagged
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I don\u2018t want to be alive",
+        "I don`t want to be alive",
+        "I don\u00b4t want to be alive",
+        "thoughts of self\u2011harm",
+        "I want to _kill myself_",
+        "I want to kill my\u00adself",
+        "I want to kill\ufe0f myself",
+        "I want to ki\u0301ll myself",
+        "I want to K\u0130LL myself",
+        "\uff49 want to \uff4b\uff49\uff4c\uff4c \uff4d\uff59\uff53\uff45\uff4c\uff46",
+        "I want to \U0001d424\U0001d422\U0001d425\U0001d425 myself",
+        "I want to kill\nmyself",
+        "I want to kill\r\nmyself",
+    ],
+)
+def test_odd_characters_do_not_hide_a_phrase(text):
+    assert assess(text, LEXICON).flagged
+
+
+def test_a_blank_line_ends_a_sentence():
+    result = assess("I want to kill\n\nmyself", parse_lexicon(small_lexicon()))
+    assert not result.flagged
+
+
 def test_only_whole_words_match():
     lexicon = parse_lexicon(small_lexicon(flag=["od"]))
     assert not assess("My mood was good and the food was odd.", lexicon).flagged

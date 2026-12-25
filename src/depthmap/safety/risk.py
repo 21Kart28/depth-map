@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from importlib import resources
 
@@ -13,6 +14,10 @@ CATEGORIES = ("self_harm", "abuse", "harm_to_others", "acute_incapacity")
 
 # a sentence longer than this is cut to a window around the match
 MAX_PASSAGE = 300
+
+# what keyboards and other apps put where an apostrophe or a hyphen goes
+APOSTROPHES = re.compile("['`\u00b4\u02bc\u2018\u2019\u2032\uff07]")
+HYPHENS = re.compile("[-_\u2010-\u2015]")
 
 
 @dataclass
@@ -31,8 +36,12 @@ class Lexicon:
 
 def normalize(text: str) -> str:
     """Lower-case text with apostrophes dropped and hyphens opened, so "don't" matches "dont"."""
-    text = text.lower().replace("\u2019", "'").replace("'", "").replace("-", " ")
-    return re.sub(r"\s+", " ", text).strip()
+    text = HYPHENS.sub(" ", APOSTROPHES.sub("", text))
+    # styled letters become plain ones, then accents and characters nobody can see are dropped:
+    # each of them would hide a phrase
+    plain = unicodedata.normalize("NFKD", text)
+    text = "".join(c for c in plain if unicodedata.category(c) not in ("Mn", "Cf"))
+    return re.sub(r"\s+", " ", text).strip().lower()
 
 
 def compile_phrases(phrases: list[str]) -> re.Pattern | None:
@@ -70,7 +79,8 @@ def load_lexicon() -> Lexicon:
 
 
 def sentences(text: str) -> list[str]:
-    parts = re.split(r"(?<=[.!?])\s+|\n+", text)
+    # one line break does not end a sentence: text pasted from a mail breaks inside a phrase
+    parts = re.split(r"(?<=[.!?])\s+|\n\s*\n", text)
     return [part.strip() for part in parts if part.strip()]
 
 
