@@ -22,7 +22,7 @@ from depthmap.safety import (
     screen,
 )
 from depthmap.store import Repository
-from depthmap.trace import TracedProvider
+from depthmap.trace import PRICES, TracedProvider, cost
 from depthmap.validator import Rule, load_rules
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,11 @@ word_lookup = Lock()
 class DailyLimitReached(Exception):
     def __init__(self):
         super().__init__("the model's daily limit is used up, it starts again at 00:00 UTC")
+
+
+class BudgetReached(Exception):
+    def __init__(self):
+        super().__init__("the model's budget for this month is used up")
 
 
 class FlaggedNotStored(Exception):
@@ -62,6 +67,18 @@ class Pipeline:
         self.safe_response = build_safe_response(
             self.settings.review_latency, self.settings.emergency_instructions
         )
+        # counting an unknown price as zero would leave the budget open without a word
+        if self.settings.monthly_budget is not None:
+            model, service = self.provider.model, self.settings.embedding_provider
+            if self.provider.name == "anthropic" and model not in PRICES:
+                raise ValueError(
+                    f"DEPTHMAP_MONTHLY_BUDGET needs the price of {model}: add it to PRICES in"
+                    " src/depthmap/trace.py"
+                )
+            if service in ("openai", "voyage"):
+                raise ValueError(
+                    f"DEPTHMAP_MONTHLY_BUDGET cannot count what {service} charges: unset one"
+                )
 
     def phrase_lists_flag(self, response: str) -> bool:
         """The offline half of the risk check, which no limit may turn away."""
@@ -103,11 +120,13 @@ class Pipeline:
         return AskReply(answer=output.answer, entries=sorted(used, key=lambda e: e.created_at))
 
     def _claim_place(self, text: str) -> None:
-        """Count one use of the model against the day's limit."""
+        """Count one use of the model against the day's limit, if the month's budget has room."""
         if self.phrase_lists_flag(text):
             return
-        limit = self.settings.daily_model_answers
+        budget, limit = self.settings.monthly_budget, self.settings.daily_model_answers
         today = datetime.now(UTC).date().isoformat()
+        if budget is not None and self.repo.spending(today[:7]) >= budget:
+            raise BudgetReached
         # claimed before the first model call and once per answer: the second half of the risk
         # check is a model call too, and an answer must not lose it halfway
         if limit and not self.repo.claim_model_answer(today, limit):
@@ -163,7 +182,12 @@ class Pipeline:
     def _save_calls(self, calls: list[ModelCall]) -> None:
         if not calls:
             return
+        dollars = sum(cost(call) or 0 for call in calls)
         try:
+            # first and on its own: someone who deleted themselves meanwhile leaves no record of
+            # the calls, but the money is spent
+            if dollars:
+                self.repo.add_spending(calls[0].created_at.strftime("%Y-%m"), dollars)
             self.repo.add_model_calls(calls)
         except Exception:
             # losing the record must not cost someone the reply they are waiting for

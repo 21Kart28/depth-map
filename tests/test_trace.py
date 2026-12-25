@@ -8,7 +8,7 @@ from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.providers import FakeProvider, ProviderRefusal
 from depthmap.store import InMemoryRepository
-from depthmap.trace import percentile, summarize
+from depthmap.trace import LONG_PROMPT, cost, percentile, summarize
 
 
 @pytest.fixture
@@ -103,6 +103,14 @@ def test_summarize():
     assert analysis.dollars == pytest.approx(0.0006)
     assert risk.dollars is None
     assert summarize([]) == []
+
+
+def test_a_long_prompt_costs_five_times_as_much():
+    model = "claude-haiku-5-5"
+    short = make_call(model=model, input_tokens=LONG_PROMPT, output_tokens=0)
+    long = make_call(model=model, input_tokens=LONG_PROMPT + 1, output_tokens=0)
+    assert cost(short) == pytest.approx(0.01)
+    assert cost(long) == pytest.approx(0.05, rel=1e-4)
 
 
 def test_admin_stats_show_the_calls(repo, send):

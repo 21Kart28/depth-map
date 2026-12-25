@@ -354,5 +354,20 @@ class PostgresRepository:
             for statement in DELETE_ANSWERS:
                 db.execute(statement, (client_id,))
 
+    def add_spending(self, month: str, dollars: float) -> None:
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO model_spending (month, dollars) VALUES (%s, %s) ON CONFLICT (month)"
+                " DO UPDATE SET dollars = model_spending.dollars + excluded.dollars",
+                (month, dollars),
+            )
+
+    def spending(self, month: str) -> float:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT dollars FROM model_spending WHERE month = %s", (month,)
+            ).fetchone()
+        return row["dollars"] if row else 0.0
+
     def ping(self) -> None:
         self.connect().close()

@@ -59,6 +59,7 @@ def test_new_file_gets_the_tables(tmp_path):
         "feedback",
         "model_use",
         "model_calls",
+        "model_spending",
         "people",
         "sessions",
         "schema_migrations",
@@ -155,6 +156,7 @@ def test_each_migration_runs_once(tmp_path):
         "0005_embedding_model.sql",
         "0006_model_calls.sql",
         "0007_people.sql",
+        "0008_model_spending.sql",
     ]
 
 

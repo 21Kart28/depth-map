@@ -45,7 +45,7 @@ from depthmap.models import (
     SignInRequest,
     Usage,
 )
-from depthmap.pipeline import DailyLimitReached, FlaggedNotStored, Pipeline
+from depthmap.pipeline import BudgetReached, DailyLimitReached, FlaggedNotStored, Pipeline
 from depthmap.providers import (
     EmbeddingProvider,
     FakeProvider,
@@ -260,6 +260,11 @@ def create_app(
     async def old_schema(request: Request, error: OldSchemaError):
         logger.error("%s", error)
         return error_response(request, 500, "old_schema", str(error))
+
+    @app.exception_handler(BudgetReached)
+    async def budget_reached(request: Request, error: BudgetReached):
+        logger.warning("%s", error)
+        return error_response(request, 429, "budget_reached", str(error))
 
     @app.exception_handler(FlaggedNotStored)
     async def flagged_not_stored(request: Request, error: FlaggedNotStored):

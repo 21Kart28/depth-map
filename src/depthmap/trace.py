@@ -14,6 +14,17 @@ logger = logging.getLogger(__name__)
 
 # dollars per million tokens read and written, from the provider's price page in December 2026
 PRICES = {"claude-haiku-5-5": (0.10, 0.50)}
+# a call that reads more than this many tokens costs five times as much, both ways
+LONG_PROMPT = 100_000
+
+
+def cost(call: ModelCall) -> float | None:
+    """What one call cost in dollars, or None when its model has no price here."""
+    if call.model not in PRICES:
+        return None
+    price_in, price_out = PRICES[call.model]
+    dollars = (call.input_tokens * price_in + call.output_tokens * price_out) / 1e6
+    return dollars * 5 if call.input_tokens > LONG_PROMPT else dollars
 
 
 class TracedProvider:
@@ -73,9 +84,6 @@ def summarize(calls: list[ModelCall]) -> list[StepStats]:
     stats = []
     for (step, model), group in sorted(groups.items()):
         seconds = [call.seconds for call in group]
-        tokens_in = sum(call.input_tokens for call in group)
-        tokens_out = sum(call.output_tokens for call in group)
-        price = PRICES.get(model)
         per_answer = Counter(call.answer_id for call in group)
         stats.append(
             StepStats(
@@ -86,9 +94,9 @@ def summarize(calls: list[ModelCall]) -> list[StepStats]:
                 asked_again=sum(count > 1 for count in per_answer.values()),
                 median_seconds=percentile(seconds, 50),
                 p95_seconds=percentile(seconds, 95),
-                input_tokens=tokens_in,
-                output_tokens=tokens_out,
-                dollars=(tokens_in * price[0] + tokens_out * price[1]) / 1e6 if price else None,
+                input_tokens=sum(call.input_tokens for call in group),
+                output_tokens=sum(call.output_tokens for call in group),
+                dollars=sum(cost(call) for call in group) if model in PRICES else None,
             )
         )
     return stats

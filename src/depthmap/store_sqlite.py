@@ -343,5 +343,20 @@ class SQLiteRepository:
             for statement in DELETE_ANSWERS:
                 db.execute(statement, (client_id,))
 
+    def add_spending(self, month: str, dollars: float) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "INSERT INTO model_spending (month, dollars) VALUES (?, ?) ON CONFLICT (month)"
+                " DO UPDATE SET dollars = model_spending.dollars + excluded.dollars",
+                (month, dollars),
+            )
+
+    def spending(self, month: str) -> float:
+        with closing(connect(self.path)) as db:
+            row = db.execute(
+                "SELECT dollars FROM model_spending WHERE month = ?", (month,)
+            ).fetchone()
+        return row["dollars"] if row else 0.0
+
     def ping(self) -> None:
         connect(self.path).close()

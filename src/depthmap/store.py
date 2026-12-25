@@ -53,6 +53,7 @@ class Repository(Protocol):
     returns False when the person is no longer a guest.
     find_person() goes by the hash of a token and skips one that has expired.
     delete_person() is delete_answers() plus the tokens and the person, in one transaction.
+    spending() is what the model calls of a month cost, in dollars, and deleting never lowers it.
     ping() raises if the database cannot be reached.
     """
 
@@ -109,6 +110,10 @@ class Repository(Protocol):
 
     def delete_person(self, client_id: str) -> None: ...
 
+    def add_spending(self, month: str, dollars: float) -> None: ...
+
+    def spending(self, month: str) -> float: ...
+
     def ping(self) -> None: ...
 
 
@@ -120,6 +125,7 @@ class InMemoryRepository:
         self._feedback = []
         self._model_calls = []
         self._model_use = defaultdict(int)
+        self._spending = defaultdict(float)
         self._people = {}
         self._sessions = {}
         self._lock = Lock()
@@ -264,6 +270,13 @@ class InMemoryRepository:
         self._end_sessions(client_id)
         self._people.pop(client_id, None)
         self.delete_answers(client_id)
+
+    def add_spending(self, month: str, dollars: float) -> None:
+        with self._lock:
+            self._spending[month] += dollars
+
+    def spending(self, month: str) -> float:
+        return self._spending[month]
 
     def ping(self) -> None:
         pass

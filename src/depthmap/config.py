@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     # when set, only accounts made with this code reach the provider above, and everyone else
     # gets the offline keyword program
     invite_code: SecretStr | None = None
+    # dollars the Anthropic model may cost in one UTC month; None means no limit
+    monthly_budget: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     # opens GET /admin/stats; without one the route answers 404
     admin_token: SecretStr | None = None
 
@@ -96,5 +98,6 @@ class Settings(BaseSettings):
                 "embedding_provider": "none",
                 "risk_classifier": False,
                 "daily_model_answers": None,
+                "monthly_budget": None,
             }
         )
