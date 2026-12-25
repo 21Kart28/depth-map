@@ -336,12 +336,16 @@ def create_app(
         person, token = accounts.make_guest(body.smoke)
         return NewMe(**about(person), token=token)
 
-    @app.post("/accounts", status_code=201, responses=WRONG_INVITE_CODE | CONFLICT | OVER_A_LIMIT)
+    @app.post(
+        "/accounts",
+        status_code=201,
+        responses=WRONG_INVITE_CODE | CONFLICT | OVER_A_LIMIT | BUSY,
+    )
     def add_account(body: AccountRequest, request: Request, visitor: Visitor) -> NewMe:
         person, token = accounts.make_account(body, address(request), visitor)
         return NewMe(**about(person), token=token)
 
-    @app.post("/sessions", status_code=201, responses=NOT_SIGNED_IN | OVER_A_LIMIT)
+    @app.post("/sessions", status_code=201, responses=NOT_SIGNED_IN | OVER_A_LIMIT | BUSY)
     def sign_in(body: SignInRequest, request: Request) -> NewMe:
         person, token = accounts.sign_in(body, address(request))
         return NewMe(**about(person), token=token)
