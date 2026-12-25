@@ -3,7 +3,8 @@ import real_run
 import run_safety
 import run_themes
 
-from depthmap.providers import FakeProvider, ProviderRefusal
+from depthmap.config import Settings
+from depthmap.providers import FakeProvider, ProviderRefusal, get_provider
 
 
 def test_run_without_a_key_stops(monkeypatch, tmp_path):
@@ -90,6 +91,12 @@ def test_the_next_eval_starts_from_what_the_last_one_spent(model, monkeypatch):
         run_safety.main()
     assert model.calls == 1
     assert not real_run.RESULTS.exists()
+
+
+def test_only_an_eval_sends_a_failed_call_again():
+    settings = Settings(_env_file=None, provider="anthropic", anthropic_api_key="not-a-key")
+    assert get_provider(settings).max_retries == 0
+    assert real_run.real_provider(settings).max_retries == 5
 
 
 def test_a_refused_call_counts_towards_the_cap(model, monkeypatch):

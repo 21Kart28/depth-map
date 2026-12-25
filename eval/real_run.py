@@ -16,7 +16,13 @@ from depthmap.prompts.analysis import (
     build_system_prompt,
     build_user_prompt,
 )
-from depthmap.providers import LLMProvider, ProviderError, Reply, get_provider
+from depthmap.providers import (
+    AnthropicProvider,
+    LLMProvider,
+    ProviderError,
+    Reply,
+    get_provider,
+)
 from depthmap.safety.classifier import RISK_PROMPT, RISK_PROMPT_VERSION, build_risk_prompt
 from depthmap.trace import PRICES
 
@@ -72,6 +78,10 @@ class CappedProvider:
 def real_provider(settings: Settings) -> LLMProvider:
     """The model in the settings, behind a dollar cap when EVAL_MAX_DOLLARS is set."""
     provider = get_provider(settings)
+    if isinstance(provider, AnthropicProvider):
+        # one busy moment in 350 calls would end the run or count as a wrong answer, so a refused
+        # connection, a rate limit or a server error is waited out
+        provider.max_retries = 5
     cap = os.environ.get("EVAL_MAX_DOLLARS")
     return CappedProvider(provider, float(cap)) if cap else provider
 
