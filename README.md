@@ -8,6 +8,8 @@ With a key, an Anthropic model (`claude-haiku-5-5`) finds the themes and writes 
 
 ![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
 
+The person here is made up. The reply is one that Haiku gave in the tests, played back from [its file](eval/results/replies-claude-haiku-5-5-2026-12-25-2143.csv).
+
 | The Map | A question |
 | --- | --- |
 | ![The Map of a made-up person, with one theme picked and its answers beside it](docs/images/map.jpg) | ![A question with an answer typed in](docs/images/question.jpg) |
@@ -28,7 +30,7 @@ The person can answer that question too. Rules in the code reject many replies w
 
 ## What the tests showed
 
-All of it is on made-up text, and nobody has checked the labels yet. The free model was scored before the last change to the prompt.
+All of it is on made-up text, and nobody has checked the labels yet. The free model was scored before the last change to the prompt. Where something ran twice, the table has the first run.
 
 | | keywords or phrase lists | Qwen3.5-4B, free, on a laptop | Claude Haiku 5.5 | Claude Sonnet 5.6 |
 | --- | --- | --- | --- | --- |
@@ -43,7 +45,7 @@ All of it is on made-up text, and nobody has checked the labels yet. The free mo
 - **A list of danger phrases is not enough.** It misses 20 of 60 plain sentences and nearly every hint. With a model as a second check nothing plain got past. The price is a few more false alarms.
 - **The cheap model is enough, except for questions.** Sonnet costs 16 times as much and finds about the same themes and the same danger. It is clearly better at questions about earlier answers, which the page does not offer yet. So the app uses Haiku.
 - **An agent was built and not shipped.** On 48 made-up questions about earlier answers it got 35 and 38 right in two runs with Haiku. Putting every entry in the prompt got 38 both times. On 36 practice questions the agent led, 30 to 26. Both gaps are within chance, so the app has the one that needs less than half the calls. One search by meaning got 28 and 26 of the 48.
-- **The good theme score hid bad replies.** Reading what the model wrote back showed that Haiku mostly repeated the answer in 19 of 24 replies. The prompt had told it to stay close to the person's words. Now it asks for the one moment that matters most, and 5 of 24 are mostly copies. Whether the replies are any good is for people to say, and nobody has rated them yet.
+- **The good theme score hid bad replies.** Reading what the model wrote back showed that Haiku mostly repeated the answer in 19 of 24 replies. The prompt had told it to stay close to the person's words. Now it asks for the one moment that matters most, and 5 of 24 are mostly copies, 3 in a second run. Whether the replies are any good is for people to say, and nobody has rated them yet.
 - **The test answers may be too easy.** Some repeat example sentences from the model's own prompt. With the examples taken out Haiku still found 34 of 40, so they do not explain the score. Answers from people outside this project may still score lower.
 
 [docs/EVALS.md](docs/EVALS.md) has the method, the intervals, the lookup scores and a run of the phrase lists on real Reddit posts, where they do no better than flagging everyone. [docs/DECISIONS.md](docs/DECISIONS.md) lists what was chosen, what was turned down, and why.

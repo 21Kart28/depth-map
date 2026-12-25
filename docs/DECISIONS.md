@@ -12,7 +12,7 @@ What was chosen, what was turned down, and the number that decided it. Where no 
 | Looking up earlier answers by shared words, with a small local model as an option | The local model for everyone | The model is better: recall@3 0.72 against 0.39. It also takes the server from 143 to 230 MB of its 512, and the keyword program on the live copy does not read earlier answers. This should change when a real model is on. |
 | Two themes count as mentioned together from 3 shared answers on | From 2 | In a simulation with unrelated themes and 30 answers, a bar of 2 gave a median of 5 false pairs and a bar of 3 gave 1. |
 | The keyword program picks nothing when no word matches | A guess | 12 of its 33 picks were guesses, and none of the 12 was right. |
-| A reflection about the one moment that matters most | A summary that stays close to the person's words | With the summary, 19 of 24 replies by Haiku were mostly the answer again. With the one moment it was 5. |
+| A reflection about the one moment that matters most | A summary that stays close to the person's words | With the summary, 19 of 24 replies by Haiku were mostly the answer again. With the one moment it was 5, and 3 in a second run. |
 | A reflection that adds nothing | A reflection in the model's own words | No number. In a short trial with the open model it made things up, so it was dropped. |
 | A fixed list of 29 themes | Letting the model name them | No number. The Map counts themes over weeks, and "avoidance" one day and "putting things off" the next would not add up. |
 | A fixed reply with crisis lines | A reply written by the model | No number. Nobody can check in advance what a model would say to someone in danger. |

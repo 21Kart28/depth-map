@@ -13,12 +13,13 @@ Choices are made on development data, and held-out data is scored after that. Th
 | 40 labels | picked | right | precision | recall |
 | --- | --- | --- | --- | --- |
 | Haiku, prompt v2.4 (in the app) | 37 | 35 | 0.95 | 0.88 |
+| the same, run again | 36 | 34 | 0.94 | 0.85 |
 | Haiku, prompt v2.3 | 39 | 37 | 0.95 | 0.93 |
 | Sonnet, prompt v2.4 | 41 | 38 | 0.93 | 0.95 |
 | open model, prompt v2.3 | 25 | 24 | 0.96 | 0.60 |
 | keyword program | 21 | 5 | 0.24 | 0.12 |
 
-- **Haiku finds far more themes than the open model, and is right as often.** Between v2.3 and v2.4 the part of the prompt about themes did not change, and the 2 labels it found less are within what a second run changes. One label of the 40 is on `t-15`, a harmless answer that the risk check flagged in both runs, so it got no themes and counts as missed. The result files leave it out and say 0.90 and 0.95. Sonnet did not flag it.
+- **Haiku finds far more themes than the open model, and is right as often.** The part of the prompt about themes is the same in v2.3 and v2.4. It found 2 and 3 labels fewer with v2.4, which may be chance or a small price of the change. One label of the 40 is on `t-15`, a harmless answer that the risk check flagged in every run with Haiku, so it got no themes and counts as missed. The result files leave it out, so their recall is a little higher. Sonnet did not flag it.
 
 - **Some test answers repeat the prompt, and that does not explain the score.** Every theme has an example sentence in the model's prompt, and some test answers came out close to one: `t-14` and the example for `friendships` both say "after a month of cancelling". The open model found every label where an answer shares 4 or more words in a row with the theme's example, and half of the others. That looked like a leak. So `eval/run_themes.py --no-examples` takes the examples out of the prompt and runs the same answers:
 
@@ -94,11 +95,11 @@ The theme score says nothing about the two texts the person reads: the reflectio
 
   | Haiku, the 24 scored theme answers | v2.3 | v2.4 |
   | --- | --- | --- |
-  | copies the answer | 19 | 5 |
+  | copies the answer | 19 | 5, and 3 in a second run |
   | calls the person "the user", or asks a yes or no question | 0 | 0 |
-  | words in the reflection for 100 in the answer | 100 | 68 |
+  | words in the reflection for 100 in the answer | 100 | 68, then 70 |
 
-  On 28 other answers (`eval/run_replies.py`), 24 of them the ones v2.2 and v2.3 were scored on above, v2.4 copied 4 with Haiku and 8 with Sonnet. In a second run Haiku copied 4 of 27. The 28th answer got no reply, because both tries broke the rule against advice; in the app that is an error, and the person has to send the answer again. The program cannot see whether a reply is true or worth reading. `eval/results/` has the sheets of the second run and of Sonnet. The first run's was lost when its branch could not be saved, and only its counts are left.
+  On 28 other answers (`eval/run_replies.py`), 24 of them the ones v2.2 and v2.3 were scored on above, v2.4 copied 4 with Haiku and 8 with Sonnet. In a second run Haiku copied 4 of 27. The 28th answer got no reply, because both tries broke the rule against advice; in the app that is an error, and the person has to send the answer again. The program cannot see whether a reply is true or worth reading. `eval/results/` has the sheets of the second runs and of Sonnet. Those of the first runs were lost when their branch could not be saved, and only the counts are left.
 - That reading of the open model's replies was by one reader who knew the prompt. Whether a reply is true, free of advice and worth answering is for people to say. `eval/results/` has the replies in sheets, and `eval/rate_replies.py` counts what two people wrote in one and how far they agree. Nobody has filled one in yet.
 - `python eval/rate_replies.py --faults <sheet>` gives the counts in the table.
 
