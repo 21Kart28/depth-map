@@ -1,4 +1,5 @@
 import pytest
+from conftest import guest_client
 from fastapi.testclient import TestClient
 from test_api import ANSWER, RISKY, post_entry
 from test_store import make_call
@@ -23,7 +24,7 @@ def send(repo):
 
     def send(provider, response=ANSWER):
         app = create_app(settings, provider, repo)
-        return post_entry(TestClient(app, raise_server_exceptions=False), response=response)
+        return post_entry(guest_client(app, repo), response=response)
 
     return send
 

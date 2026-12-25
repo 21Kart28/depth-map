@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # answers a day that may reach a paid service; None means 200 when one is in use and no
     # limit when everything runs offline
     daily_model_answers: int | None = Field(default=None, ge=1)
+    # when set, only accounts made with this code reach the provider above, and everyone else
+    # gets the offline keyword program
+    invite_code: SecretStr | None = None
     # opens GET /admin/stats; without one the route answers 404
     admin_token: SecretStr | None = None
 
@@ -84,3 +87,14 @@ class Settings(BaseSettings):
         if self.daily_model_answers is None and paid:
             self.daily_model_answers = 200
         return self
+
+    def offline(self) -> "Settings":
+        """The same settings with the keyword program, which costs nothing and has no limits."""
+        return self.model_copy(
+            update={
+                "provider": "fake",
+                "embedding_provider": "none",
+                "risk_classifier": False,
+                "daily_model_answers": None,
+            }
+        )

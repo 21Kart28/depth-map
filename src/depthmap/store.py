@@ -3,19 +3,36 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import UTC
+from datetime import UTC, datetime
 from threading import Lock
 from typing import Protocol
 
 from depthmap.config import Settings
-from depthmap.db import OldSchemaError
+from depthmap.db import NameTaken, OldSchemaError, PersonGone
 from depthmap.map import ThemeAction
-from depthmap.models import DEFAULT_CLIENT_ID, DayCounts, Entry, Feedback, ModelCall, Usage
+from depthmap.models import (
+    DEFAULT_CLIENT_ID,
+    NOBODY,
+    DayCounts,
+    Entry,
+    Feedback,
+    ModelCall,
+    Person,
+    Session,
+    Usage,
+)
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
-# OldSchemaError is passed on from db.py so callers get everything about storage from here
-__all__ = ["InMemoryRepository", "OldSchemaError", "Repository", "get_repository"]
+# the errors are passed on from db.py so callers get everything about storage from here
+__all__ = [
+    "InMemoryRepository",
+    "NameTaken",
+    "OldSchemaError",
+    "PersonGone",
+    "Repository",
+    "get_repository",
+]
 
 
 class Repository(Protocol):
@@ -30,6 +47,12 @@ class Repository(Protocol):
     claim_model_answer() counts one answer against a day's limit and returns False once the
     limit is used up.
     list_model_calls() is newest first.
+    Adding anything for a person who has been deleted raises PersonGone and stores nothing, so an
+    answer the model was still reading does not come back after a delete.
+    add_person() and upgrade_guest() raise NameTaken. upgrade_guest() ends the guest's tokens, and
+    returns False when the person is no longer a guest.
+    find_person() goes by the hash of a token and skips one that has expired.
+    delete_person() is delete_answers() plus the tokens and the person, in one transaction.
     ping() raises if the database cannot be reached.
     """
 
@@ -66,6 +89,26 @@ class Repository(Protocol):
 
     def list_model_calls(self, limit: int) -> list[ModelCall]: ...
 
+    def list_feedback(self, client_id: str) -> list[Feedback]: ...
+
+    def count_entries(self, client_id: str) -> int: ...
+
+    def add_person(self, person: Person) -> None: ...
+
+    def upgrade_guest(self, person: Person) -> bool: ...
+
+    def find_account(self, username: str) -> Person | None: ...
+
+    def find_person(self, token_hash: str, now: datetime) -> Person | None: ...
+
+    def add_session(self, session: Session) -> None: ...
+
+    def delete_session(self, token_hash: str) -> None: ...
+
+    def delete_answers(self, client_id: str) -> None: ...
+
+    def delete_person(self, client_id: str) -> None: ...
+
     def ping(self) -> None: ...
 
 
@@ -77,7 +120,9 @@ class InMemoryRepository:
         self._feedback = []
         self._model_calls = []
         self._model_use = defaultdict(int)
-        self._model_use_lock = Lock()
+        self._people = {}
+        self._sessions = {}
+        self._lock = Lock()
 
     def add(
         self,
@@ -85,6 +130,7 @@ class InMemoryRepository:
         embedding: list[float] | None = None,
         embedding_model: str | None = None,
     ) -> Entry:
+        self._check_person(entry.client_id)
         self._entries.append(entry)
         if embedding is not None:
             self._embeddings[entry.id] = (embedding_model, list(embedding))
@@ -112,6 +158,7 @@ class InMemoryRepository:
         return [(entry, vector) for entry, model, vector in stored if model == embedding_model]
 
     def add_action(self, action: ThemeAction) -> ThemeAction:
+        self._check_person(action.client_id)
         self._actions.append(action)
         return action
 
@@ -119,6 +166,7 @@ class InMemoryRepository:
         return [action for action in self._actions if action.client_id == client_id]
 
     def add_feedback(self, feedback: Feedback) -> Feedback:
+        self._check_person(feedback.client_id)
         self._feedback.append(feedback)
         return feedback
 
@@ -147,17 +195,75 @@ class InMemoryRepository:
         ]
 
     def claim_model_answer(self, day: str, limit: int) -> bool:
-        with self._model_use_lock:
+        with self._lock:
             if self._model_use[day] >= limit:
                 return False
             self._model_use[day] += 1
             return True
 
     def add_model_calls(self, calls: list[ModelCall]) -> None:
+        for call in calls:
+            self._check_person(call.client_id)
         self._model_calls.extend(calls)
 
     def list_model_calls(self, limit: int) -> list[ModelCall]:
         return self._model_calls[::-1][:limit]
+
+    def list_feedback(self, client_id: str) -> list[Feedback]:
+        return [note for note in self._feedback if note.client_id == client_id]
+
+    def count_entries(self, client_id: str) -> int:
+        return len(self.list(client_id, limit=None))
+
+    def _check_person(self, client_id: str) -> None:
+        if client_id not in (DEFAULT_CLIENT_ID, NOBODY, *self._people):
+            raise PersonGone
+
+    def add_person(self, person: Person) -> None:
+        with self._lock:
+            if person.username and self.find_account(person.username):
+                raise NameTaken
+            self._people[person.id] = person
+
+    def upgrade_guest(self, person: Person) -> bool:
+        with self._lock:
+            if self.find_account(person.username):
+                raise NameTaken
+            guest = self._people.get(person.id)
+            if guest is None or guest.username:
+                return False
+            self._people[person.id] = person
+            self._end_sessions(person.id)
+            return True
+
+    def find_account(self, username: str) -> Person | None:
+        return next((p for p in self._people.values() if p.username == username), None)
+
+    def find_person(self, token_hash: str, now: datetime) -> Person | None:
+        session = self._sessions.get(token_hash)
+        if session is None or (session.expires_at and session.expires_at <= now):
+            return None
+        return self._people[session.person_id]
+
+    def add_session(self, session: Session) -> None:
+        self._sessions[session.token_hash] = session
+
+    def delete_session(self, token_hash: str) -> None:
+        self._sessions.pop(token_hash, None)
+
+    def _end_sessions(self, person_id: str) -> None:
+        self._sessions = {k: s for k, s in self._sessions.items() if s.person_id != person_id}
+
+    def delete_answers(self, client_id: str) -> None:
+        for entry in self.list(client_id, limit=None):
+            self._embeddings.pop(entry.id, None)
+        for rows in (self._entries, self._actions, self._feedback, self._model_calls):
+            rows[:] = [row for row in rows if row.client_id != client_id]
+
+    def delete_person(self, client_id: str) -> None:
+        self._end_sessions(client_id)
+        self._people.pop(client_id, None)
+        self.delete_answers(client_id)
 
     def ping(self) -> None:
         pass

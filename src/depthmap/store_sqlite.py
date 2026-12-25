@@ -3,20 +3,24 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from array import array
 from contextlib import closing
-from datetime import UTC
+from datetime import UTC, datetime
 
-from depthmap.db import connect
+from depthmap.db import NameTaken, PersonGone, connect
 from depthmap.map import ThemeAction
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
+    NOBODY,
     Analysis,
     DayCounts,
     Entry,
     Feedback,
     ModelCall,
+    Person,
     RiskResult,
+    Session,
     Usage,
 )
 
@@ -52,15 +56,43 @@ RETURNING answers
 
 ADD_MODEL_CALL = """
 INSERT INTO model_calls
-    (answer_id, step, model, created_at, seconds, input_tokens, output_tokens, outcome)
-VALUES (:answer_id, :step, :model, :created_at, :seconds,
+    (answer_id, client_id, step, model, created_at, seconds, input_tokens, output_tokens,
+     outcome)
+VALUES (:answer_id, :client_id, :step, :model, :created_at, :seconds,
         :input_tokens, :output_tokens, :outcome)
 """
 
 NEWEST_MODEL_CALLS = """
-SELECT answer_id, step, model, created_at, seconds, input_tokens, output_tokens, outcome
+SELECT answer_id, client_id, step, model, created_at, seconds, input_tokens, output_tokens,
+       outcome
 FROM model_calls ORDER BY id DESC LIMIT ?
 """
+
+
+def check_person(db, client_id: str) -> None:
+    # called after the insert: by then this connection holds sqlite's one write lock, so nobody can
+    # be deleted between this look and the commit. Raising undoes the insert
+    if client_id in (DEFAULT_CLIENT_ID, NOBODY):
+        return
+    found = db.execute("SELECT 1 FROM people WHERE id = ?", (client_id,)).fetchone()
+    if not found:
+        raise PersonGone
+
+
+# the answers of one person and everything made from them. analyses points at entries, so it is
+# emptied first; the vectors are a column of entries
+DELETE_ANSWERS = (
+    "DELETE FROM analyses WHERE entry_id IN (SELECT id FROM entries WHERE client_id = ?)",
+    "DELETE FROM entries WHERE client_id = ?",
+    "DELETE FROM theme_actions WHERE client_id = ?",
+    "DELETE FROM feedback WHERE client_id = ?",
+    "DELETE FROM model_calls WHERE client_id = ?",
+)
+
+
+def in_utc(time: datetime) -> str:
+    # one fixed format in UTC, so sorting the text sorts by time
+    return time.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 def to_entry(row) -> Entry:
@@ -98,8 +130,7 @@ class SQLiteRepository:
                     entry.question_id,
                     entry.question_text,
                     entry.response,
-                    # one fixed format in UTC, so sorting the text sorts by time
-                    entry.created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+                    in_utc(entry.created_at),
                     entry.prompt_version,
                     entry.codebook_version,
                     entry.provider,
@@ -114,6 +145,7 @@ class SQLiteRepository:
                     "INSERT INTO analyses (entry_id, payload) VALUES (?, ?)",
                     (entry.id, entry.analysis.model_dump_json()),
                 )
+            check_person(db, entry.client_id)
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -161,9 +193,10 @@ class SQLiteRepository:
                     action.theme_id,
                     action.action,
                     json.dumps(action.payload),
-                    action.created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+                    in_utc(action.created_at),
                 ),
             )
+            check_person(db, action.client_id)
         return action
 
     def list_actions(self, client_id: str) -> list[ThemeAction]:
@@ -182,9 +215,10 @@ class SQLiteRepository:
                 (
                     feedback.client_id,
                     feedback.text,
-                    feedback.created_at.astimezone(UTC).isoformat(timespec="microseconds"),
+                    in_utc(feedback.created_at),
                 ),
             )
+            check_person(db, feedback.client_id)
         return feedback
 
     def usage(self) -> Usage:
@@ -207,11 +241,107 @@ class SQLiteRepository:
     def add_model_calls(self, calls: list[ModelCall]) -> None:
         with closing(connect(self.path)) as db, db:
             db.executemany(ADD_MODEL_CALL, [call.model_dump(mode="json") for call in calls])
+            for client_id in {call.client_id for call in calls}:
+                check_person(db, client_id)
 
     def list_model_calls(self, limit: int) -> list[ModelCall]:
         with closing(connect(self.path)) as db:
             rows = db.execute(NEWEST_MODEL_CALLS, (limit,)).fetchall()
         return [ModelCall(**row) for row in rows]
+
+    def list_feedback(self, client_id: str) -> list[Feedback]:
+        with closing(connect(self.path)) as db:
+            rows = db.execute(
+                "SELECT client_id, text, created_at FROM feedback WHERE client_id = ? ORDER BY id",
+                (client_id,),
+            ).fetchall()
+        return [Feedback(**row) for row in rows]
+
+    def count_entries(self, client_id: str) -> int:
+        with closing(connect(self.path)) as db:
+            row = db.execute(
+                "SELECT COUNT(*) AS answers FROM entries WHERE client_id = ?", (client_id,)
+            ).fetchone()
+        return row["answers"]
+
+    def add_person(self, person: Person) -> None:
+        try:
+            with closing(connect(self.path)) as db, db:
+                db.execute(
+                    "INSERT INTO people (id, username, password_hash, invited, created_at)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (
+                        person.id,
+                        person.username,
+                        person.password_hash,
+                        person.invited,
+                        in_utc(person.created_at),
+                    ),
+                )
+        except sqlite3.IntegrityError:
+            # from None: postgres writes the name into its message
+            raise NameTaken from None
+
+    def upgrade_guest(self, person: Person) -> bool:
+        try:
+            with closing(connect(self.path)) as db, db:
+                changed = db.execute(
+                    "UPDATE people SET username = ?, password_hash = ?, invited = ?"
+                    " WHERE id = ? AND username IS NULL",
+                    (person.username, person.password_hash, person.invited, person.id),
+                ).rowcount
+                if changed:
+                    # a guest's token never expires, an account's has to
+                    db.execute("DELETE FROM sessions WHERE person_id = ?", (person.id,))
+        except sqlite3.IntegrityError:
+            raise NameTaken from None
+        return bool(changed)
+
+    def find_account(self, username: str) -> Person | None:
+        with closing(connect(self.path)) as db:
+            row = db.execute("SELECT * FROM people WHERE username = ?", (username,)).fetchone()
+        return Person(**row) if row else None
+
+    def find_person(self, token_hash: str, now: datetime) -> Person | None:
+        with closing(connect(self.path)) as db:
+            row = db.execute(
+                "SELECT people.* FROM sessions JOIN people ON people.id = person_id"
+                " WHERE token_hash = ? AND (expires_at IS NULL OR expires_at > ?)",
+                (token_hash, in_utc(now)),
+            ).fetchone()
+        return Person(**row) if row else None
+
+    def add_session(self, session: Session) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "DELETE FROM sessions WHERE person_id = ? AND expires_at < ?",
+                (session.person_id, in_utc(datetime.now(UTC))),
+            )
+            db.execute(
+                "INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)",
+                (
+                    session.token_hash,
+                    session.person_id,
+                    in_utc(session.expires_at) if session.expires_at else None,
+                ),
+            )
+
+    def delete_session(self, token_hash: str) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+    def delete_answers(self, client_id: str) -> None:
+        with closing(connect(self.path)) as db, db:
+            for statement in DELETE_ANSWERS:
+                db.execute(statement, (client_id,))
+
+    def delete_person(self, client_id: str) -> None:
+        with closing(connect(self.path)) as db, db:
+            # the person goes before their answers, which check_person() relies on
+            db.execute("DELETE FROM sessions WHERE person_id = ?", (client_id,))
+            db.execute("DELETE FROM people WHERE id = ?", (client_id,))
+            for statement in DELETE_ANSWERS:
+                db.execute(statement, (client_id,))
 
     def ping(self) -> None:
         connect(self.path).close()

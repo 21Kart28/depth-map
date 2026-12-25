@@ -5,6 +5,7 @@ from contextlib import closing
 from importlib.resources import files
 
 import pytest
+from conftest import bearer
 from fastapi.testclient import TestClient
 from test_store import make_entry
 
@@ -58,6 +59,8 @@ def test_new_file_gets_the_tables(tmp_path):
         "feedback",
         "model_use",
         "model_calls",
+        "people",
+        "sessions",
         "schema_migrations",
     }
 
@@ -82,7 +85,7 @@ def test_old_schema_stops_every_store_call(old_path):
 
 def test_api_reports_an_old_schema(old_path, settings):
     app = create_app(settings=settings, provider=FakeProvider(), repo=SQLiteRepository(old_path))
-    reply = TestClient(app).get("/entries")
+    reply = TestClient(app).get("/entries", headers=bearer("any"))
     assert reply.status_code == 500
     assert reply.json() == {
         "error": "old_schema",
@@ -151,6 +154,7 @@ def test_each_migration_runs_once(tmp_path):
         "0004_model_use.sql",
         "0005_embedding_model.sql",
         "0006_model_calls.sql",
+        "0007_people.sql",
     ]
 
 

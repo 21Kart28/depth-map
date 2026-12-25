@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 
 from pydantic import BaseModel
 
-from depthmap.models import ModelCall, StepStats
+from depthmap.models import DEFAULT_CLIENT_ID, ModelCall, StepStats
 from depthmap.providers.base import LLMProvider, ProviderError, ProviderRefusal, Reply
 
 logger = logging.getLogger(__name__)
@@ -19,12 +19,13 @@ PRICES = {"claude-haiku-5-5": (0.10, 0.50)}
 class TracedProvider:
     """Passes calls on to a provider and keeps a record of each one."""
 
-    def __init__(self, provider: LLMProvider, answer_id: str):
+    def __init__(self, provider: LLMProvider, answer_id: str, client_id: str = DEFAULT_CLIENT_ID):
         self.name = provider.name
         self.model = provider.model
         self.calls: list[ModelCall] = []
         self._provider = provider
         self._answer_id = answer_id
+        self._client_id = client_id
 
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> Reply:
         started = time.perf_counter()
@@ -40,6 +41,7 @@ class TracedProvider:
     def _keep(self, schema, started: float, result: Reply | ProviderError, outcome: str) -> None:
         call = ModelCall(
             answer_id=self._answer_id,
+            client_id=self._client_id,
             step=schema.__name__,
             model=self.model,
             seconds=time.perf_counter() - started,

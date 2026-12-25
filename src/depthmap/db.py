@@ -26,6 +26,14 @@ class OldSchemaError(Exception):
     pass
 
 
+class NameTaken(Exception):
+    pass
+
+
+class PersonGone(Exception):
+    """Something was about to be stored for a person who has deleted themselves."""
+
+
 def connect(path: str) -> sqlite3.Connection:
     """Open the database file and bring its tables up to date."""
     # seconds a write waits for another one to finish before it fails

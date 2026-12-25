@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import add_guests, bearer, guest_client
 
 from depthmap.api import create_app
 from depthmap.config import Settings
@@ -27,13 +27,13 @@ class Clock:
 def make_limited(repo):
     def make(provider=None, **options):
         settings = Settings(_env_file=None, **({"provider": "fake"} | options))
-        return TestClient(create_app(settings, provider or FakeProvider(), repo))
+        return guest_client(create_app(settings, provider or FakeProvider(), repo), repo)
 
     return make
 
 
-def post(client, text=CLEAR, client_id="local", **headers):
-    body = {"question_id": "avoid-01", "response": text, "client_id": client_id}
+def post(client, text=CLEAR, **headers):
+    body = {"question_id": "avoid-01", "response": text}
     return client.post("/entries", json=body, headers=headers)
 
 
@@ -82,10 +82,11 @@ def test_over_the_rate_limit_is_429_and_stores_nothing(make_limited, repo):
     assert len(repo.list()) == 1
 
 
-def test_a_new_client_id_does_not_get_around_the_limit(make_limited):
+def test_a_new_guest_does_not_get_around_the_limit(make_limited, repo):
     client = make_limited(rate_limit_client=1)
-    post(client, client_id="a")
-    assert post(client, client_id="b").status_code == 429
+    add_guests(repo, "new")
+    post(client)
+    assert post(client, **bearer("new")).status_code == 429
 
 
 def test_forwarded_headers_are_ignored_unless_named_in_the_settings(make_limited):

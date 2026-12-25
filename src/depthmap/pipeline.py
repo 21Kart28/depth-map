@@ -39,6 +39,10 @@ class DailyLimitReached(Exception):
         super().__init__("the model's daily limit is used up, it starts again at 00:00 UTC")
 
 
+class FlaggedNotStored(Exception):
+    """A flagged text could not be stored, so the fixed reply, which says it was, cannot be sent."""
+
+
 @dataclass
 class Pipeline:
     """The services an answer passes through. The API and the CLI each build one."""
@@ -73,7 +77,7 @@ class Pipeline:
         """Check, analyze and store one answer. A flagged answer gets the fixed reply instead."""
         self._claim_place(response)
         entry = self._new_entry(client_id, question.id, question.text, response)
-        provider = TracedProvider(self.provider, entry.id)
+        provider = TracedProvider(self.provider, entry.id, client_id)
         try:
             return self._answer(entry, provider, client_emotion)
         finally:
@@ -83,7 +87,7 @@ class Pipeline:
         """Answer a question about the client's earlier entries. A flagged one is not answered."""
         self._claim_place(question)
         entry = self._new_entry(client_id, "ask", "A question about earlier answers", question)
-        provider = TracedProvider(self.provider, entry.id)
+        provider = TracedProvider(self.provider, entry.id, client_id)
         try:
             if self._check_risk(entry, provider):
                 return self.safe_response
@@ -100,15 +104,13 @@ class Pipeline:
 
     def _claim_place(self, text: str) -> None:
         """Count one use of the model against the day's limit."""
+        if self.phrase_lists_flag(text):
+            return
         limit = self.settings.daily_model_answers
         today = datetime.now(UTC).date().isoformat()
         # claimed before the first model call and once per answer: the second half of the risk
         # check is a model call too, and an answer must not lose it halfway
-        if (
-            limit
-            and not self.phrase_lists_flag(text)
-            and not self.repo.claim_model_answer(today, limit)
-        ):
+        if limit and not self.repo.claim_model_answer(today, limit):
             raise DailyLimitReached
 
     def _new_entry(self, client_id: str, question_id: str, question: str, response: str) -> Entry:
@@ -128,7 +130,10 @@ class Pipeline:
         entry.risk = screen(entry.response, self.lexicon, classifier)
         if entry.risk.flagged:
             # stored with no analysis and no vector, so no model and no later prompt sees it
-            self.repo.add(entry)
+            try:
+                self.repo.add(entry)
+            except Exception as error:
+                raise FlaggedNotStored from error
         return entry.risk.flagged
 
     def _answer(

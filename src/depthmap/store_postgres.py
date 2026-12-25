@@ -3,21 +3,25 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC
+from datetime import UTC, datetime
 
 import psycopg
 from psycopg.rows import dict_row
 
+from depthmap.db import NameTaken, PersonGone
 from depthmap.map import ThemeAction
 from depthmap.migrate import migrate_postgres
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
+    NOBODY,
     Analysis,
     DayCounts,
     Entry,
     Feedback,
     ModelCall,
+    Person,
     RiskResult,
+    Session,
     Usage,
 )
 
@@ -53,15 +57,38 @@ RETURNING answers
 
 ADD_MODEL_CALL = """
 INSERT INTO model_calls
-    (answer_id, step, model, created_at, seconds, input_tokens, output_tokens, outcome)
-VALUES (%(answer_id)s, %(step)s, %(model)s, %(created_at)s, %(seconds)s,
+    (answer_id, client_id, step, model, created_at, seconds, input_tokens, output_tokens,
+     outcome)
+VALUES (%(answer_id)s, %(client_id)s, %(step)s, %(model)s, %(created_at)s, %(seconds)s,
         %(input_tokens)s, %(output_tokens)s, %(outcome)s)
 """
 
 NEWEST_MODEL_CALLS = """
-SELECT answer_id, step, model, created_at, seconds, input_tokens, output_tokens, outcome
+SELECT answer_id, client_id, step, model, created_at, seconds, input_tokens, output_tokens,
+       outcome
 FROM model_calls ORDER BY id DESC LIMIT %s
 """
+
+
+def check_person(db, client_id: str) -> None:
+    # the lock makes someone deleting this person wait for the commit, and their delete then finds
+    # the new row too. If the delete came first, raising undoes the insert
+    if client_id in (DEFAULT_CLIENT_ID, NOBODY):
+        return
+    found = db.execute("SELECT 1 FROM people WHERE id = %s FOR KEY SHARE", (client_id,)).fetchone()
+    if not found:
+        raise PersonGone
+
+
+# the answers of one person and everything made from them. analyses points at entries, so it is
+# emptied first; the vectors are a column of entries
+DELETE_ANSWERS = (
+    "DELETE FROM analyses WHERE entry_id IN (SELECT id FROM entries WHERE client_id = %s)",
+    "DELETE FROM entries WHERE client_id = %s",
+    "DELETE FROM theme_actions WHERE client_id = %s",
+    "DELETE FROM feedback WHERE client_id = %s",
+    "DELETE FROM model_calls WHERE client_id = %s",
+)
 
 
 def to_entry(row) -> Entry:
@@ -76,6 +103,10 @@ def to_entry(row) -> Entry:
         risk=RiskResult.model_validate(risk) if risk else None,
         **fields,
     )
+
+
+def to_person(row) -> Person | None:
+    return Person(**row | {"created_at": row["created_at"].astimezone(UTC)}) if row else None
 
 
 class PostgresRepository:
@@ -125,6 +156,7 @@ class PostgresRepository:
                     "INSERT INTO analyses (entry_id, payload) VALUES (%s, %s)",
                     (entry.id, entry.analysis.model_dump_json()),
                 )
+            check_person(db, entry.client_id)
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -175,6 +207,7 @@ class PostgresRepository:
                     action.created_at,
                 ),
             )
+            check_person(db, action.client_id)
         return action
 
     def list_actions(self, client_id: str) -> list[ThemeAction]:
@@ -194,6 +227,7 @@ class PostgresRepository:
                 "INSERT INTO feedback (client_id, text, created_at) VALUES (%s, %s, %s)",
                 (feedback.client_id, feedback.text, feedback.created_at),
             )
+            check_person(db, feedback.client_id)
         return feedback
 
     def usage(self) -> Usage:
@@ -216,6 +250,8 @@ class PostgresRepository:
     def add_model_calls(self, calls: list[ModelCall]) -> None:
         with self.connect() as db, db.cursor() as cursor:
             cursor.executemany(ADD_MODEL_CALL, [call.model_dump() for call in calls])
+            for client_id in {call.client_id for call in calls}:
+                check_person(db, client_id)
 
     def list_model_calls(self, limit: int) -> list[ModelCall]:
         with self.connect() as db:
@@ -223,6 +259,100 @@ class PostgresRepository:
         return [
             ModelCall(**row | {"created_at": row["created_at"].astimezone(UTC)}) for row in rows
         ]
+
+    def list_feedback(self, client_id: str) -> list[Feedback]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT client_id, text, created_at FROM feedback WHERE client_id = %s ORDER BY id",
+                (client_id,),
+            ).fetchall()
+        return [Feedback(**row | {"created_at": row["created_at"].astimezone(UTC)}) for row in rows]
+
+    def count_entries(self, client_id: str) -> int:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT COUNT(*) AS answers FROM entries WHERE client_id = %s", (client_id,)
+            ).fetchone()
+        return row["answers"]
+
+    def add_person(self, person: Person) -> None:
+        try:
+            with self.connect() as db:
+                db.execute(
+                    "INSERT INTO people (id, username, password_hash, invited, created_at)"
+                    " VALUES (%s, %s, %s, %s, %s)",
+                    (
+                        person.id,
+                        person.username,
+                        person.password_hash,
+                        person.invited,
+                        person.created_at,
+                    ),
+                )
+        except psycopg.errors.UniqueViolation:
+            # from None: postgres writes the name into its message
+            raise NameTaken from None
+
+    def upgrade_guest(self, person: Person) -> bool:
+        try:
+            with self.connect() as db:
+                changed = db.execute(
+                    "UPDATE people SET username = %s, password_hash = %s, invited = %s"
+                    " WHERE id = %s AND username IS NULL",
+                    (person.username, person.password_hash, person.invited, person.id),
+                ).rowcount
+                if changed:
+                    # a guest's token never expires, an account's has to
+                    db.execute("DELETE FROM sessions WHERE person_id = %s", (person.id,))
+        except psycopg.errors.UniqueViolation:
+            raise NameTaken from None
+        return bool(changed)
+
+    def find_account(self, username: str) -> Person | None:
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM people WHERE username = %s", (username,)).fetchone()
+        return to_person(row)
+
+    def find_person(self, token_hash: str, now: datetime) -> Person | None:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT people.* FROM sessions JOIN people ON people.id = person_id"
+                " WHERE token_hash = %s AND (expires_at IS NULL OR expires_at > %s)",
+                (token_hash, now),
+            ).fetchone()
+        return to_person(row)
+
+    def add_session(self, session: Session) -> None:
+        with self.connect() as db:
+            db.execute(
+                "DELETE FROM sessions WHERE person_id = %s AND expires_at < %s",
+                (session.person_id, datetime.now(UTC)),
+            )
+            db.execute(
+                "INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (%s, %s, %s)",
+                (
+                    session.token_hash,
+                    session.person_id,
+                    session.expires_at,
+                ),
+            )
+
+    def delete_session(self, token_hash: str) -> None:
+        with self.connect() as db:
+            db.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
+
+    def delete_answers(self, client_id: str) -> None:
+        with self.connect() as db:
+            for statement in DELETE_ANSWERS:
+                db.execute(statement, (client_id,))
+
+    def delete_person(self, client_id: str) -> None:
+        with self.connect() as db:
+            # the person goes before their answers, which check_person() relies on
+            db.execute("DELETE FROM sessions WHERE person_id = %s", (client_id,))
+            db.execute("DELETE FROM people WHERE id = %s", (client_id,))
+            for statement in DELETE_ANSWERS:
+                db.execute(statement, (client_id,))
 
     def ping(self) -> None:
         self.connect().close()

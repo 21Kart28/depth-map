@@ -6,18 +6,18 @@ whether something helped and what leads to what, only ever come from a person.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 from depthmap.codebook import Codebook
 from depthmap.models import (
-    DEFAULT_CLIENT_ID,
     Branch,
-    ClientId,
     Entry,
+    Feedback,
     RelationalEpisode,
     Theme,
+    storable,
 )
 from depthmap.questions import QuestionBank
 
@@ -27,6 +27,7 @@ MIN_TOGETHER = 3
 
 ActionName = Literal["acknowledge", "merge", "rename", "retire", "add", "mark", "link", "unlink"]
 Effect = Literal["helped", "hindered", "both", "neither"]
+Typed = Annotated[Theme, BeforeValidator(storable)]
 
 
 class ThemeAction(BaseModel):
@@ -46,12 +47,11 @@ class ThemeAction(BaseModel):
 class ThemeActionRequest(BaseModel):
     """Body of POST /map/actions. ThemeAction says which fields go with which action."""
 
-    client_id: ClientId = DEFAULT_CLIENT_ID
-    theme_id: Theme
+    theme_id: Typed
     action: ActionName
-    into: Theme | None = None
-    label: Theme | None = None
-    entry_ids: list[str] = []
+    into: Typed | None = None
+    label: Typed | None = None
+    entry_ids: list[Annotated[str, BeforeValidator(storable)]] = []
     effect: Effect | None = None
 
     # the log is replayed on every GET /map, so an action missing its field would break the
@@ -67,6 +67,16 @@ class ThemeActionRequest(BaseModel):
         if self.action == "link" and self.into == self.theme_id:
             raise ValueError("a theme cannot be linked to itself")
         return self
+
+
+class Export(BaseModel):
+    """Body of GET /me/export."""
+
+    username: str | None
+    created_at: datetime
+    entries: list[Entry]
+    theme_actions: list[ThemeAction]
+    feedback: list[Feedback]
 
 
 class Passage(BaseModel):
