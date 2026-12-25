@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
+from statistics import median
 
 import httpx
 from fastapi.testclient import TestClient
@@ -147,6 +148,16 @@ def faults(answer: str, reflection: str, question: str) -> list[str]:
     return found
 
 
+def count_faults(replies: list[tuple[str, str, str, str]]) -> list[str]:
+    """The faults in (id, answer, reflection, question) rows, and how long the reflections are."""
+    found = [faults(*reply) for _, *reply in replies]
+    lines = [f"- {fault}: {sum(fault in f for f in found)} of {len(replies)}" for fault in FAULTS]
+    lines.append(f"- any of them: {sum(map(bool, found))} of {len(replies)}")
+    lengths = [len(back.split()) / len(answer.split()) for _, answer, back, _ in replies]
+    lines.append(f"- words in the reflection for 100 in the answer: {100 * median(lengths):.0f}")
+    return lines
+
+
 def save_replies(path: Path, replies: list[tuple[str, str, str, str]]) -> None:
     """A sheet with each answer and what the model wrote back, and empty columns for a rating."""
     # with a byte order mark, or Excel shows curly quotes as three odd characters
@@ -241,9 +252,8 @@ def main() -> None:
         f"example: found {sum(repeats)} of {len(repeats)}",
         f"All other labels: found {sum(others)} of {len(others)}",
     ]
-    seen = [fault for _, *reply in replies for fault in faults(*reply)]
     lines += ["", "What is wrong with the replies, as far as a program can see:"]
-    lines += [f"- {fault}: {seen.count(fault)} of {len(replies)}" for fault in FAULTS]
+    lines += count_faults(replies)
     lines += ["", "Not scored:", *(not_scored or ["none"])]
     lines += ["", "Different from the labels:", *(different or ["none"])]
     if not args.url:

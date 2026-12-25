@@ -11,7 +11,7 @@ import csv
 import sys
 from pathlib import Path
 
-from run_themes import FAULTS, RULES, faults
+from run_themes import RULES, count_faults
 
 
 def read(path: Path) -> dict[tuple[str, str], list[int]]:
@@ -39,12 +39,12 @@ def read(path: Path) -> dict[tuple[str, str], list[int]]:
     return ratings
 
 
-def count_faults(path: Path) -> list[str]:
+def replies_in(path: Path) -> list[tuple[str, str, str, str]]:
     with path.open(encoding="utf-8-sig", newline="") as file:
-        rows = list(csv.DictReader(file))
-    found = [faults(row["answer"], row["reflection"], row["question back"]) for row in rows]
-    lines = [f"- {fault}: {sum(fault in f for f in found)} of {len(rows)}" for fault in FAULTS]
-    return [*lines, f"- any of them: {sum(map(bool, found))} of {len(rows)}"]
+        return [
+            (row["id"], row["answer"], row["reflection"], row["question back"])
+            for row in csv.DictReader(file)
+        ]
 
 
 def kappa(one: list[int], other: list[int]) -> float | None:
@@ -85,6 +85,6 @@ if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
     if sys.argv[1] == "--faults":
-        print("\n".join(count_faults(Path(sys.argv[-1]))))
+        print("\n".join(count_faults(replies_in(Path(sys.argv[-1])))))
         raise SystemExit
     print("\n".join(table([read(Path(name)) for name in sys.argv[1:]])))
