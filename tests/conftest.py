@@ -1,11 +1,14 @@
 import os
+from datetime import UTC, datetime
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from depthmap.accounts import token_hash
 from depthmap.api import create_app
 from depthmap.config import Settings
+from depthmap.models import Person, Session
 from depthmap.providers import FakeProvider
 from depthmap.store import InMemoryRepository
 from depthmap.store_postgres import PostgresRepository
@@ -20,6 +23,31 @@ def offline_env(monkeypatch):
     monkeypatch.delenv("VOYAGE_API_KEY", raising=False)
     monkeypatch.delenv("DEPTHMAP_DATABASE_URL", raising=False)
     monkeypatch.setenv("DEPTHMAP_PROVIDER", "fake")
+
+
+@pytest.fixture(autouse=True)
+def quick_hashes(monkeypatch):
+    # the real setting takes an eighth of a second, for every sign-in in the suite
+    monkeypatch.setattr("depthmap.accounts.N", 2)
+
+
+def add_guests(repo, *names):
+    """Guests whose id is their name, and whose token is too."""
+    for name in names:
+        repo.add_person(Person(id=name))
+        session = Session(token_hash=token_hash(name), person_id=name, expires_at=None)
+        repo.add_session(session)
+
+
+def bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def guest_client(app, repo, name="local", **options):
+    """A client that sends the token of the guest with this name."""
+    if repo.find_person(token_hash(name), datetime.now(UTC)) is None:
+        add_guests(repo, name)
+    return TestClient(app, headers=bearer(name), **options)
 
 
 @pytest.fixture
@@ -52,7 +80,7 @@ def repo(request, tmp_path):
 def make_client(settings, repo):
     def make(provider=None, **options):
         app = create_app(settings=settings, provider=provider or FakeProvider(), repo=repo)
-        return TestClient(app, **options)
+        return guest_client(app, repo, **options)
 
     return make
 

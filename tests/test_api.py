@@ -5,10 +5,12 @@ from time import sleep
 
 import anyio
 import pytest
+from conftest import add_guests, bearer, guest_client
 from fastapi.testclient import TestClient
 from test_store import NOW, make_entry
 
 from depthmap import __version__
+from depthmap.accounts import HASHES_AT_ONCE
 from depthmap.api import MAX_BODY_BYTES, MODEL_PLACES, create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
@@ -27,7 +29,7 @@ class CrashingProvider:
     model = "crashing"
 
     def complete_json(self, system, user, schema):
-        raise RuntimeError("secret detail")
+        raise RuntimeError(f"cannot read {user}")
 
 
 class FlaggingClassifier(FakeProvider):
@@ -48,8 +50,9 @@ class RecordingProvider(FakeProvider):
         return super().complete_json(system, user, schema)
 
 
-def post_entry(client, question_id="avoid-01", response=ANSWER):
-    return client.post("/entries", json={"question_id": question_id, "response": response})
+def post_entry(client, question_id="avoid-01", response=ANSWER, **options):
+    body = {"question_id": question_id, "response": response}
+    return client.post("/entries", json=body, **options)
 
 
 class WaitingProvider(FakeProvider):
@@ -85,11 +88,11 @@ def test_a_failed_answer_gives_its_place_back(make_client, monkeypatch):
     assert [post_entry(client).status_code for _ in range(2)] == [502, 502]
 
 
-def test_model_calls_leave_half_the_threads_free():
+def test_model_calls_and_hashes_leave_threads_free():
     async def threads():
         return anyio.to_thread.current_default_thread_limiter().total_tokens
 
-    assert anyio.run(threads) / 2 >= MODEL_PLACES
+    assert anyio.run(threads) - MODEL_PLACES - HASHES_AT_ONCE >= 10
 
 
 def test_a_huge_body_is_refused(client):
@@ -116,7 +119,7 @@ def test_maps_are_drawn_one_at_a_time(settings):
             return super().list(*args, **options)
 
     repo = SlowRepository()
-    client = TestClient(create_app(settings, FakeProvider(), repo))
+    client = guest_client(create_app(settings, FakeProvider(), repo), repo)
     with ThreadPoolExecutor(8) as pool:
         replies = list(pool.map(lambda _: client.get("/map"), range(8)))
     assert [reply.status_code for reply in replies] == [200] * 8
@@ -138,7 +141,7 @@ def test_health_shape(client, path):
 @pytest.mark.parametrize("provider", [FakeProvider(), FlaggingClassifier()], ids=["lists", "model"])
 def test_a_flagged_text_is_not_logged(repo, caplog, provider):
     settings = Settings(_env_file=None, provider="fake", risk_classifier=True)
-    client = TestClient(create_app(settings, provider, repo))
+    client = guest_client(create_app(settings, provider, repo), repo)
     caplog.set_level("DEBUG")
     text = RISKY if type(provider) is FakeProvider else ANSWER
     assert "paragraphs" in post_entry(client, response=text).json()
@@ -175,20 +178,14 @@ def test_next_rotates_after_a_post(client):
     assert second["id"] != first["id"]
 
 
-def test_next_is_per_client(client):
+def test_next_is_per_person_and_needs_no_token(client, repo):
+    add_guests(repo, "someone-else")
     first = client.get("/questions/next").json()
     post_entry(client, first["id"])
     assert client.get("/questions/next").json() != first
-    assert client.get("/questions/next", params={"client_id": "someone-else"}).json() == first
-
-
-def test_client_id_in_a_query_has_the_body_limits(client):
-    for url in ("/questions/next", "/entries"):
-        for client_id in ("", "x" * 65):
-            reply = client.get(url, params={"client_id": client_id})
-            assert reply.status_code == 422
-            assert reply.json()["detail"].startswith("query.client_id")
-        assert client.get(url, params={"client_id": "x" * 64}).status_code == 200
+    for token in ("someone-else", "no-such-token"):
+        assert client.get("/questions/next", headers=bearer(token)).json() == first
+    assert TestClient(client.app).get("/questions/next").json() == first
 
 
 def test_post_unknown_question_is_404(client):
@@ -224,20 +221,20 @@ def test_post_then_get_round_trip(client):
     assert client.get(f"/entries/{entry['id']}").json() == entry
 
 
-def test_client_emotion_and_client_id_are_stored(client):
-    body = {
-        "question_id": "rel-ep-01",
-        "response": ANSWER,
-        "client_emotion": "cornered",
-        "client_id": "someone-else",
-    }
+def test_client_emotion_is_stored(client):
+    body = {"question_id": "rel-ep-01", "response": ANSWER, "client_emotion": "cornered"}
     entry = client.post("/entries", json=body).json()
     assert entry["analysis"]["client_emotion"] == "cornered"
-    assert entry["client_id"] == "someone-else"
     assert client.get(f"/entries/{entry['id']}").json() == entry
-    assert client.get("/questions/next").json()["id"] == "rel-ep-01"
-    other = client.get("/questions/next", params={"client_id": "someone-else"}).json()
-    assert other["id"] != "rel-ep-01"
+
+
+def test_a_client_id_in_the_request_changes_nothing(client, repo):
+    add_guests(repo, "someone-else")
+    body = {"question_id": "avoid-01", "response": ANSWER, "client_id": "someone-else"}
+    assert client.post("/entries", json=body).json()["client_id"] == "local"
+    theirs = post_entry(client, headers=bearer("someone-else")).json()
+    listed = client.get("/entries", params={"client_id": "someone-else"}).json()
+    assert theirs["id"] not in [entry["id"] for entry in listed]
 
 
 def test_unknown_entry_is_404(client):
@@ -253,14 +250,13 @@ def test_limit_returns_newest(client):
     assert client.get("/entries", params={"limit": 1}).json() == [newest]
 
 
-def test_entries_are_listed_per_client(client):
+def test_entries_are_listed_per_person(client, repo):
+    add_guests(repo, "someone-else", "new")
     mine = post_entry(client).json()
-    body = {"question_id": "avoid-01", "response": ANSWER, "client_id": "someone-else"}
-    theirs = client.post("/entries", json=body).json()
+    theirs = post_entry(client, headers=bearer("someone-else")).json()
     assert client.get("/entries").json() == [mine]
-    assert client.get("/entries", params={"client_id": "local"}).json() == [mine]
-    assert client.get("/entries", params={"client_id": "someone-else"}).json() == [theirs]
-    assert client.get("/entries", params={"client_id": "nobody"}).json() == []
+    assert client.get("/entries", headers=bearer("someone-else")).json() == [theirs]
+    assert client.get("/entries", headers=bearer("new")).json() == []
 
 
 def test_limit_out_of_range_is_422(client):
@@ -302,14 +298,24 @@ def test_rejected_reply_is_502(make_client):
     assert client.get("/entries").json() == []
 
 
-def test_crash_is_500_without_the_exception_text(make_client, caplog):
-    client = make_client(CrashingProvider(), raise_server_exceptions=False)
+def test_crash_is_500_and_its_text_goes_nowhere(make_client, caplog):
+    client = make_client(CrashingProvider())
     reply = post_entry(client)
     assert reply.status_code == 500
     assert reply.json() == {"error": "internal_error", "detail": "internal error"}
-    assert "secret" not in reply.text
-    assert "RuntimeError: secret detail" in caplog.text
+    assert "unhandled RuntimeError" in caplog.text
+    assert "in complete_json" in caplog.text
+    assert ANSWER not in caplog.text
     assert client.get("/entries").json() == []
+
+
+@pytest.mark.parametrize("text, status", [(ANSWER, 500), ("a" * MAX_BODY_BYTES, 413)])
+def test_the_page_may_read_errors_too(make_client, text, status):
+    # a browser hides a reply without this header, and the page would say the server is gone
+    origin = "http://localhost:5173"
+    reply = post_entry(make_client(CrashingProvider()), response=text, headers={"Origin": origin})
+    assert reply.status_code == status
+    assert reply.headers["access-control-allow-origin"] == origin
 
 
 def test_unknown_route_uses_the_error_shape(client):
@@ -321,7 +327,7 @@ def test_unknown_route_uses_the_error_shape(client):
 def vector_client(settings, repo, provider=None):
     embedder = FakeEmbeddingProvider()
     app = create_app(settings, provider or FakeProvider(), repo, embedder)
-    return TestClient(app), embedder
+    return guest_client(app, repo), embedder
 
 
 def test_post_stores_a_vector_when_there_is_an_embedder(settings, repo):
@@ -342,7 +348,7 @@ def test_failed_or_flagged_answer_stores_no_vector(settings, repo):
 def classifier_client(provider, repo, **settings):
     options = {"provider": "fake", "risk_classifier": True} | settings
     app = create_app(settings=Settings(_env_file=None, **options), provider=provider, repo=repo)
-    return TestClient(app)
+    return guest_client(app, repo)
 
 
 def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
@@ -403,7 +409,7 @@ def test_classifier_is_off_by_default_with_the_fake_provider(client, repo):
 @pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
 def test_second_answer_is_analyzed_with_the_first(settings, repo, embedder):
     provider = RecordingProvider()
-    client = TestClient(create_app(settings, provider, repo, embedder))
+    client = guest_client(create_app(settings, provider, repo, embedder), repo)
     first = post_entry(client).json()
     post_entry(client, "change-01", "Still avoiding the landlord call about the lease.")
     assert EARLIER_HEADER not in provider.prompts[0]
@@ -413,10 +419,10 @@ def test_second_answer_is_analyzed_with_the_first(settings, repo, embedder):
 
 @pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
 def test_an_answer_the_classifier_never_saw_is_not_shown(settings, repo, embedder):
-    post_entry(TestClient(create_app(settings, FakeProvider(), repo, embedder)))
+    post_entry(guest_client(create_app(settings, FakeProvider(), repo, embedder), repo))
     provider = RecordingProvider()
     strict = settings.model_copy(update={"risk_classifier": True})
-    client = TestClient(create_app(strict, provider, repo, embedder))
+    client = guest_client(create_app(strict, provider, repo, embedder), repo)
     post_entry(client)
     assert EARLIER_HEADER not in provider.prompts[-1]
     # the second answer did go through the classifier, so the third may be shown with it
@@ -440,12 +446,12 @@ def test_word_lookup_reads_the_newest_answers_only(make_client, monkeypatch):
     assert EARLIER_HEADER not in provider.prompts[2]
 
 
-def test_earlier_entries_come_from_the_same_client_only(make_client):
+def test_earlier_entries_come_from_the_same_person_only(make_client, repo):
+    add_guests(repo, "someone-else")
     provider = RecordingProvider()
     client = make_client(provider)
     post_entry(client)
-    body = {"question_id": "avoid-01", "response": ANSWER, "client_id": "someone-else"}
-    client.post("/entries", json=body)
+    post_entry(client, headers=bearer("someone-else"))
     assert EARLIER_HEADER not in provider.prompts[1]
 
 
@@ -461,7 +467,7 @@ def test_flagged_answer_is_never_shown_as_an_earlier_entry(make_client):
 def test_retrieval_k_of_zero_shows_no_earlier_entry(repo):
     provider = RecordingProvider()
     settings = Settings(_env_file=None, provider="fake", retrieval_k=0)
-    client = TestClient(create_app(settings=settings, provider=provider, repo=repo))
+    client = guest_client(create_app(settings=settings, provider=provider, repo=repo), repo)
     post_entry(client)
     post_entry(client)
     assert EARLIER_HEADER not in provider.prompts[1]
@@ -486,7 +492,8 @@ def test_map_shows_a_theme_from_three_entries_over_two_weeks(client, repo):
         "Putting off a task",
         3,
     )
-    assert client.get("/map", params={"client_id": "someone-else"}).json()["themes"] == []
+    add_guests(repo, "someone-else")
+    assert client.get("/map", headers=bearer("someone-else")).json()["themes"] == []
 
 
 def test_rename_then_acknowledge_a_theme(client, repo):
@@ -560,16 +567,15 @@ def test_browser_calls_are_allowed_from_the_listed_origins(repo):
         "/entries",
         headers={
             "Origin": "https://depthmap.example",
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "authorization,content-type",
         },
     )
     assert preflight.status_code == 200
 
 
 def test_feedback_is_stored_and_blank_feedback_is_422(client):
-    body = {"client_id": "a", "text": " The Map confused me. "}
-    reply = client.post("/feedback", json=body)
+    reply = client.post("/feedback", json={"text": " The Map confused me. "})
     assert reply.status_code == 201
     assert reply.json()["text"] == "The Map confused me."
     assert client.post("/feedback", json={"text": "  "}).status_code == 422
@@ -584,7 +590,7 @@ def test_admin_stats_is_404_without_a_token_in_the_settings(repo, token):
 
 def test_admin_stats_needs_the_token(repo):
     settings = Settings(_env_file=None, provider="fake", admin_token="test-token")
-    client = TestClient(create_app(settings=settings, repo=repo))
+    client = guest_client(create_app(settings=settings, repo=repo), repo)
     post_entry(client)
     client.post("/feedback", json={"text": "The Map confused me."})
 

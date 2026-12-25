@@ -5,8 +5,7 @@
                                        and saves the result in eval/results/
     python eval/run_themes.py --url https://...   a running API, whichever provider it has
 
-A running API stores the 25 answers. Their client ids start with smoke-, so its usage counts
-leave them out.
+A running API stores each answer under a guest of its own, which is deleted right after.
 
 The answers are synthetic and the labels are placeholders. The numbers say how the analysis does
 on these sentences and nothing about real entries.
@@ -16,7 +15,6 @@ import argparse
 import json
 import logging
 import re
-import time
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -117,17 +115,18 @@ def main() -> None:
     provider = client.get("/health").json()["provider"]
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
-    run = f"smoke-eval-{int(time.time())}"
     scored = []
     not_scored, different = [], []
     for case in cases:
-        # one client per case, so no answer is shown to the model next to another
-        body = {
-            "question_id": case["question_id"],
-            "response": case["text"],
-            "client_id": f"{run}-{case['id']}",
-        }
-        reply = client.post("/entries", json=body).json()
+        # one guest per case, so no answer is shown to the model next to another. A smoke guest
+        # stays out of the usage counts
+        token = client.post("/guests", json={"smoke": True}).json()["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        body = {"question_id": case["question_id"], "response": case["text"]}
+        reply = client.post("/entries", json=body, headers=headers).json()
+        # only on a running API: the table at the end needs the record of the calls
+        if args.url:
+            client.delete("/me", headers=headers)
         if "analysis" not in reply:
             why = f"{reply['error']}: {reply['detail']}" if "error" in reply else "flagged as risk"
             # the app answers a stop at the cap with a 502, as if this one answer had failed

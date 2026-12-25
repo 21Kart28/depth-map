@@ -26,7 +26,7 @@ docker compose up --build
 python scripts/smoke.py
 ```
 
-The API is then at `http://localhost:8000`. The smoke script checks it end to end: health, the database, the next question, one clear and one flagged answer, the entry list and the Map. It uses only the standard library and takes another base URL as its argument. The container reads every setting from environment variables; `.env.example` lists them all. It uses the offline provider unless `ANTHROPIC_API_KEY` is set in the shell that runs `docker compose`. `DEPLOY.md` has the steps to put the same image on Render.
+The API is then at `http://localhost:8000`. The smoke script checks it end to end: health, the database, the next question, a guest, one clear and one flagged answer, an account, the entry list, the Map and deleting it all. It uses only the standard library and takes another base URL as its argument. The container reads every setting from environment variables; `.env.example` lists them all. It uses the offline provider unless `ANTHROPIC_API_KEY` is set in the shell that runs `docker compose`. `DEPLOY.md` has the steps to put the same image on Render.
 
 The web app in `web/` (React, TypeScript, Vite) shows one question, sends the answer, and shows the analysis or the fixed reply, then the Map. With the API running and Node installed (CI uses Node 24):
 
@@ -49,7 +49,7 @@ The same loop is available over HTTP:
 uvicorn depthmap.api:app
 ```
 
-`GET /questions/next` returns the next question (add `?client_id=...` to pick for another client). `POST /entries` takes `{"question_id": "...", "response": "..."}` and returns the stored entry with its analysis. Two more fields are optional: `client_id`, and `client_emotion`, the person's own word for how they felt, which is stored as given and never written by the model. `GET /entries` lists one client's entries newest first (the same `?client_id=...`). `GET /usage` returns two numbers, how many clients have answered and how many answers there are, without the smoke script's. `POST /feedback` stores a note about the app itself. `GET /admin/stats` gives sessions, answers and feedback per day to whoever sends the token in `DEPTHMAP_ADMIN_TOKEN`. Every answer goes through a risk check before anything else: the phrase lists in `src/depthmap/data/lexicon.json`, then a separate model call that is on with the Anthropic provider and off with the fake one (`DEPTHMAP_RISK_CLASSIFIER` overrides that). A flagged answer is never analyzed. It is stored with what the check found, and the reply is the fixed text in `safe_response.json` with the crisis lines in `crisis_resources.json`; `DEPTHMAP_REVIEW_LATENCY` and `DEPTHMAP_EMERGENCY_INSTRUCTIONS` fill in the two parts a clinician sets. Before an analysis is stored, its wording is checked against the patterns in `src/depthmap/data/banned_terms.json` (advice, diagnosis words, reassurance, praise, dates that are not in the answer); if a reply fails, the model is asked once more, and a second failure returns a 502. Before a new answer is analyzed, the model is shown up to `DEPTHMAP_RETRIEVAL_K` (3) of the same client's earlier answers, with their dates. They are the ones that share the most words with it, where a word counts more the fewer answers it is in (TF-IDF), and they need a score of at least `DEPTHMAP_RETRIEVAL_THRESHOLD` (0.08). With `DEPTHMAP_EMBEDDING_PROVIDER=local` a small sentence model on this machine compares meaning instead (see "Lookup by meaning"). `openai` and `voyage` do the same through a hosted service, which then receives every answer. `GET /map` (or `python -m depthmap --map`) lists the themes that came up in at least 3 of a client's entries spanning at least 14 days, each with its entries and the first part of each answer. `POST /map/actions` records what a clinician did to a theme (`acknowledge`, `merge`, `rename`, `retire` or `add`), and the Map replays those actions in order. A browser may call the API only from the addresses in `DEPTHMAP_CORS_ORIGINS`, comma separated, which is `http://localhost:5173` (the web app's dev server) by default. The interactive docs are at `http://127.0.0.1:8000/docs`. The server reads and writes the same `depthmap.db`.
+`GET /questions/next` returns the next question (the first one without a token, the person's own next one with it). `POST /entries` takes `{"question_id": "...", "response": "..."}` and returns the stored entry with its analysis. One more field is optional: `client_emotion`, the person's own word for how they felt, which is stored as given and never written by the model. `GET /entries` lists the person's entries newest first. "Guests and accounts" below says who the person is. `GET /usage` returns two numbers, how many guests and accounts have answered and how many answers there are, without the smoke script's. `POST /feedback` stores a note about the app itself. `GET /admin/stats` gives sessions, answers and feedback per day to whoever sends the token in `DEPTHMAP_ADMIN_TOKEN`. Every answer goes through a risk check before anything else: the phrase lists in `src/depthmap/data/lexicon.json`, then a separate model call that is on with the Anthropic provider and off with the fake one (`DEPTHMAP_RISK_CLASSIFIER` overrides that). A flagged answer is never analyzed. It is stored with what the check found, and the reply is the fixed text in `safe_response.json` with the crisis lines in `crisis_resources.json`; `DEPTHMAP_REVIEW_LATENCY` and `DEPTHMAP_EMERGENCY_INSTRUCTIONS` fill in the two parts a clinician sets. Before an analysis is stored, its wording is checked against the patterns in `src/depthmap/data/banned_terms.json` (advice, diagnosis words, reassurance, praise, dates that are not in the answer); if a reply fails, the model is asked once more, and a second failure returns a 502. Before a new answer is analyzed, the model is shown up to `DEPTHMAP_RETRIEVAL_K` (3) of the same client's earlier answers, with their dates. They are the ones that share the most words with it, where a word counts more the fewer answers it is in (TF-IDF), and they need a score of at least `DEPTHMAP_RETRIEVAL_THRESHOLD` (0.08). With `DEPTHMAP_EMBEDDING_PROVIDER=local` a small sentence model on this machine compares meaning instead (see "Lookup by meaning"). `openai` and `voyage` do the same through a hosted service, which then receives every answer. `GET /map` (or `python -m depthmap --map`) lists the themes that came up in at least 3 of a client's entries spanning at least 14 days, each with its entries and the first part of each answer. `POST /map/actions` records what a clinician did to a theme (`acknowledge`, `merge`, `rename`, `retire` or `add`), and the Map replays those actions in order. A browser may call the API only from the addresses in `DEPTHMAP_CORS_ORIGINS`, comma separated, which is `http://localhost:5173` (the web app's dev server) by default. The interactive docs are at `http://127.0.0.1:8000/docs`. The server reads and writes the same `depthmap.db`.
 
 ## Questions about earlier answers
 
@@ -85,17 +85,44 @@ python -m depthmap
 
 `DEPTHMAP_LOCAL_URL` and `DEPTHMAP_MODEL` point the app at another address or model. The server has to accept a JSON schema in `response_format` on `/v1/chat/completions`. The risk check's second half is on with this provider, as with Anthropic.
 
+## Guests and accounts
+
+Every answer belongs to a person, and the server decides who is asking from a token in the `Authorization` header. The command line app has no tokens; it reads its own database directly.
+
+```bash
+curl -X POST localhost:8000/guests -H "Content-Type: application/json" -d '{}'
+curl localhost:8000/entries -H "Authorization: Bearer the-token-from-the-reply"
+```
+
+| route | what it does |
+| --- | --- |
+| `POST /guests` | a new guest and their token, which never expires |
+| `POST /accounts` | a new account from `username`, `password` and maybe `invite_code`; with a guest's token the guest becomes the account and keeps the answers |
+| `POST /sessions` | sign in with `username` and `password`, for a token that lasts 30 days |
+| `DELETE /sessions` | end this token |
+| `GET /me`, `GET /me/export` | who the token belongs to; everything they wrote and did, with each analysis |
+| `DELETE /me/answers`, `DELETE /me` | delete all answers, feedback and theme actions; the same and the person too |
+
+A username is 3 to 30 letters, digits, `_` or `-`, and capitals make no difference. A password has 15 to 200 characters, because [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) calls anything shorter weak without a second factor. It is stored as a scrypt hash with one of the [settings OWASP lists](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). There is no email address, so a forgotten password cannot be reset. Of a token only the SHA-256 is stored.
+
+With `DEPTHMAP_INVITE_CODE` set, only accounts made with that code get the provider in the settings; everyone else gets the keyword program. `GET /health` names the provider that someone without an account gets.
+
+When the phrase lists flag an answer that cannot be stored, because the token is missing or expired, the question is gone or the database is down, the fixed reply cannot be sent, since it says "Your entry is saved". The error then also has `emergency`, `resources_intro` and `resources`, the crisis lines from that reply, for the page to show.
+
 ## What each model call took
 
-Every call to a model leaves one row in the `model_calls` table: which step it was for, the model, the seconds, the tokens in and out, and whether it replied, refused or failed. The row has no text from the answer. The same line goes to the log. `GET /admin/stats` adds the newest 2,000 up per step: how many calls and failures, how many answers needed a second call, the median and 95th percentile of the seconds, the tokens, and the dollars when the model's price is in `src/depthmap/trace.py`.
+Every call to a model leaves one row in the `model_calls` table: which step it was for, the model, the seconds, the tokens in and out, and whether it replied, refused or failed. The row has the id of the person, so it goes when they delete themselves, and no text from the answer. The same line goes to the log, without the id. `GET /admin/stats` adds the newest 2,000 up per step: how many calls and failures, how many answers needed a second call, the median and 95th percentile of the seconds, the tokens, and the dollars when the model's price is in `src/depthmap/trace.py`.
 
 ## Limits
 
-`POST /entries` and `POST /ask` share three limits. Going over one is a 429, and nothing is stored.
+`POST /entries` and `POST /ask` share four limits. Going over one is a 429, and nothing is stored.
 
-- 30 answers or questions in ten minutes from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT`). It goes by address and not by `client_id`, because the browser makes up its own `client_id`.
+- 30 answers or questions in ten minutes from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT`). It goes by address, because anyone can become a new guest at any time.
 - 100 in ten minutes from everyone (`DEPTHMAP_RATE_LIMIT_TOTAL`). It holds even when someone keeps changing address. The cost is that one person with many addresses can use it up for everyone.
 - 200 a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline. A day starts at 00:00 UTC.
+- A budget for the month in dollars (`DEPTHMAP_MONTHLY_BUDGET`), off unless it is set. It adds up the tokens of each call at the prices in `src/depthmap/trace.py`. `DEPLOY.md` says how far answers in flight can go over it.
+
+Signing in and making an account have their own: 10 tries in ten minutes from one address, 10 for one username, 100 from everyone. At most 4 passwords are hashed at once and the next one gets a 503, because each takes 16 MB.
 
 At most 20 answers wait for the model at the same time; the next one gets a 503. That keeps threads free, so a flagged answer never waits behind the model.
 

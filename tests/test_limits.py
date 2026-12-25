@@ -1,7 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import add_guests, bearer, guest_client
 
 from depthmap.api import create_app
 from depthmap.config import Settings
@@ -27,13 +28,13 @@ class Clock:
 def make_limited(repo):
     def make(provider=None, **options):
         settings = Settings(_env_file=None, **({"provider": "fake"} | options))
-        return TestClient(create_app(settings, provider or FakeProvider(), repo))
+        return guest_client(create_app(settings, provider or FakeProvider(), repo), repo)
 
     return make
 
 
-def post(client, text=CLEAR, client_id="local", **headers):
-    body = {"question_id": "avoid-01", "response": text, "client_id": client_id}
+def post(client, text=CLEAR, **headers):
+    body = {"question_id": "avoid-01", "response": text}
     return client.post("/entries", json=body, headers=headers)
 
 
@@ -82,10 +83,11 @@ def test_over_the_rate_limit_is_429_and_stores_nothing(make_limited, repo):
     assert len(repo.list()) == 1
 
 
-def test_a_new_client_id_does_not_get_around_the_limit(make_limited):
+def test_a_new_guest_does_not_get_around_the_limit(make_limited, repo):
     client = make_limited(rate_limit_client=1)
-    post(client, client_id="a")
-    assert post(client, client_id="b").status_code == 429
+    add_guests(repo, "new")
+    post(client)
+    assert post(client, **bearer("new")).status_code == 429
 
 
 def test_forwarded_headers_are_ignored_unless_named_in_the_settings(make_limited):
@@ -183,3 +185,75 @@ def test_the_daily_count_survives_a_restart_on_postgres(postgres_url):
 )
 def test_the_daily_limit_is_on_when_a_paid_service_is(options, limit):
     assert Settings(_env_file=None, **options).daily_model_answers == limit
+
+
+class PaidProvider(FakeProvider):
+    """Replies like the keyword program, at a million tokens written per call: half a dollar."""
+
+    name = "anthropic"
+    model = "claude-haiku-5-5"
+
+    def complete_json(self, system, user, schema):
+        return super().complete_json(system, user, schema)._replace(output_tokens=1_000_000)
+
+
+def test_the_budget_stops_the_model_and_not_the_crisis_lines(make_limited, repo):
+    provider = PaidProvider()
+    client = make_limited(provider, monthly_budget=0.75)
+    # it is checked before an answer, so the one that crosses the line is still finished
+    assert [post(client).status_code for _ in range(2)] == [201, 201]
+    calls = provider.calls
+    reply = post(client, INDIRECT)
+    assert (reply.status_code, reply.json()["error"]) == (429, "budget_reached")
+    assert client.post("/ask", json={"question": CLEAR}).json()["error"] == "budget_reached"
+    assert "resources" in post(client, RISKY).json()
+    assert provider.calls == calls
+    assert repo.spending(f"{datetime.now(UTC):%Y-%m}") == pytest.approx(1.0)
+
+
+def test_deleting_does_not_give_the_money_back(make_limited, repo):
+    client = make_limited(PaidProvider(), monthly_budget=0.5)
+    assert post(client).status_code == 201
+    assert client.delete("/me").status_code == 204
+    add_guests(repo, "new")
+    assert post(client, **bearer("new")).json()["error"] == "budget_reached"
+
+
+def test_the_money_is_counted_when_the_person_is_gone(make_limited, repo):
+    class Leaving(PaidProvider):
+        def complete_json(self, system, user, schema):
+            repo.delete_person("new")
+            return super().complete_json(system, user, schema)
+
+    add_guests(repo, "new")
+    client = make_limited(Leaving(), monthly_budget=5)
+    assert post(client, **bearer("new")).status_code == 401
+    assert repo.spending(f"{datetime.now(UTC):%Y-%m}") == pytest.approx(0.5)
+    assert repo.list_model_calls(limit=10) == []
+
+
+def test_each_month_is_added_up_on_its_own(repo):
+    repo.add_spending("2026-01", 0.25)
+    repo.add_spending("2026-01", 0.5)
+    assert (repo.spending("2026-01"), repo.spending("2026-02")) == (0.75, 0)
+
+
+def test_spending_at_the_same_moment_all_counts(repo):
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: repo.add_spending("2026-01", 0.5), range(24)))
+    assert repo.spending("2026-01") == 12
+
+
+def test_a_budget_of_zero_lets_nothing_through(make_limited):
+    assert post(make_limited(monthly_budget=0)).json()["error"] == "budget_reached"
+
+
+def test_a_budget_that_cannot_be_kept_stops_the_start(repo):
+    unknown = Settings(_env_file=None, provider="anthropic", model="new", monthly_budget=5)
+    with pytest.raises(ValueError, match="needs the price of new"):
+        create_app(unknown, repo=repo)
+    # no budget, no price needed
+    create_app(unknown.model_copy(update={"monthly_budget": None}), repo=repo)
+    paid = {"embedding_provider": "voyage", "voyage_api_key": "test-key", "monthly_budget": 5}
+    with pytest.raises(ValueError, match="cannot count what voyage charges"):
+        create_app(Settings(_env_file=None, provider="fake", **paid), repo=repo)

@@ -1,7 +1,7 @@
 import re
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import guest_client
 
 from depthmap.api import create_app
 from depthmap.codebook import load_codebook
@@ -82,8 +82,8 @@ def test_api_shows_framing_and_domain(client):
 
 def test_api_still_serves_the_v1_bank():
     settings = Settings(_env_file=None, provider="fake", question_bank="v1")
-    app = create_app(settings=settings, provider=FakeProvider(), repo=InMemoryRepository())
-    client = TestClient(app)
+    repo = InMemoryRepository()
+    client = guest_client(create_app(settings, FakeProvider(), repo), repo)
     assert len(client.get("/questions").json()) == 14
     first = client.get("/questions/next").json()
     created = client.post("/entries", json={"question_id": first["id"], "response": "We argued."})

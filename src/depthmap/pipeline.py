@@ -22,7 +22,7 @@ from depthmap.safety import (
     screen,
 )
 from depthmap.store import Repository
-from depthmap.trace import TracedProvider
+from depthmap.trace import PRICES, TracedProvider, cost
 from depthmap.validator import Rule, load_rules
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,15 @@ word_lookup = Lock()
 class DailyLimitReached(Exception):
     def __init__(self):
         super().__init__("the model's daily limit is used up, it starts again at 00:00 UTC")
+
+
+class BudgetReached(Exception):
+    def __init__(self):
+        super().__init__("the model's budget for this month is used up")
+
+
+class FlaggedNotStored(Exception):
+    """A flagged text could not be stored, so the fixed reply, which says it was, cannot be sent."""
 
 
 @dataclass
@@ -58,6 +67,18 @@ class Pipeline:
         self.safe_response = build_safe_response(
             self.settings.review_latency, self.settings.emergency_instructions
         )
+        # counting an unknown price as zero would leave the budget open without a word
+        if self.settings.monthly_budget is not None:
+            model, service = self.provider.model, self.settings.embedding_provider
+            if self.provider.name == "anthropic" and model not in PRICES:
+                raise ValueError(
+                    f"DEPTHMAP_MONTHLY_BUDGET needs the price of {model}: add it to PRICES in"
+                    " src/depthmap/trace.py"
+                )
+            if service in ("openai", "voyage"):
+                raise ValueError(
+                    f"DEPTHMAP_MONTHLY_BUDGET cannot count what {service} charges: unset one"
+                )
 
     def phrase_lists_flag(self, response: str) -> bool:
         """The offline half of the risk check, which no limit may turn away."""
@@ -73,7 +94,7 @@ class Pipeline:
         """Check, analyze and store one answer. A flagged answer gets the fixed reply instead."""
         self._claim_place(response)
         entry = self._new_entry(client_id, question.id, question.text, response)
-        provider = TracedProvider(self.provider, entry.id)
+        provider = TracedProvider(self.provider, entry.id, client_id)
         try:
             return self._answer(entry, provider, client_emotion)
         finally:
@@ -83,7 +104,7 @@ class Pipeline:
         """Answer a question about the client's earlier entries. A flagged one is not answered."""
         self._claim_place(question)
         entry = self._new_entry(client_id, "ask", "A question about earlier answers", question)
-        provider = TracedProvider(self.provider, entry.id)
+        provider = TracedProvider(self.provider, entry.id, client_id)
         try:
             if self._check_risk(entry, provider):
                 return self.safe_response
@@ -99,16 +120,16 @@ class Pipeline:
         return AskReply(answer=output.answer, entries=sorted(used, key=lambda e: e.created_at))
 
     def _claim_place(self, text: str) -> None:
-        """Count one use of the model against the day's limit."""
-        limit = self.settings.daily_model_answers
+        """Count one use of the model against the day's limit, if the month's budget has room."""
+        if self.phrase_lists_flag(text):
+            return
+        budget, limit = self.settings.monthly_budget, self.settings.daily_model_answers
         today = datetime.now(UTC).date().isoformat()
+        if budget is not None and self.repo.spending(today[:7]) >= budget:
+            raise BudgetReached
         # claimed before the first model call and once per answer: the second half of the risk
         # check is a model call too, and an answer must not lose it halfway
-        if (
-            limit
-            and not self.phrase_lists_flag(text)
-            and not self.repo.claim_model_answer(today, limit)
-        ):
+        if limit and not self.repo.claim_model_answer(today, limit):
             raise DailyLimitReached
 
     def _new_entry(self, client_id: str, question_id: str, question: str, response: str) -> Entry:
@@ -128,7 +149,10 @@ class Pipeline:
         entry.risk = screen(entry.response, self.lexicon, classifier)
         if entry.risk.flagged:
             # stored with no analysis and no vector, so no model and no later prompt sees it
-            self.repo.add(entry)
+            try:
+                self.repo.add(entry)
+            except Exception as error:
+                raise FlaggedNotStored from error
         return entry.risk.flagged
 
     def _answer(
@@ -158,7 +182,12 @@ class Pipeline:
     def _save_calls(self, calls: list[ModelCall]) -> None:
         if not calls:
             return
+        dollars = sum(cost(call) or 0 for call in calls)
         try:
+            # first and on its own: someone who deleted themselves meanwhile leaves no record of
+            # the calls, but the money is spent
+            if dollars:
+                self.repo.add_spending(calls[0].created_at.strftime("%Y-%m"), dollars)
             self.repo.add_model_calls(calls)
         except Exception:
             # losing the record must not cost someone the reply they are waiting for

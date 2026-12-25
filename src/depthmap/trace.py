@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 
 from pydantic import BaseModel
 
-from depthmap.models import ModelCall, StepStats
+from depthmap.models import DEFAULT_CLIENT_ID, ModelCall, StepStats
 from depthmap.providers.base import LLMProvider, ProviderError, ProviderRefusal, Reply
 
 logger = logging.getLogger(__name__)
@@ -18,17 +18,29 @@ PRICES = {
     "claude-sonnet-5-6": (2.00, 10.00),
     "claude-opus-5-6": (4.00, 20.00),
 }
+# a call that reads more than this many tokens costs five times as much, both ways
+LONG_PROMPT = 100_000
+
+
+def cost(call: ModelCall) -> float | None:
+    """What one call cost in dollars, or None when its model has no price here."""
+    if call.model not in PRICES:
+        return None
+    price_in, price_out = PRICES[call.model]
+    dollars = (call.input_tokens * price_in + call.output_tokens * price_out) / 1e6
+    return dollars * 5 if call.input_tokens > LONG_PROMPT else dollars
 
 
 class TracedProvider:
     """Passes calls on to a provider and keeps a record of each one."""
 
-    def __init__(self, provider: LLMProvider, answer_id: str):
+    def __init__(self, provider: LLMProvider, answer_id: str, client_id: str = DEFAULT_CLIENT_ID):
         self.name = provider.name
         self.model = provider.model
         self.calls: list[ModelCall] = []
         self._provider = provider
         self._answer_id = answer_id
+        self._client_id = client_id
 
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> Reply:
         started = time.perf_counter()
@@ -44,6 +56,7 @@ class TracedProvider:
     def _keep(self, schema, started: float, result: Reply | ProviderError, outcome: str) -> None:
         call = ModelCall(
             answer_id=self._answer_id,
+            client_id=self._client_id,
             step=schema.__name__,
             model=self.model,
             seconds=time.perf_counter() - started,
@@ -75,9 +88,6 @@ def summarize(calls: list[ModelCall]) -> list[StepStats]:
     stats = []
     for (step, model), group in sorted(groups.items()):
         seconds = [call.seconds for call in group]
-        tokens_in = sum(call.input_tokens for call in group)
-        tokens_out = sum(call.output_tokens for call in group)
-        price = PRICES.get(model)
         per_answer = Counter(call.answer_id for call in group)
         stats.append(
             StepStats(
@@ -88,9 +98,9 @@ def summarize(calls: list[ModelCall]) -> list[StepStats]:
                 asked_again=sum(count > 1 for count in per_answer.values()),
                 median_seconds=percentile(seconds, 50),
                 p95_seconds=percentile(seconds, 95),
-                input_tokens=tokens_in,
-                output_tokens=tokens_out,
-                dollars=(tokens_in * price[0] + tokens_out * price[1]) / 1e6 if price else None,
+                input_tokens=sum(call.input_tokens for call in group),
+                output_tokens=sum(call.output_tokens for call in group),
+                dollars=sum(cost(call) for call in group) if model in PRICES else None,
             )
         )
     return stats

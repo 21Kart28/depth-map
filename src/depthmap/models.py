@@ -5,8 +5,8 @@ from uuid import uuid4
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
 
 DEFAULT_CLIENT_ID = "local"
-# one definition for the request body and the query strings, so they cannot drift apart
-ClientId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+# whose feedback it is when it comes without a token
+NOBODY = "nobody"
 
 Theme = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=60)]
 
@@ -160,7 +160,7 @@ class Entry(BaseModel):
     """One answer to one question, stored with its analysis, or with none if it was flagged."""
 
     id: str = Field(default_factory=lambda: uuid4().hex)
-    # every entry carries a client id from the start so retrieval can be scoped per client later
+    # the id of the person who wrote it; the command line has one user and uses the default
     client_id: str = DEFAULT_CLIENT_ID
     question_id: str
     question_text: str
@@ -179,14 +179,12 @@ class CreateEntryRequest(BaseModel):
     question_id: str
     response: Written
     client_emotion: Annotated[str | None, Field(max_length=60), BeforeValidator(storable)] = None
-    client_id: ClientId = DEFAULT_CLIENT_ID
 
 
 class AskRequest(BaseModel):
     """Body of POST /ask."""
 
     question: Written
-    client_id: ClientId = DEFAULT_CLIENT_ID
 
 
 class AskReply(BaseModel):
@@ -207,8 +205,74 @@ class HealthResponse(BaseModel):
 class FeedbackRequest(BaseModel):
     """Body of POST /feedback."""
 
-    client_id: ClientId = DEFAULT_CLIENT_ID
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    text: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=2000),
+        BeforeValidator(storable),
+    ]
+
+
+class Person(BaseModel):
+    """A guest or an account. A guest has no username and no password."""
+
+    id: str
+    username: str | None = None
+    password_hash: str | None = None
+    # made with the invite code
+    invited: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class Session(BaseModel):
+    """One token, stored as its hash. A guest's never expires."""
+
+    token_hash: str
+    person_id: str
+    expires_at: datetime | None
+
+
+class GuestRequest(BaseModel):
+    """Body of POST /guests."""
+
+    # the usage counts leave a smoke guest out
+    smoke: bool = False
+
+
+class AccountRequest(BaseModel):
+    """Body of POST /accounts."""
+
+    username: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_-]{3,30}$"),
+    ]
+    # OWASP calls a password under 15 characters weak when there is no second factor
+    password: Annotated[str, StringConstraints(min_length=15, max_length=200)]
+    invite_code: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+
+
+class SignInRequest(BaseModel):
+    """Body of POST /sessions. A name no account can have is a wrong name, not a 422."""
+
+    username: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, to_lower=True, max_length=200),
+        BeforeValidator(storable),
+    ]
+    password: Annotated[str, StringConstraints(max_length=200)]
+
+
+class Me(BaseModel):
+    """Who the token belongs to, and which provider reads their answers."""
+
+    username: str | None
+    provider: str
+    answers: int
+
+
+class NewMe(Me):
+    """Me with a new token. The token is in no other reply and cannot be asked for again."""
+
+    token: str
 
 
 class Feedback(BaseModel):
@@ -220,7 +284,7 @@ class Feedback(BaseModel):
 
 
 class Usage(BaseModel):
-    """Body of GET /usage. A session is one client_id with at least one answer."""
+    """Body of GET /usage. A session is one guest or account with at least one answer."""
 
     sessions: int
     answers: int
@@ -240,6 +304,8 @@ class ModelCall(BaseModel):
 
     # the entry's id, also when the analysis failed and no entry was stored
     answer_id: str
+    # None in a row from before there were accounts
+    client_id: str | None = None
     # the name of the schema the reply had to fit, which says what the call was for
     step: str
     model: str
@@ -284,7 +350,11 @@ class AdminStats(BaseModel):
 
 
 class ErrorResponse(BaseModel):
-    """Body of every error reply."""
+    """Body of every error reply.
+
+    When the phrase lists flag a text that cannot be stored, the reply also has emergency,
+    resources_intro and resources, the crisis lines of the fixed reply.
+    """
 
     error: str
     detail: str

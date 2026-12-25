@@ -1,0 +1,151 @@
+"""Who is asking: guests, accounts, passwords and tokens. No route is defined here."""
+
+import hashlib
+import hmac
+import secrets
+import unicodedata
+from datetime import UTC, datetime, timedelta
+from threading import BoundedSemaphore
+
+from pydantic import SecretStr
+
+from depthmap.limits import RateLimiter
+from depthmap.models import AccountRequest, Person, Session, SignInRequest
+from depthmap.store import Repository
+
+# scrypt's cost numbers. OWASP lists five sets of about equal strength; this one takes 16 MB, so
+# HASHES_AT_ONCE of them fit next to the app on a 512 MB host
+N, R, P = 2**14, 8, 5
+HASHES_AT_ONCE = 4
+SESSION_DAYS = 30
+# sign-ins and new accounts in ten minutes: per address, per username, and from everyone
+TRIES = 10
+TRIES_TOTAL = 100
+
+# the error name, its status and its text
+REFUSALS = {
+    "not_signed_in": (401, "this needs a valid token"),
+    "wrong_username_or_password": (401, "wrong username or password"),
+    "wrong_invite_code": (403, "wrong invite code"),
+    "already_signed_in": (409, "this token already belongs to an account"),
+    "username_taken": (409, "this username is taken"),
+    "too_many_requests": (429, "too many tries, try again in 10 minutes"),
+    "service_unavailable": (503, "too busy, try again in a minute"),
+}
+
+
+class Refused(Exception):
+    """A request turned away with one of the names in REFUSALS."""
+
+    def __init__(self, error: str):
+        super().__init__(error)
+        self.error = error
+        self.status_code, self.detail = REFUSALS[error]
+
+
+def scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    # the same accented letter can be typed as one character or as two, depending on the keyboard
+    text = unicodedata.normalize("NFKC", password).encode()
+    return hashlib.scrypt(text, salt=salt, n=n, r=r, p=p)
+
+
+def hash_password(password: str) -> str:
+    # the numbers are kept with the hash, so raising them later does not lock anyone out
+    salt = secrets.token_bytes(16)
+    return f"{N}${R}${P}${salt.hex()}${scrypt(password, salt, N, R, P).hex()}"
+
+
+def password_matches(password: str, stored: str) -> bool:
+    n, r, p, salt, expected = stored.split("$")
+    found = scrypt(password, bytes.fromhex(salt), int(n), int(r), int(p))
+    return hmac.compare_digest(found, bytes.fromhex(expected))
+
+
+def token_hash(token: str) -> str:
+    # plain sha256 is enough: a token is 32 random bytes, so there is nothing to guess
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class Accounts:
+    """Makes guests and accounts, and finds the person behind a token."""
+
+    def __init__(self, repo: Repository, invite_code: SecretStr | None):
+        self._repo = repo
+        self._invite_code = invite_code
+        self._hash_places = BoundedSemaphore(HASHES_AT_ONCE)
+        self._by_address = RateLimiter(TRIES, TRIES_TOTAL)
+        self._by_username = RateLimiter(TRIES, TRIES_TOTAL)
+
+    def find(self, token: str | None) -> Person | None:
+        return self._repo.find_person(token_hash(token), datetime.now(UTC)) if token else None
+
+    def make_guest(self, smoke: bool) -> tuple[Person, str]:
+        person = Person(id=self._new_id("smoke-" if smoke else ""))
+        self._repo.add_person(person)
+        return person, self._new_token(person)
+
+    def make_account(
+        self, request: AccountRequest, address: str, guest: Person | None
+    ) -> tuple[Person, str]:
+        """A new account, or the guest turned into one, with everything the guest wrote."""
+        if not self._by_address.allow(address):
+            raise Refused("too_many_requests")
+        if guest and guest.username:
+            raise Refused("already_signed_in")
+        invited = bool(request.invite_code)
+        if invited and not self._is_invite_code(request.invite_code):
+            raise Refused("wrong_invite_code")
+        person = (guest or Person(id=self._new_id())).model_copy(
+            update={
+                "username": request.username,
+                "password_hash": self._with_a_place(hash_password, request.password),
+                "invited": invited,
+            }
+        )
+        if not guest:
+            self._repo.add_person(person)
+        elif not self._repo.upgrade_guest(person):
+            # another request with the same token got there first
+            raise Refused("already_signed_in")
+        return person, self._new_token(person)
+
+    def sign_in(self, request: SignInRequest, address: str) -> tuple[Person, str]:
+        # names that do not exist are counted too, or the 429 would tell which ones do
+        if not (self._by_address.allow(address) and self._by_username.allow(request.username)):
+            raise Refused("too_many_requests")
+        person = self._repo.find_account(request.username)
+        # an unknown name is hashed against nothing, so it takes as long as a wrong password
+        stored = person.password_hash if person else f"{N}${R}${P}${'00' * 16}${'00' * 64}"
+        right = self._with_a_place(password_matches, request.password, stored)
+        if not (person and right):
+            raise Refused("wrong_username_or_password")
+        return person, self._new_token(person)
+
+    def sign_out(self, token: str) -> None:
+        self._repo.delete_session(token_hash(token))
+
+    def _with_a_place(self, work, *arguments):
+        # no waiting line: threads that wait here would be missing for someone in danger
+        if not self._hash_places.acquire(blocking=False):
+            raise Refused("service_unavailable")
+        try:
+            return work(*arguments)
+        finally:
+            self._hash_places.release()
+
+    def _is_invite_code(self, code: str) -> bool:
+        if not self._invite_code:
+            return False
+        return hmac.compare_digest(code.encode(), self._invite_code.get_secret_value().encode())
+
+    def _new_id(self, prefix: str = "") -> str:
+        return prefix + secrets.token_hex(16)
+
+    def _new_token(self, person: Person) -> str:
+        token = secrets.token_urlsafe(32)
+        # a guest has no way to sign in again, so an expired token would cost them their answers
+        expires = datetime.now(UTC) + timedelta(days=SESSION_DAYS) if person.username else None
+        self._repo.add_session(
+            Session(token_hash=token_hash(token), person_id=person.id, expires_at=expires)
+        )
+        return token

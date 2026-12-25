@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
+from conftest import add_guests
 
 from depthmap.map import ThemeAction
 from depthmap.models import Analysis, DayCounts, Entry, Feedback, ModelCall, RiskResult, Usage
@@ -33,6 +34,11 @@ def make_entry(question_id="avoidance-01", client_id="local", created_at=NOW):
         codebook_version="test",
         provider="fake",
     )
+
+
+@pytest.fixture(autouse=True)
+def people(repo):
+    add_guests(repo, "someone-else", "other", "a", "b", "smoke-1")
 
 
 def test_add_then_get(repo):
@@ -135,6 +141,7 @@ def test_question_history_ignores_other_clients(repo):
 def make_call(**changes):
     call = {
         "answer_id": "e1",
+        "client_id": "local",
         "step": "AnalysisOutput",
         "model": "m",
         "created_at": NOW,
@@ -192,7 +199,7 @@ def test_actions_come_back_in_order_per_client(repo):
 
 def test_usage_counts_clients_and_answers(repo):
     assert repo.usage() == Usage(sessions=0, answers=0)
-    for client_id in ("a", "a", "b", "smoke-1766371200"):
+    for client_id in ("a", "a", "b", "smoke-1"):
         repo.add(make_entry(client_id=client_id))
     assert repo.usage() == Usage(sessions=2, answers=3)
 

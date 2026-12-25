@@ -2,7 +2,7 @@ import json
 from datetime import timedelta
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import add_guests, bearer, guest_client
 from test_api import ANSWER, RISKY, FlaggingClassifier, RecordingProvider, post_entry
 from test_store import NOW, make_entry
 
@@ -36,8 +36,8 @@ def reply(answer, *entry_ids):
     return json.dumps({"answer": answer, "entry_ids": list(entry_ids)})
 
 
-def ask_api(client, question, client_id="local"):
-    return client.post("/ask", json={"question": question, "client_id": client_id})
+def ask_api(client, question, **options):
+    return client.post("/ask", json={"question": question}, **options)
 
 
 def test_the_prompt_lists_the_entries_oldest_first():
@@ -110,7 +110,7 @@ class RecordingEmbedder(FakeEmbeddingProvider):
 
 def test_the_lookup_goes_by_meaning_when_there_is_an_embedder(settings, repo):
     embedder = RecordingEmbedder()
-    client = TestClient(create_app(settings, FakeProvider(), repo, embedder))
+    client = guest_client(create_app(settings, FakeProvider(), repo, embedder), repo)
     post_entry(client)
     ask_api(client, "What happened?")
     assert embedder.texts == [ANSWER, "What happened?"]
@@ -119,9 +119,10 @@ def test_the_lookup_goes_by_meaning_when_there_is_an_embedder(settings, repo):
 @pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
 def test_only_the_same_person_is_looked_up(settings, repo, embedder):
     provider = RecordingProvider()
-    client = TestClient(create_app(settings, provider, repo, embedder))
+    client = guest_client(create_app(settings, provider, repo, embedder), repo)
     post_entry(client)
-    ask_api(client, "What did I do about the landlord?", client_id="someone-else")
+    add_guests(repo, "someone-else")
+    ask_api(client, "What did I do about the landlord?", headers=bearer("someone-else"))
     assert len(provider.prompts) == 1
 
 

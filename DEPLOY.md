@@ -4,8 +4,8 @@ The API runs on Render's free plan as one web service built from the `Dockerfile
 
 Know these before you start:
 
-- There is no login. Anyone with the URL can read every entry by guessing a `client_id`, so type only made-up answers into a deployed copy.
-- `render.yaml` sets `DEPTHMAP_PROVIDER=fake`, the offline provider. With a real `ANTHROPIC_API_KEY` on a public URL, anyone could spend your key.
+- Everyone who answers gets a secret token, and the API shows a person's answers only to that token. You can still read every answer in the database, and the text is stored as it was written.
+- `render.yaml` sets `DEPTHMAP_PROVIDER=fake`, the offline keyword program. "Turn on the real model" below has the steps to change that for people you invite, without strangers being able to spend your key.
 - A free web service goes to sleep after 15 minutes without requests. The next request wakes it, which takes about a minute.
 - While the service is awake, Render calls `/health` every few seconds. That route does not open the database, so Neon can sleep in the meantime. The cost is that a deploy with a wrong database URL still shows as healthy: `/health/db` opens the database, and the smoke script calls it.
 - Neon's free plan gives a project 1 GB of space and 100 CU-hours of compute a month. The database stops when nothing uses it and starts again on the next connection, which adds a moment to that request. Neon does not pause or delete a free project for being inactive.
@@ -24,7 +24,7 @@ Know these before you start:
    python scripts/smoke.py https://depthmap-api-xxxx.onrender.com
    ```
 
-   Every line should start with `ok`. The interactive docs are at the same URL with `/docs` on the end.
+   Every line should start with `ok`. The script makes one account and deletes it again. The interactive docs are at the same URL with `/docs` on the end.
 
 ## The web app on Vercel
 
@@ -39,9 +39,57 @@ The page in `web/` is built once and served as static files. `web/vercel.json` t
 
 `VITE_API_URL` is read when the page is built, so after changing it, redeploy on Vercel.
 
+## Turn on the real model
+
+People you give the invite code to get the Anthropic model. Guests, and accounts made without the code, stay on the keyword program.
+
+1. Set a limit at Anthropic first. This one is outside the app's code, so it holds even when the code has a bug: open [Spend limits](https://platform.claude.com/spending/spend-limits) in the Claude Console and set a **Monthly spend limit**, for example $5. [Anthropic's page on limits](https://platform.claude.com/docs/en/api/rate-limits) shows the steps.
+2. Make an API key in the Console. On Render open `depthmap-api`, then **Environment**, and add it as `ANTHROPIC_API_KEY`.
+3. On the same page, look at `DEPTHMAP_INVITE_CODE`. Render made it up from `render.yaml`. If it is missing or empty, stop and add one, because without a code everyone gets the real model. `python -c "import secrets; print(secrets.token_urlsafe(16))"` prints one.
+4. In `render.yaml` change the value of `DEPTHMAP_PROVIDER` to `anthropic` and, if you want another budget than $5, the value of `DEPTHMAP_MONTHLY_BUDGET`. Commit and push. Do this in the file: [the next sync overwrites](https://render.com/docs/infrastructure-as-code) a change made only in the dashboard.
+5. When Render shows **Live**, run `python scripts/smoke.py` with your URL. The last line has to say `fake provider`, which is what a visitor without the code gets. If it says `anthropic provider`, set `DEPTHMAP_PROVIDER` back to `fake` and check step 3.
+6. On the page, make an account with the code and answer a question. The page then says that answers go to Anthropic. Check that "What is stored" is still true.
+7. Send the code to the people you invite. Send it as text, never in a link.
+
+A new code locks nobody out: accounts made with the old one keep the real model. To change one account, run this in Neon's **SQL Editor** with `true` or `false`:
+
+```sql
+UPDATE people SET invited = false WHERE username = 'their-name';
+```
+
+### What it can cost
+
+- An ordinary answer should cost well under a cent. The open model read about 2,200 tokens and wrote 230 per answer in the evals; at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026 for `claude-haiku-5-5` that many cost $0.0003. The Anthropic model has not been measured.
+- `DEPTHMAP_MONTHLY_BUDGET` adds up what each call cost, from its tokens and the prices in `src/depthmap/trace.py`. When the month's sum reaches the budget, new answers for the real model get a 429 until the 1st at 00:00 UTC. A flagged answer still gets the crisis lines.
+- The check comes before an answer and the cost is known after it, so answers already with the model can go past the budget. At most 20 are at once. With `claude-haiku-5-5` the longest possible answer costs at most $0.06 and the longest possible question to `POST /ask` at most $0.23, so the most it can go over is about $4.60. That takes 20 people sending 5,000 emoji each at the same second to `POST /ask`, which the page does not use. With 20 of the longest answers it is about $1.20. A dearer model raises both by as much as its price is higher.
+- A call that times out returns no token count, so it is recorded as $0. Anthropic may still charge for it. This is one more reason for the limit in step 1.
+- The app refuses to start with a budget and a model that has no price in `trace.py`, or with a budget and a hosted embedder, because it could not count what they cost.
+- `DEPTHMAP_DAILY_MODEL_ANSWERS` limits a day to 200 answers and questions together. A failed call is not sent again.
+
+## Answers nobody can reach
+
+Before there were accounts, each browser made up its own id. Those answers are still in the database, but no token opens them, so nobody sees them on the page or can delete them there. To remove them, and any notes sent without a token, run this in Neon's **SQL Editor**:
+
+```sql
+BEGIN;
+DELETE FROM model_calls WHERE client_id IS NULL;
+DELETE FROM analyses WHERE entry_id IN
+    (SELECT id FROM entries WHERE client_id NOT IN (SELECT id FROM people));
+DELETE FROM entries WHERE client_id NOT IN (SELECT id FROM people);
+DELETE FROM theme_actions WHERE client_id NOT IN (SELECT id FROM people);
+DELETE FROM feedback WHERE client_id NOT IN (SELECT id FROM people);
+COMMIT;
+```
+
+Read the feedback first if you want to keep it, or leave its line out. The command line app stores its entries under the id `local`, so on a database you also use with `python -m depthmap` this deletes those too.
+
+## What a delete leaves behind
+
+`DELETE /me` removes the person and everything of theirs from every table in one transaction. The month's sum of dollars stays, because the money is spent; it says nothing about who. And Neon keeps a history of changes so a database can be put back to an earlier moment: [6 hours](https://neon.com/docs/postgres/backup-restore/history-window) on the free plan, then it is removed. You can lower that to zero under **Settings**, then **Postgres**, then **History window**, and lose the ability to undo your own mistakes. A branch or snapshot you make yourself keeps its copy until you delete it. The log on Render has the ids of entries, and no text, name or token.
+
 ## How many people used it
 
-Open the API's address with `/usage` on the end. `sessions` is the number of browsers that sent at least one answer and `answers` is the number of answers. One person on a phone and a laptop is two sessions, your own visits count too, and someone who only looked is not counted. The smoke script's answers are left out.
+Open the API's address with `/usage` on the end. `sessions` is the number of guests and accounts with at least one answer and `answers` is the number of answers. One person who is a guest on a phone and on a laptop is two sessions, your own visits count too, and someone who only looked is not counted. The smoke script's answers are left out, and so are deleted ones.
 
 For counts per day, with feedback, set `DEPTHMAP_ADMIN_TOKEN` on Render under **Environment** to a long random string and keep a copy. `python -c "import secrets; print(secrets.token_urlsafe(32))"` prints one. Then, with the same token in your shell:
 
@@ -55,7 +103,7 @@ In PowerShell:
 Invoke-RestMethod https://depthmap-api-xxxx.onrender.com/admin/stats -Headers @{Authorization = "Bearer $env:DEPTHMAP_ADMIN_TOKEN"} | ConvertTo-Json
 ```
 
-Days are in UTC. The top-level `sessions` counts each browser once, so it can be lower than the days added up.
+Days are in UTC. The top-level `sessions` counts each guest or account once, so it can be lower than the days added up.
 
 What people type in the feedback box is in the `feedback` table. To read it, open the project on Neon, choose **SQL Editor** and run `SELECT created_at, text FROM feedback ORDER BY id;`.
 
@@ -65,8 +113,9 @@ What people type in the feedback box is in the `feedback` table. To read it, ope
 
 The address comes from the `CF-Connecting-IP` header, which `render.yaml` names. [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/) sets it on the way to Render. Render says it uses Cloudflare but does not document the header, and this has not been checked on the live copy. If the header is missing, everyone counts as one client. If someone finds a way to forge it, the limit of 100 still holds.
 
+Signing in and making an account share a limit of their own: 10 tries in ten minutes from one address, 10 for one username and 100 from everyone. `POST /guests` has none, because a limit there would stand between someone in danger and the crisis lines.
+
 ## Later
 
-- To use the real model, add `ANTHROPIC_API_KEY` under **Environment** and change `DEPTHMAP_PROVIDER` to `anthropic`. Do this only after the API has a login. `DEPTHMAP_DAILY_MODEL_ANSWERS` then limits a day to 200 answers and questions together. Each makes at most 4 model calls, so the most a day can cost with `claude-haiku-5-5` is about $9 at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026. A failed call is not sent again. Set a spend limit in the Anthropic Console as well. The page then says by itself that answers go to Anthropic; check that the rest of "What is stored" in `web/src/About.tsx` is still true.
 - To move to another database, change `DEPTHMAP_DATABASE_URL` under **Environment**. The tables are made on the first request; the old entries stay in the old database.
 - Every push to the deployed branch redeploys the web service.

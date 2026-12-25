@@ -13,9 +13,17 @@ services:
       # holds the database password, so Render asks for it instead of reading it from here
       - key: DEPTHMAP_DATABASE_URL
         sync: false
-      # the offline provider: a public URL with no login must not spend a real API key
+      # the offline keyword program; DEPLOY.md has the steps to change this to anthropic. Change it
+      # here, because the next sync writes this value over one set in the dashboard
       - key: DEPTHMAP_PROVIDER
         value: fake
+      # only accounts made with this code reach the provider above. Render makes the code up, so
+      # there is no moment when everyone can spend the key; read it on the Environment page
+      - key: DEPTHMAP_INVITE_CODE
+        generateValue: true
+      # dollars a month the Anthropic model may cost
+      - key: DEPTHMAP_MONTHLY_BUDGET
+        value: "5"
       # Render's servers are behind Cloudflare, which sets this header itself; a visitor can add
       # anything to X-Forwarded-For
       - key: DEPTHMAP_CLIENT_IP_HEADER
