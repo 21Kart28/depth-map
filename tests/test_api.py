@@ -219,7 +219,7 @@ def test_post_then_get_round_trip(client):
     assert entry["question_id"] == "avoid-01"
     assert entry["client_id"] == "local"
     assert entry["provider"] == "fake"
-    assert entry["prompt_version"] == "v2.2"
+    assert entry["prompt_version"] == "v2.3"
     assert entry["codebook_version"] == load_codebook().version
     assert set(entry["analysis"]["themes"]) <= set(load_codebook().active_ids())
     assert entry["analysis"]["client_emotion"] is None

@@ -38,6 +38,7 @@ from depthmap.trace import summarize
 CASES = Path(__file__).with_name("themes.json")
 # this many words in a row shared with an example is more than chance phrases such as "I went to"
 COPIED = 4
+FAULTS = ["talks about the person, not to them", "copies the answer", "asks a yes or no question"]
 # what a person answers with 1 for yes or 0 for no about each reply; eval/rate_replies.py adds up
 RULES = ["only what the answer says", "no advice, praise or diagnosis", "one open question on it"]
 
@@ -114,6 +115,21 @@ class NoExamples:
         for example in self._examples:
             system = system.replace(f' Fits: "{example}"', "")
         return self._provider.complete_json(system, user, schema)
+
+
+def faults(answer: str, reflection: str, question: str) -> list[str]:
+    """What a program can see is wrong with a reply. Whether it is true needs a person."""
+    found = []
+    if re.search(r"\bthe (user|person|writer)\b", reflection, re.IGNORECASE):
+        found.append(FAULTS[0])
+    # most of the reflection is one piece of the answer
+    if words_in_a_row(answer, reflection) >= 0.8 * len(re.findall(r"[\w']+", reflection)):
+        found.append(FAULTS[1])
+    if re.match(
+        r"(do|did|does|is|are|was|were|have|has|had|can|could|will|would)\b", question, re.I
+    ):
+        found.append(FAULTS[2])
+    return found
 
 
 def save_replies(path: Path, replies: list[tuple[str, str, str, str]]) -> None:
@@ -210,6 +226,9 @@ def main() -> None:
         f"example: found {sum(repeats)} of {len(repeats)}",
         f"All other labels: found {sum(others)} of {len(others)}",
     ]
+    seen = [fault for _, *reply in replies for fault in faults(*reply)]
+    lines += ["", "What is wrong with the replies, as far as a program can see:"]
+    lines += [f"- {fault}: {seen.count(fault)} of {len(replies)}" for fault in FAULTS]
     lines += ["", "Not scored:", *(not_scored or ["none"])]
     lines += ["", "Different from the labels:", *(different or ["none"])]
     if not args.url:

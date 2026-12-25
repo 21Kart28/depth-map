@@ -2,8 +2,10 @@ import json
 
 from run_themes import (
     CASES,
+    FAULTS,
     Counts,
     NoExamples,
+    faults,
     score,
     split_by_example,
     words_in_a_row,
@@ -55,6 +57,17 @@ def test_labels_are_split_by_whether_the_answer_repeats_the_example():
     examples = {"friendships": "We got dinner after a month.", "went-well": "It was fine."}
     scored = [("Dinner after a month of waiting.", {"friendships", "went-well"}, {"friendships"})]
     assert split_by_example(scored, examples) == ([True], [False])
+
+
+def test_faults_a_program_can_see_in_a_reply():
+    answer = "I wrote to my sister twice. She said it was fine and I asked again."
+    good = "You wrote to your sister twice, and asked again after she said it was fine."
+    assert faults(answer, good, "What made you ask again?") == []
+    assert faults(answer, "The user wrote to their sister.", "Did it help?") == [
+        FAULTS[0],
+        FAULTS[2],
+    ]
+    assert faults(answer, answer, "Who else knew?") == [FAULTS[1]]
 
 
 def test_no_examples_takes_out_the_example_answers_and_nothing_else(monkeypatch):

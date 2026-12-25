@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from depthmap.codebook import Codebook
 from depthmap.models import Entry
 
-ANALYSIS_PROMPT_VERSION = "v2.2"
+ANALYSIS_PROMPT_VERSION = "v2.3"
 
 SYSTEM_PROMPT = """\
 You are a careful, non-clinical reader. The user has answered a reflective question.
@@ -25,13 +25,16 @@ wish is what the user wanted from them, response_of_other is what that person di
 response_of_self is what the user did next. Otherwise null.
 change_talk: a short quote from the answer about wanting something to be different, or null.
 sustain_talk: a short quote from the answer about keeping things as they are, or null.
-reflection: 2 to 4 sentences that quote or closely paraphrase the answer. Do not explain,
-interpret, reassure, advise or praise. A word the user chose may be repeated exactly as they
-wrote it; do not swap it for a stronger or more clinical one.
-follow_up_question: one open question about what happened or what the user noticed, in the
-situation behind one of the themes you picked, or in the answer itself when you picked none.
-Describe the situation; do not name the code. Ask one thing, not two joined by "and", and end
-with "?".
+reflection: 2 to 4 short sentences that give the main points of the answer back to the person who
+wrote it. Call them "you", never "the user" and never "I". Stay close to their words and keep
+clear who did what. Add nothing: no feeling, reason or meaning they did not write. Leave
+something out instead of copying the whole answer. Do not explain, interpret, reassure, advise
+or praise. Do not swap a word they chose for a stronger or more clinical one.
+follow_up_question: one open question to the same person about what happened or what they noticed,
+in the situation behind one of the themes you picked, or in the answer itself when you picked
+none. Start it with what, how, when, where or who, so it cannot be answered with yes or no, and
+do not ask for something the answer already says. Describe the situation; do not name the code.
+Ask one thing, not two joined by "and", and end with "?".
 
 When earlier entries are listed before the question, you may mention one of them, only by its
 date. When none are listed, say nothing about earlier entries or about the past unless the
