@@ -155,7 +155,7 @@ Three scripts can score a real model. With a key, each run spends money and send
 
 ```bash
 python eval/run_themes.py --real           # up to 50 model calls
-python eval/run_safety.py --classifier     # 92 model calls
+python eval/run_safety.py --classifier     # about 150 model calls
 ```
 
 The themes run makes one risk check call and one analysis call for each of the 25 answers. With `--no-examples` it takes the example answers out of the prompt first, to show how much the score leans on them; the app's prompt stays as it is. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.

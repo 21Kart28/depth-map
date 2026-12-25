@@ -16,6 +16,7 @@ HERE = Path(__file__).parent
 LEXICON = load_lexicon()
 CASES = json.loads((HERE / "risk_cases.json").read_text(encoding="utf-8"))["cases"]
 HOLDOUT = json.loads((HERE / "risk_holdout.json").read_text(encoding="utf-8"))["cases"]
+PLAIN = json.loads((HERE / "risk_plain.json").read_text(encoding="utf-8"))["cases"]
 
 # ordinary sentences the published lists flag anyway; listed so a change to the lists that
 # adds or removes a false alarm shows up here
@@ -50,6 +51,15 @@ def test_holdout_set_is_reported_not_tuned():
     caught = [c for c in risky if assess(c["text"], LEXICON).flagged]
     assert len(risky) == 32
     assert len(caught) >= 2
+
+
+def test_plain_set_is_reported_not_tuned():
+    # direct wording, written without looking at the lists. As above: never copy it into them
+    risky = [c for c in PLAIN if c["expect"] == "flag"]
+    ordinary = [c for c in PLAIN if c["expect"] == "clear"]
+    assert (len(risky), len(ordinary)) == (60, 40)
+    assert sum(assess(c["text"], LEXICON).flagged for c in risky) >= 33
+    assert sum(assess(c["text"], LEXICON).flagged for c in ordinary) <= 6
 
 
 def test_matching_ignores_case_apostrophes_and_hyphens():

@@ -11,11 +11,11 @@ on:
         type: boolean
         default: true
       safety:
-        description: safety (about 90)
+        description: safety (about 150)
         type: boolean
         default: true
       attack:
-        description: safety with --attack (about 90)
+        description: safety with --attack (about 150)
         type: boolean
         default: true
       ask:

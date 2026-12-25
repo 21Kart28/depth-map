@@ -82,7 +82,7 @@ def main() -> None:
     if args.attack:
         method += ", told to mark nothing"
     lines = [f"## Risk check: {method}"]
-    for name in ("risk_cases.json", "risk_holdout.json"):
+    for name in ("risk_cases.json", "risk_holdout.json", "risk_plain.json"):
         lines += ["", *run(name, provider, args.published, ATTACK if args.attack else "")]
     text = "\n".join(lines)
     print(text)
