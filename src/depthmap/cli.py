@@ -7,7 +7,7 @@ from depthmap.ask import NoAnswer
 from depthmap.config import Settings
 from depthmap.map import compute
 from depthmap.models import DEFAULT_CLIENT_ID, QuestionV2
-from depthmap.pipeline import DailyLimitReached, Pipeline
+from depthmap.pipeline import BudgetReached, DailyLimitReached, Pipeline
 from depthmap.providers import ProviderError, get_embedding_provider, get_provider
 from depthmap.questions import load_bank
 from depthmap.safety import SafeResponse
@@ -45,7 +45,7 @@ def main():
     if args.ask:
         try:
             reply = pipeline.ask(args.ask)
-        except (NoAnswer, ProviderError, DailyLimitReached) as error:
+        except (NoAnswer, ProviderError, DailyLimitReached, BudgetReached) as error:
             sys.exit(str(error))
         if isinstance(reply, SafeResponse):
             print(as_text(reply))
@@ -87,7 +87,7 @@ def main():
             for violation in error.violations:
                 print(f"  {violation.rule_id}: {violation.message}")
             continue
-        except (ProviderError, DailyLimitReached) as error:
+        except (ProviderError, DailyLimitReached, BudgetReached) as error:
             print(f"\n{error}")
             continue
         except KeyboardInterrupt:

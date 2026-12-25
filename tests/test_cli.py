@@ -163,3 +163,11 @@ def test_ask_without_a_usable_reply_stops_with_a_message(run):
     run([ANSWER, "q"])
     with pytest.raises(SystemExit, match="no usable answer"):
         run([], "--ask", "What happened?", provider=FakeProvider(raw="not json"))
+
+
+def test_a_used_up_budget_is_printed(run, stored, monkeypatch):
+    monkeypatch.setenv("DEPTHMAP_MONTHLY_BUDGET", "0")
+    assert "budget for this month is used up" in run([ANSWER, "q"])
+    assert stored.list() == []
+    with pytest.raises(SystemExit, match="budget for this month"):
+        run([], "--ask", "What happened?")
