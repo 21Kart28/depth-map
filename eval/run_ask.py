@@ -27,10 +27,15 @@ import numpy as np
 from ask_steps import ask_in_steps
 from real_run import call_table, prompt_label, real_settings, save
 
-from depthmap.ask import ASK_PROMPT, ASK_PROMPT_VERSION, ENTRIES_SHOWN, NoAnswer, ask
+from depthmap.ask import ENTRIES_SHOWN, NoAnswer, ask
 from depthmap.config import Settings
 from depthmap.models import Entry
-from depthmap.providers import ProviderError, get_embedding_provider, get_provider
+from depthmap.providers import (
+    ProviderRefusal,
+    UnusableReply,
+    get_embedding_provider,
+    get_provider,
+)
 from depthmap.retrieval import best, vector_scores, word_scores
 from depthmap.trace import TracedProvider, summarize
 from depthmap.validator import load_rules
@@ -107,7 +112,8 @@ def main() -> None:
 
     def run(method: str, question: str, person: str, traced: TracedProvider) -> list[str]:
         if method == "steps, by meaning":
-            return ask_in_steps(question, entries[person], by_meaning[person], traced).entry_ids
+            search = by_meaning[person]
+            return ask_in_steps(question, entries[person], search, traced, rules).entry_ids
         shown = {
             "everything": lambda question: entries[person],
             "one search, by words": by_words[person],
@@ -132,7 +138,8 @@ def main() -> None:
             try:
                 named = set(run(method, item["question"], item["person"], traced))
                 got = ", ".join(sorted(named)) or "nothing"
-            except (NoAnswer, ProviderError) as error:
+            # any other failure, such as no server, stops the run: it says nothing about the model
+            except (NoAnswer, ProviderRefusal, UnusableReply) as error:
                 named, got = None, f"no answer ({error})"
             calls[method] += traced.calls
             right[item["kind"]].append(named == labeled)
@@ -149,8 +156,7 @@ def main() -> None:
     lines += ["", "### Not exactly right", "", *wrong]
     text = "\n".join(lines)
     print(f"\n{text}")
-    prompts = prompt_label("ask", ASK_PROMPT_VERSION, ASK_PROMPT)
-    print(f"\nsaved {save(f'ask-{split}', settings.model, prompts, text)}")
+    print(f"\nsaved {save(f'ask-{split}', settings.model, prompt_label('ask'), text)}")
 
 
 if __name__ == "__main__":

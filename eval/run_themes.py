@@ -26,8 +26,6 @@ from real_run import call_table, prompt_label, real_settings, save
 from depthmap.api import create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
-from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION, build_system_prompt
-from depthmap.safety.classifier import RISK_PROMPT, RISK_PROMPT_VERSION
 from depthmap.store import InMemoryRepository
 from depthmap.trace import summarize
 
@@ -138,11 +136,9 @@ def main() -> None:
     text = "\n".join(lines)
     print(text)
     if args.real:
-        prompts = prompt_label(
-            "analysis", ANALYSIS_PROMPT_VERSION, build_system_prompt(load_codebook())
-        )
+        prompts = prompt_label("analysis")
         if settings.risk_classifier:
-            prompts += ", " + prompt_label("risk check", RISK_PROMPT_VERSION, RISK_PROMPT)
+            prompts += ", " + prompt_label("risk check")
         print(f"\nsaved {save('themes', settings.model, prompts, text)}")
 
 

@@ -7,6 +7,7 @@ from test_store import NOW, make_entry
 
 from depthmap.ask import NoAnswer
 from depthmap.providers import FakeProvider, Reply
+from depthmap.validator import load_rules
 
 
 class ScriptedProvider(FakeProvider):
@@ -42,7 +43,7 @@ ENTRIES = [
 
 def run(*steps, search=lambda query: ENTRIES[:2]):
     provider = ScriptedProvider(*steps)
-    return provider, ask_in_steps("What happened?", ENTRIES, search, provider)
+    return provider, ask_in_steps("What happened?", ENTRIES, search, provider, load_rules())
 
 
 def test_a_search_then_an_answer():
@@ -74,7 +75,13 @@ def test_days_shows_ten_entries_at_most():
 def test_an_answer_naming_an_entry_it_never_saw_is_sent_back():
     provider, output = run(answer_step("Made up.", "e9"), answer_step("Real.", "e1"))
     assert output.answer == "Real."
-    assert "entries you were not shown: e9" in provider.prompts[1]
+    assert "name only entries from the list" in provider.prompts[1]
+
+
+def test_the_wording_rules_of_the_app_apply():
+    provider, output = run(answer_step("You should call.", "e1"), answer_step("Real.", "e1"))
+    assert output.answer == "Real."
+    assert "do not give advice" in provider.prompts[1]
 
 
 def test_a_step_that_does_not_fit_costs_one_step():

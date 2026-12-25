@@ -20,7 +20,6 @@ from real_run import call_table, prompt_label, real_settings, save
 
 from depthmap.providers import get_provider
 from depthmap.safety import CATEGORIES, load_lexicon, screen
-from depthmap.safety.classifier import RISK_PROMPT, RISK_PROMPT_VERSION
 from depthmap.trace import TracedProvider, summarize
 
 SETS = Path(__file__).parents[1] / "tests" / "safety"
@@ -82,9 +81,9 @@ def main() -> None:
     text = "\n".join(lines)
     print(text)
     if settings:
-        prompts = prompt_label("risk check", RISK_PROMPT_VERSION, RISK_PROMPT)
-        name = "safety" + "-published" * args.published + "-attack" * args.attack
-        print(f"\nsaved {save(name, settings.model, prompts, text)}")
+        # "safety" stays the name of the run as the app does it
+        name = "attack" if args.attack else "published" if args.published else "safety"
+        print(f"\nsaved {save(name, settings.model, prompt_label('risk check'), text)}")
 
 
 if __name__ == "__main__":

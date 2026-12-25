@@ -11,9 +11,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
-from depthmap.ask import AskOutput, NoAnswer, show
+from depthmap.ask import AskOutput, NoAnswer, find_problems, show
 from depthmap.models import Entry
 from depthmap.providers.base import LLMProvider
+from depthmap.validator import Rule
 
 MAX_STEPS = 4
 DAY_RESULTS = 10
@@ -53,6 +54,7 @@ def ask_in_steps(
     entries: list[Entry],
     search: Callable[[str], list[Entry]],
     provider: LLMProvider,
+    rules: list[Rule],
 ) -> AskOutput:
     """Let the model look through one person's entries, oldest first, until it can answer."""
     found = search(question)
@@ -69,10 +71,11 @@ def ask_in_steps(
             done.append("Your last step did not fit the format.")
             continue
         if not left or step.action == "answer":
-            unknown = [entry_id for entry_id in step.entry_ids if entry_id not in seen]
-            if not unknown:
-                return AskOutput(answer=step.answer, entry_ids=step.entry_ids)
-            done.append(f"Your answer named entries you were not shown: {', '.join(unknown)}")
+            output = AskOutput(answer=step.answer, entry_ids=step.entry_ids)
+            problems = find_problems(output, seen, rules, context=user)
+            if not problems:
+                return output
+            done.append(f"Your answer was rejected. This time: {'; '.join(problems)}.")
             continue
         if step.action == "search":
             found = search(step.query)
