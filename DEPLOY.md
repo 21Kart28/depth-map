@@ -59,7 +59,7 @@ UPDATE people SET invited = false WHERE username = 'their-name';
 
 ### What it can cost
 
-- An ordinary answer should cost well under a cent. The open model read about 2,200 tokens and wrote 230 per answer in the evals; at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026 for `claude-haiku-5-5` that many cost $0.0003. The Anthropic model has not been measured.
+- An ordinary answer should cost well under a cent. The open model read about 2,500 tokens and wrote 240 per answer in the evals; at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026 for `claude-haiku-5-5` that many cost $0.0004. The Anthropic model has not been measured.
 - `DEPTHMAP_MONTHLY_BUDGET` adds up what each call cost, from its tokens and the prices in `src/depthmap/trace.py`. When the month's sum reaches the budget, new answers for the real model get a 429 until the 1st at 00:00 UTC. A flagged answer still gets the crisis lines.
 - The check comes before an answer and the cost is known after it, so answers already with the model can go past the budget. At most 20 are at once. With `claude-haiku-5-5` the longest possible answer costs at most $0.06 and the longest possible question to `POST /ask` at most $0.23, so the most it can go over is about $4.60. That takes 20 people sending 5,000 emoji each at the same second to `POST /ask`, which the page does not use. With 20 of the longest answers it is about $1.20. A dearer model raises both by as much as its price is higher.
 - A call that times out returns no token count, so it is recorded as $0. Anthropic may still charge for it. This is one more reason for the limit in step 1.
