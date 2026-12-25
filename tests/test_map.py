@@ -174,6 +174,17 @@ def test_a_question_that_asks_for_both_themes_does_not_count_as_together():
     assert [theme.co_occurring for theme in result.themes] == [[], []]
 
 
+def test_a_question_that_asks_for_one_of_two_themes_still_counts_as_together():
+    themes = ["holding-back", "went-well"]
+    entries = [make_entry(f"e{day}", day, themes, "asks-holding-back") for day in (0, 7, 14)]
+    assert [len(theme.co_occurring) for theme in build(entries).themes] == [1, 1]
+
+
+def test_the_opposite_code_from_before_the_theme_is_no_evidence_against():
+    entries = [make_entry("spoke-up", 0, ["naming-a-need"]), *three(days=(1, 8, 15))]
+    assert build(entries).themes[0].contradicting_entry_ids == []
+
+
 def test_entries_with_the_opposite_code_are_listed_as_evidence_against():
     entries = three() + [
         make_entry("spoke-up", 10, ["naming-a-need"]),
