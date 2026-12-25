@@ -41,13 +41,13 @@ The page in `web/` is built once and served as static files. `web/vercel.json` t
 
 ## Turn on the real model
 
-People you give the invite code to get the Anthropic model. Guests, and accounts made without the code, stay on the keyword program.
+People you give the invite code to get the Anthropic model. Guests, and accounts made without the code, stay on the keyword program. If you choose so in step 4, the model also checks their answers for danger, and only that.
 
 1. Set a limit at Anthropic first. This one is outside the app's code, so it holds even when the code has a bug: open [Spend limits](https://platform.claude.com/spending/spend-limits) in the Claude Console and set a **Monthly spend limit**, for example $5. [Anthropic's page on limits](https://platform.claude.com/docs/en/api/rate-limits) shows the steps.
 2. Make an API key in the Console. On Render open `depthmap-api`, then **Environment**, and add it as `ANTHROPIC_API_KEY`.
 3. On the same page, look at `DEPTHMAP_INVITE_CODE`. Render made it up from `render.yaml`. If it is missing or empty, stop and add one, because without a code everyone gets the real model. `python -c "import secrets; print(secrets.token_urlsafe(16))"` prints one.
-4. In `render.yaml` change the value of `DEPTHMAP_PROVIDER` to `anthropic` and, if you want another budget than $5, the value of `DEPTHMAP_MONTHLY_BUDGET`. Commit and push. Do this in the file: [the next sync overwrites](https://render.com/docs/infrastructure-as-code) a change made only in the dashboard.
-5. When Render shows **Live**, run `python scripts/smoke.py` with your URL. The last line has to say `fake provider`, which is what a visitor without the code gets. If it says `anthropic provider`, set `DEPTHMAP_PROVIDER` back to `fake` and check step 3.
+4. In `render.yaml` change the value of `DEPTHMAP_PROVIDER` to `anthropic` and, if you want another budget than $5, the value of `DEPTHMAP_MONTHLY_BUDGET`. If people you do not know can open the site, also change `DEPTHMAP_CHECK_EVERYONE` to `"true"`: the phrase lists alone missed 20 of 60 sentences that say danger plainly. The page then tells guests that Anthropic reads their answers for this. Commit and push. Do this in the file: [the next sync overwrites](https://render.com/docs/infrastructure-as-code) a change made only in the dashboard.
+5. When Render shows **Live**, run `python scripts/smoke.py` with your URL. The last line has to say `fake provider`, which is what a visitor without the code gets, and `risk check: anthropic` if you turned that on. If it says `anthropic provider`, set `DEPTHMAP_PROVIDER` back to `fake` and `DEPTHMAP_CHECK_EVERYONE` to `"false"`, and check step 3.
 6. On the page, make an account with the code and answer a question. The page then says that answers go to Anthropic. Check that "What is stored" is still true.
 7. Send the code to the people you invite. Send it as text, never in a link.
 
@@ -64,6 +64,7 @@ UPDATE people SET invited = false WHERE username = 'their-name';
 - The check comes before an answer and the cost is known after it, so answers already with the model can go past the budget. At most 20 are at once. With `claude-haiku-5-5` the longest possible answer costs at most $0.06 and the longest possible question to `POST /ask` at most $0.23, so the most it can go over is about $4.60. That takes 20 people sending 5,000 emoji each at the same second to `POST /ask`, which the page does not use. With 20 of the longest answers it is about $1.20. A dearer model raises both by as much as its price is higher.
 - A call that times out returns no token count, so it is recorded as $0. Anthropic may still charge for it. This is one more reason for the limit in step 1.
 - The app refuses to start with a budget and a model that has no price in `trace.py`, or with a budget and a hosted embedder, because it could not count what they cost.
+- Checking a guest's answer for danger reads about 340 tokens and writes 20, so 1,000 of them cost about $0.05. These checks stop once the month's spending, by guests and invited people together, reaches half of the budget, so a flood of guests leaves the other half to invited people. After that the phrase lists check guests alone, and the log says so. They do not count towards the daily limit.
 - `DEPTHMAP_DAILY_MODEL_ANSWERS` limits a day to 200 answers and questions together. A failed call is not sent again.
 
 ## Answers nobody can reach

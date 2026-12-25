@@ -5,7 +5,7 @@ What was chosen, what was turned down, and the number that decided it. Where no 
 | Chosen | Turned down | What decided it |
 | --- | --- | --- |
 | One search and one model call to answer a question about earlier answers | An agent that searches and reads in up to 4 steps | The agent got 20 of 48 held-out questions right, one search got 23. The day before it was 24 and 22. The agent read 186,552 tokens, one search 22,987. |
-| Phrase lists first, then a model, to spot danger | Phrase lists alone | On 56 made-up sentences with indirect wording, the lists caught 2 of 32 risky ones. With the open model behind them it was 30, and 5 of the 24 ordinary ones were flagged. |
+| Phrase lists first, then a model, to spot danger | Phrase lists alone | Of 60 made-up sentences that say plainly that someone is in danger, the lists caught 40, and 60 with the open model behind them. Of 32 that only hint at it, it was 2 and 30. |
 | The same | A small classifier trained for this | It caught 31 of 32 but flagged 16 of the 24 ordinary ones. Given only words such as "been" and "again" it did about as well, so it had learned style. |
 | Looking up earlier answers by shared words, with a small local model as an option | The local model for everyone | The model is better: recall@3 0.72 against 0.39. It also takes the server from 143 to 230 MB of its 512, and the keyword program on the live copy does not read earlier answers. This should change when a real model is on. |
 | Two themes count as mentioned together from 3 shared answers on | From 2 | In a simulation with unrelated themes and 30 answers, a bar of 2 gave a median of 5 false pairs and a bar of 3 gave 1. |
@@ -24,6 +24,7 @@ What a person gets who writes that they are in danger. "Direct" is wording the p
 | The model is busy with 20 other answers | crisis lines | an error |
 | Too many answers from one address, or the day's model answers used up | crisis lines | an error |
 | The database is down | an error with the crisis lines in it | an error |
+| No model checks guests (the default), or `DEPTHMAP_CHECK_EVERYONE` has used half of the budget | crisis lines | the usual reply |
 
 The page shows 911 and 988 next to the answer box at all times, and again beside any error. With the database down the full reply is not sent, because it says "Your entry is saved". Whether that case needs a wording of its own is still to be decided (`docs/PENDING.md`).
 

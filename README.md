@@ -18,7 +18,7 @@ The Map needs answers at least 14 days apart, so a first visit shows the Map of 
 
 All of it is on made-up text, with Qwen3.5-4B, a small free model that runs on a laptop. The Anthropic model has not been scored.
 
-- **A list of danger phrases is not enough.** On 56 sentences with indirect wording, the phrase lists caught 2 of the 32 risky ones. With the model as a second check it was 30, and 5 of the 24 ordinary ones were flagged by mistake. The two misses are both about suicide, the worst kind to miss.
+- **A list of danger phrases is not enough.** Of 60 made-up sentences that say plainly that someone is in danger, the phrase lists caught 40, and with the open model as a second check 60. Of 32 that only hint at it, the lists caught 2 and the two together 30. The price is more false alarms on ordinary sentences: 13 of 64, against 8 for the lists alone. The two hints that got past both are about suicide, the worst kind to miss.
 - **An agent was not worth it.** To answer questions about earlier answers, an agent that searches step by step got 20 of 48 right, and one search with one model call got 23. A day earlier it was 24 and 22, so neither is clearly better, but the agent read 8 times as much text. The app does one search.
 - **The model picks few themes, and most of them are right.** On 25 answers, 24 of the 26 themes it picked were right, but it found only 24 of the 40 it should have. Matching words in the theme names gets 5 of 21 right. Some test answers repeat example sentences from the model's own prompt, and it found 10 of 10 labels there, against 14 of 28 elsewhere. With the examples taken out of the prompt it still found 9 of 10 and 13 of 28, so they do not explain the score. Answers from people outside this project may still score lower.
 
@@ -71,7 +71,7 @@ npm run dev                           # the page, on http://localhost:5173
 
 - The eval answers are synthetic. Their labels are first drafts written for this project, and nobody has reviewed them.
 - A guest who clears the browser's data can no longer reach or delete what they wrote. A forgotten password cannot be reset, because no email address is asked for.
-- The second risk check is a model call, so it is off on the live copy.
+- The second risk check is a model call, so it is off on the live copy. Danger said in words the phrase lists do not know gets no crisis lines there. `DEPTHMAP_CHECK_EVERYONE` turns the check on for every visitor once there is a key and a budget.
 - Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
 
 `docs/PENDING.md` lists everything that would have to change before real use.

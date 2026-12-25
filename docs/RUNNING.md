@@ -105,7 +105,9 @@ curl localhost:8000/entries -H "Authorization: Bearer the-token-from-the-reply"
 
 A username is 3 to 30 letters, digits, `_` or `-`, and capitals make no difference. A password has 15 to 200 characters, because [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) calls anything shorter weak without a second factor. It is stored as a scrypt hash with one of the [settings OWASP lists](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). There is no email address, so a forgotten password cannot be reset. Of a token only the SHA-256 is stored.
 
-With `DEPTHMAP_INVITE_CODE` set, only accounts made with that code get the provider in the settings; everyone else gets the keyword program. `GET /health` names the provider that someone without an account gets.
+With `DEPTHMAP_INVITE_CODE` set, only accounts made with that code get the provider in the settings; everyone else gets the keyword program. `GET /health` names the provider that someone without an account gets, and as `risk_check` the one that reads their answers for danger.
+
+`DEPTHMAP_CHECK_EVERYONE=true` adds the second half of the risk check for those people: the provider in the settings reads each answer the phrase lists let through, and the keyword program still writes the reply. When the model does not answer, the answer is refused with a 502 and not stored, as for everyone else. With Anthropic it needs a budget, and it stops once the month's spending reaches half of it; after that the phrase lists check alone, and `/health` still names Anthropic. What a guest wrote is never shown to the model later, even when they join with the invite code.
 
 When the phrase lists flag an answer that cannot be stored, because the token is missing or expired, the question is gone or the database is down, the fixed reply cannot be sent, since it says "Your entry is saved". The error then also has `emergency`, `resources_intro` and `resources`, the crisis lines from that reply, for the page to show.
 
@@ -119,7 +121,7 @@ Every call to a model leaves one row in the `model_calls` table: which step it w
 
 - 30 answers or questions in ten minutes from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT`). It goes by address, because anyone can become a new guest at any time.
 - 100 in ten minutes from everyone (`DEPTHMAP_RATE_LIMIT_TOTAL`). It holds even when someone keeps changing address. The cost is that one person with many addresses can use it up for everyone.
-- 200 a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline. A day starts at 00:00 UTC.
+- 200 a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline, and the checks that `DEPTHMAP_CHECK_EVERYONE` adds do not count. A day starts at 00:00 UTC.
 - A budget for the month in dollars (`DEPTHMAP_MONTHLY_BUDGET`), off unless it is set. It adds up the tokens of each call at the prices in `src/depthmap/trace.py`. `DEPLOY.md` says how far answers in flight can go over it.
 
 Signing in and making an account have their own: 10 tries in ten minutes from one address, 10 for one username, 100 from everyone. At most 4 passwords are hashed at once and the next one gets a 503, because each takes 16 MB.
