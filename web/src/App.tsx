@@ -47,6 +47,7 @@ export function App() {
   const [help, setHelp] = useState<CrisisHelp | null>(null);
   const [busy, setBusy] = useState(false);
   const askSection = useRef<HTMLElement>(null);
+  const failed = useRef<HTMLDivElement>(null);
   // the Map without the changes that are still being saved
   const savedMap = useRef<MapResponse | null>(null);
   const saves = useRef<Promise<unknown>>(Promise.resolve());
@@ -130,6 +131,10 @@ export function App() {
       askSection.current?.scrollIntoView();
     }
   }, [reply]);
+
+  useEffect(() => {
+    failed.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
 
   async function sendAnswer(questionId: string) {
     // when no guest can be made the answer goes out anyway: it cannot be saved, but the server
@@ -265,9 +270,13 @@ export function App() {
             </>
           )}
           {busy && <Waiting />}
-          {error && <p role="alert">{error}</p>}
-          {/* on a small phone the same words in the notice are below the edge of the screen */}
-          {error && !help && <p>{IN_DANGER}</p>}
+          {error && (
+            // on a small phone the notice with the same words is below the edge of the screen
+            <div ref={failed}>
+              <p role="alert">{error}</p>
+              {!help && <p>{IN_DANGER}</p>}
+            </div>
+          )}
           {help && !reply && (
             <section aria-label="Help right now" className="panel">
               <CrisisLines help={help} />
