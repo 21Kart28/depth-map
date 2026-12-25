@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { ENTRY, FLAGGED, QUESTION, fakeServer, refuse } from "./fakeServer";
@@ -180,9 +180,11 @@ test("a flagged answer shows the crisis lines when no guest can be made", async 
 });
 
 test("the crisis lines are scrolled to before a slow second try ends", async () => {
+  let arrive = (_: Response) => {};
+  const slow = new Promise<Response>((resolve) => (arrive = resolve));
   const server = fakeServer({
     "POST /entries": () => refuse(401, "not_signed_in", LINES),
-    "POST /guests": () => new Promise(() => {}),
+    "POST /guests": () => slow,
   });
   server.remember({ token: "guest", username: null });
   render(<App />);
@@ -191,6 +193,8 @@ test("the crisis lines are scrolled to before a slow second try ends", async () 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain(FLAGGED.emergency);
   expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(alert);
+  // the next test would wait for this guest too
+  await act(async () => arrive(refuse(503, "service_unavailable")));
 });
 
 test("nothing can be deleted while an answer is on its way", async () => {
@@ -260,12 +264,46 @@ test("a guest who has answered stays the same guest with a code", async () => {
   expect(server.log().filter((line) => line.startsWith("POST /guests"))).toHaveLength(1);
 });
 
-test("a wrong code is explained and stays in the box", async () => {
+test("a wrong code is explained and stays in the box, and the new guest can be deleted", async () => {
   fakeServer({ "POST /me/invite": () => refuse(403, "wrong_invite_code") });
   render(<App />);
   await sendCode("abc");
   expect((await screen.findByRole("alert")).textContent).toBe("That invite code is not right.");
+  expect(await screen.findByText(/^0 answers stored/)).toBeTruthy();
   expect(screen.getByDisplayValue("abc")).toBeTruthy();
+});
+
+test("an answer and a code sent at the same moment belong to one guest", async () => {
+  const server = fakeServer();
+  // slow enough for the second request to start before the first guest is there
+  const answer = server.fetch.getMockImplementation()!;
+  server.fetch.mockImplementation(async (url, init) => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return answer(url, init);
+  });
+  render(<App />);
+  fireEvent.change(await box(), { target: { value: TEXT } });
+  await sendCode("abc");
+  press("Send");
+  await screen.findByText(ENTRY.analysis.reflection);
+  await screen.findByText(/Your answer is sent to Anthropic/);
+  const sent = server.log().filter((line) => line.startsWith("POST"));
+  expect(sent.filter((line) => line === "POST /guests")).toHaveLength(1);
+  expect(sent).toContain("POST /entries token-1");
+  expect(sent).toContain("POST /me/invite token-1");
+});
+
+test("a code from a guest the server no longer knows works at the second try", async () => {
+  const server = fakeServer();
+  server.remember({ token: "gone", username: null });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  server.people.delete("gone");
+  await sendCode("abc");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/no longer knows this browser/);
+  await screen.findByText(/^Nothing is stored about you/);
+  await sendCode("abc");
+  expect(await screen.findByText(/Your answer is sent to Anthropic/)).toBeTruthy();
 });
 
 test("a right code on a site without a model says so", async () => {

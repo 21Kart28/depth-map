@@ -252,7 +252,9 @@ class InMemoryRepository:
             guest = self._people.get(person.id)
             if guest is None or guest.username:
                 return False
-            self._people[person.id] = person
+            # the code can come in while the password is being hashed
+            invited = guest.invited or person.invited
+            self._people[person.id] = person.model_copy(update={"invited": invited})
             self._end_sessions(person.id)
             return True
 

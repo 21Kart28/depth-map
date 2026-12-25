@@ -1140,6 +1140,10 @@ footer details {
   margin-top: 0.75rem;
 }
 
+footer [role="status"]:empty {
+  margin: 0;
+}
+
 /* only there to switch everything in it off at once */
 .plain {
   display: contents;

@@ -145,7 +145,9 @@ class Accounts:
     def _is_invite_code(self, code: str) -> bool:
         if not self._invite_code:
             return False
-        return hmac.compare_digest(code.encode(), self._invite_code.get_secret_value().encode())
+        # what is typed in is stripped too, and a pasted setting can end in a line break
+        right = self._invite_code.get_secret_value().strip()
+        return hmac.compare_digest(code.encode(), right.encode())
 
     def _new_id(self, prefix: str = "") -> str:
         return prefix + secrets.token_hex(16)

@@ -51,7 +51,7 @@ People you give the invite code to get the Anthropic model. They do not need an 
 6. On the page, open **I have an invite code** under Account, enter it and answer a question. The page then says that answers go to Anthropic. Check that "What is stored" is still true.
 7. Send the code to the people you invite. Send it as text, never in a link.
 
-A new code locks nobody out: people who gave the old one keep the real model. To change one account, run this in Neon's **SQL Editor** with `true` or `false`. For all guests at once, end it with `WHERE username IS NULL`:
+A new code locks nobody out: people who gave the old one keep the real model. To change one account, run this in Neon's **SQL Editor** with `true` or `false`. For all guests at once, end it with `WHERE username IS NULL`. Before you take the model away from someone, set a new code, or they can type in the old one again:
 
 ```sql
 UPDATE people SET invited = false WHERE username = 'their-name';

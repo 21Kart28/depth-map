@@ -150,7 +150,14 @@ async function enter(path: string, body: object): Promise<void> {
   saveSession({ token, username });
 }
 
-export const newGuest = () => enter("/guests", {});
+let makingGuest: Promise<void> | undefined;
+
+// an answer and an invite code sent at the same moment wait for the same guest. With one each,
+// the token of the first would be lost, and with it the way to delete that answer
+export const newGuest = () =>
+  (makingGuest ??= enter("/guests", {}).finally(() => {
+    makingGuest = undefined;
+  }));
 
 export const newAccount = (typed: Credentials) => enter("/accounts", typed);
 

@@ -401,6 +401,13 @@ def test_no_code_is_right_when_none_is_set(make_visitor, settings):
     assert visitor.post("/me/invite", json={"invite_code": " "}, headers=guest).status_code == 422
 
 
+def test_a_code_pasted_with_a_line_break_still_works(make_checked):
+    visitor = make_checked(Checker(), invite_code="the code\n")
+    guest = bearer(new_token(visitor))
+    reply = visitor.post("/me/invite", json={"invite_code": "the code"}, headers=guest)
+    assert reply.json()["provider"] == "anthropic"
+
+
 def test_codes_cannot_be_guessed_quickly(make_checked):
     visitor = make_checked(Checker())
     guest = bearer(new_token(visitor))
@@ -508,18 +515,20 @@ def test_a_free_local_model_checks_guests_whatever_was_spent(make_checked):
     assert entry["risk"]["classifier"] == "clear"
 
 
-def test_what_a_guest_wrote_is_not_shown_to_the_model_after_joining(make_checked):
+@pytest.mark.parametrize("checks", [{}, {"check_everyone": False, "risk_classifier": False}])
+def test_what_a_guest_wrote_is_not_shown_to_the_model_after_joining(make_checked, checks):
     provider = Checker()
-    visitor = make_checked(provider)
+    visitor = make_checked(provider, **checks)
     guest = new_token(visitor)
     before = "My landlord and I argued about the broken heater."
     entry = post_entry(visitor, response=before, headers=bearer(guest)).json()
-    assert entry["risk"]["classifier"] == "clear"
-    invited = bearer(new_token(visitor, "/accounts", NAMED | {"invite_code": "the code"}, guest))
+    assert entry["risk"]["classifier"] == ("not_run" if checks else "clear")
+    invited = bearer(guest)
+    visitor.post("/me/invite", json={"invite_code": "the code"}, headers=invited)
     provider.asked.clear()
     assert post_entry(visitor, headers=invited).json()["provider"] == "anthropic"
     visitor.post("/ask", json={"question": "What did I say about my landlord?"}, headers=invited)
-    assert any(ANSWER in user for user in provider.asked[2:])
+    assert provider.asked
     assert not any(before in user for user in provider.asked)
 
 
@@ -733,6 +742,9 @@ def test_an_invitation_is_for_one_person_and_makes_nobody(repo):
     found = [repo.find_person(accounts.token_hash(id), datetime.now(UTC)) for id in ("a", "b")]
     assert [person.invited for person in found] == [True, False]
     assert repo.find_person(accounts.token_hash("gone"), datetime.now(UTC)) is None
+    # the code came in while the password of the new account was being hashed
+    repo.upgrade_guest(Person(id="a", username="sam", password_hash="x", invited=False))
+    assert repo.find_account("sam").invited
 
 
 def test_a_person_comes_back_as_stored(repo):

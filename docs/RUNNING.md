@@ -37,7 +37,7 @@ npm run dev        # http://localhost:5173
 npm test
 ```
 
-It calls the API at `VITE_API_URL`, `http://localhost:8000` unless `web/.env.local` says otherwise. The first answer someone sends makes a guest, and the browser keeps that guest's secret token in local storage. Opening the page stores nothing. A guest can become an account with a name and a password, and "Your data" at the bottom of the page downloads or deletes what is stored.
+It calls the API at `VITE_API_URL`, `http://localhost:8000` unless `web/.env.local` says otherwise. The first answer someone sends, or an invite code, makes a guest, and the browser keeps that guest's secret token in local storage. Opening the page stores nothing. A guest can become an account with a name and a password, and "Your data" at the bottom of the page downloads or deletes what is stored.
 
 It asks one question at a time until you type `q`, each one after a framing sentence. Entries are saved in `depthmap.db`, a SQLite file in the folder you run it from (`DEPTHMAP_DB_PATH` moves it), so they are still there the next time you start it. The next question is the one you've answered least among those the rules allow: never two `disclosure` questions in a row, never two from the same domain in a row, and none marked `clinician_gated`. Ties go to whichever comes first in `src/depthmap/data/questions.v2.json`. Pass `--question-id well-01` (or any other id in that file) to start with a different question.
 
@@ -125,7 +125,7 @@ Every call to a model leaves one row in the `model_calls` table: which step it w
 - 200 a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline, and the checks that `DEPTHMAP_CHECK_EVERYONE` adds do not count. A day starts at 00:00 UTC.
 - A budget for the month in dollars (`DEPTHMAP_MONTHLY_BUDGET`), off unless it is set. It adds up the tokens of each call at the prices in `src/depthmap/trace.py`. `DEPLOY.md` says how far answers in flight can go over it.
 
-Signing in and making an account have their own: 10 tries in ten minutes from one address, 10 for one username, 100 from everyone. At most 4 passwords are hashed at once and the next one gets a 503, because each takes 16 MB.
+Signing in, making an account and giving an invite code share their own: 10 tries in ten minutes from one address, 10 for one username, 100 from everyone. At most 4 passwords are hashed at once and the next one gets a 503, because each takes 16 MB.
 
 At most 20 answers wait for the model at the same time; the next one gets a 503. That keeps threads free, so a flagged answer never waits behind the model.
 

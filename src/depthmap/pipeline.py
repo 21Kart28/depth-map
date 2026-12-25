@@ -235,12 +235,10 @@ class Pipeline:
         """
         if entry.risk is None or entry.risk.flagged:
             return False
-        if not self.settings.risk_classifier:
-            return True
         if entry.provider == "fake" and self.provider.name != "fake":
-            # a guest wrote it: the model got it to check, and the page promised no more
+            # written before the invite code, and the page says the model does not use it
             return False
-        return entry.risk.classifier == "clear"
+        return entry.risk.classifier == "clear" or not self.settings.risk_classifier
 
     def closest(
         self, text: str, embedding: list[float] | None, client_id: str, k: int, threshold: float

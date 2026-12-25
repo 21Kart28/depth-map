@@ -302,7 +302,7 @@ class PostgresRepository:
         try:
             with self.connect() as db:
                 changed = db.execute(
-                    "UPDATE people SET username = %s, password_hash = %s, invited = %s"
+                    "UPDATE people SET username = %s, password_hash = %s, invited = invited OR %s"
                     " WHERE id = %s AND username IS NULL",
                     (person.username, person.password_hash, person.invited, person.id),
                 ).rowcount

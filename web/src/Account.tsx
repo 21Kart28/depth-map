@@ -65,7 +65,7 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
   );
 }
 
-function InviteForm({ onDone }: { onDone: (me: Me) => void }) {
+function InviteForm({ onTried }: { onTried: (joined: boolean) => void }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const id = useId();
@@ -75,14 +75,16 @@ function InviteForm({ onDone }: { onDone: (me: Me) => void }) {
     const code = new FormData(event.currentTarget).get("code") as string;
     setBusy(true);
     setMessage("");
+    let joined = false;
     try {
-      const me = await sendInviteCode(code);
-      onDone(me);
-      if (me.provider === "fake") setMessage("The code is right, but no AI model is turned on here.");
+      joined = (await sendInviteCode(code)).provider !== "fake";
+      if (!joined) setMessage("The code is right, but no AI model is turned on here.");
     } catch (failure) {
       setMessage((failure as Error).message);
     }
     setBusy(false);
+    // after a wrong code too: there may be a new guest now, or the server knows this one no more
+    onTried(joined);
   }
 
   return (
@@ -101,10 +103,11 @@ function InviteForm({ onDone }: { onDone: (me: Me) => void }) {
   );
 }
 
-type Props = { me: Me | null; onInvited: () => void; onMade: () => void; onSignedIn: () => void; onSignedOut: () => void };
+type Props = { me: Me | null; onCodeTried: () => void; onMade: () => void; onSignedIn: () => void; onSignedOut: () => void };
 
-export function Account({ me, onInvited, onMade, onSignedIn, onSignedOut }: Props) {
+export function Account({ me, onCodeTried, onMade, onSignedIn, onSignedOut }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const onModel = me !== null && me.provider !== "fake";
 
   // the form or button that was used is gone afterwards, so the focus moves to the heading
   function done(tell: () => void) {
@@ -156,14 +159,12 @@ export function Account({ me, onInvited, onMade, onSignedIn, onSignedOut }: Prop
           </details>
         </>
       )}
-      {me && me.provider !== "fake" ? (
-        <p>An AI model writes the replies to your answers.</p>
-      ) : (
+      {/* always on the page, or a screen reader would not read out what appears in it */}
+      <p role="status">{onModel && "An AI model writes the replies to your answers."}</p>
+      {!onModel && (
         <details>
           <summary>I have an invite code</summary>
-          <InviteForm
-            onDone={({ provider }) => (provider === "fake" ? onInvited() : done(onInvited))}
-          />
+          <InviteForm onTried={(joined) => (joined ? done(onCodeTried) : onCodeTried())} />
         </details>
       )}
     </section>

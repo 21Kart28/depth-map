@@ -291,7 +291,7 @@ class SQLiteRepository:
         try:
             with closing(connect(self.path)) as db, db:
                 changed = db.execute(
-                    "UPDATE people SET username = ?, password_hash = ?, invited = ?"
+                    "UPDATE people SET username = ?, password_hash = ?, invited = invited OR ?"
                     " WHERE id = ? AND username IS NULL",
                     (person.username, person.password_hash, person.invited, person.id),
                 ).rowcount
