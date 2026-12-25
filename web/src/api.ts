@@ -1,3 +1,5 @@
+import { savedSession, saveSession } from "./session";
+
 // set when the app is built; the deployed app needs the Render address here
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -73,71 +75,103 @@ export type MapAction =
   | { action: "rename"; theme_id: string; label: string }
   | { action: "retire" | "add"; theme_id: string };
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+export type Me = { username: string | null; provider: string; answers: number };
+
+export type Credentials = { username: string; password: string; invite_code?: string };
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const isUnknownToken = (failure: unknown) =>
+  failure instanceof ApiError && failure.status === 401;
+
+const NOT_SAVED = "so your answer was not saved. It is still in the box";
+
+const MESSAGES: Record<string, string> = {
+  too_many_requests: `Too many answers came in, ${NOT_SAVED}, and you can send it again in 10 minutes.`,
+  daily_limit_reached: `Too many answers came in, ${NOT_SAVED}, and you can send it again tomorrow.`,
+  budget_reached: `This month's money for the AI model is used up, ${NOT_SAVED}, but the model is off until next month.`,
+  service_unavailable: "The server is busy. Try again in a minute.",
+  not_signed_in: "The server no longer knows this browser.",
+  username_taken: "That name is taken. Pick another one.",
+  already_signed_in: "This browser is signed in already. Reload the page to see the account.",
+  wrong_invite_code: "That invite code is not right. Leave it empty if you do not have one.",
+  wrong_username_or_password: "No account has that name and password.",
+};
+
+async function explain(path: string, reply: Response): Promise<string> {
+  // the host can send an error of its own, as an HTML page
+  if (reply.headers.get("content-type")?.includes("json")) {
+    const { error, detail } = await reply.json();
+    if (error === "too_many_requests" && ["/accounts", "/sessions"].includes(path)) {
+      return "Too many tries. Wait 10 minutes and try again.";
+    }
+    if (reply.status === 422) return `The server did not take that: ${detail}.`;
+    if (reply.status === 502) {
+      return `The analysis failed, ${NOT_SAVED}, and you can send it again.`;
+    }
+    if (MESSAGES[error]) return MESSAGES[error];
+  }
+  return "Something went wrong on the server. Try again in a minute.";
+}
+
+async function call<T>(path: string, method = "GET", body?: object): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = savedSession()?.token;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body) headers["Content-Type"] = "application/json";
   let reply: Response;
   try {
-    reply = await fetch(API_URL + path, init);
+    reply = await fetch(API_URL + path, { method, headers, body: body && JSON.stringify(body) });
   } catch {
     throw new Error("Could not reach the server. Check your connection and try again.");
   }
-  if (reply.ok) return reply.json();
-  if (reply.status === 429) {
-    const { error } = await reply.json().catch(() => ({}));
-    const wait = error === "daily_limit_reached" ? "tomorrow" : "in 10 minutes";
-    throw new Error(
-      `Too many answers came in, so yours was not saved. It is still in the box, and you can send it again ${wait}.`,
-    );
-  }
-  // the host can send a 502 of its own, as an HTML page; the API's means the analysis failed
-  if (reply.status === 502 && reply.headers.get("content-type")?.includes("json")) {
-    throw new Error(
-      "The analysis failed, so your answer was not saved. It is still in the box, and you can send it again.",
-    );
-  }
-  throw new Error("Something went wrong on the server. Try again in a minute.");
+  if (!reply.ok) throw new ApiError(reply.status, await explain(path, reply));
+  return reply.status === 204 ? (undefined as T) : reply.json();
 }
 
-export function getHealth(): Promise<{ provider: string }> {
-  return call("/health");
+// these three answer with a token, and from then on this browser is that person
+async function enter(path: string, body: object): Promise<void> {
+  const { token, username } = await call<Me & { token: string }>(path, "POST", body);
+  saveSession({ token, username });
 }
 
-export function getNextQuestion(clientId: string): Promise<Question> {
-  return call(`/questions/next?client_id=${encodeURIComponent(clientId)}`);
-}
+export const newGuest = () => enter("/guests", {});
 
-export function postEntry(
-  clientId: string,
-  questionId: string,
-  response: string,
-): Promise<Entry | SafeResponse> {
-  return call("/entries", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: clientId, question_id: questionId, response }),
-  });
-}
+export const newAccount = ({ invite_code, ...rest }: Credentials) =>
+  enter("/accounts", { ...rest, invite_code: invite_code || undefined });
 
-export function postFeedback(clientId: string, text: string): Promise<unknown> {
-  return call("/feedback", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: clientId, text }),
-  });
-}
+export const signIn = ({ username, password }: Credentials) =>
+  enter("/sessions", { username, password });
 
-export async function getMap(clientId: string): Promise<MapResponse> {
-  const map = await call<MapResponse>(`/map?client_id=${encodeURIComponent(clientId)}`);
-  // the API and this page deploy separately, so for a few minutes the API can be the older one
-  return { ...map, emerging: map.emerging ?? [], branches: map.branches ?? [], moments: map.moments ?? [], links: map.links ?? [] };
-}
+export const signOut = () => call<void>("/sessions", "DELETE");
 
-export function postMapAction(clientId: string, action: MapAction): Promise<unknown> {
-  return call("/map/actions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: clientId, ...action }),
-  });
-}
+export const getMe = () => call<Me>("/me");
+
+export const getExport = () => call<object>("/me/export");
+
+export const deleteAnswers = () => call<void>("/me/answers", "DELETE");
+
+export const deleteMe = () => call<void>("/me", "DELETE");
+
+export const getHealth = () => call<{ provider: string }>("/health");
+
+export const getNextQuestion = () => call<Question>("/questions/next");
+
+export const postEntry = (questionId: string, response: string) =>
+  call<Entry | SafeResponse>("/entries", "POST", { question_id: questionId, response });
+
+export const postFeedback = (text: string) => call<unknown>("/feedback", "POST", { text });
+
+export const getMap = () => call<MapResponse>("/map");
+
+export const postMapAction = (action: MapAction) => call<unknown>("/map/actions", "POST", action);
 
 // a flagged answer gets the fixed reply, which has no analysis
 export function isSafeResponse(reply: Entry | SafeResponse): reply is SafeResponse {

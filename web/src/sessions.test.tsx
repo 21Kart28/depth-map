@@ -1,0 +1,307 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "./App";
+import { ENTRY, FLAGGED, QUESTION, fakeServer, refuse } from "./fakeServer";
+import { savedSession } from "./session";
+
+const TEXT = "I put off the landlord call again.";
+const PASSWORD = "correct horse battery";
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+
+const box = () => screen.findByLabelText<HTMLTextAreaElement>(QUESTION.text);
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+async function send(text = TEXT) {
+  fireEvent.change(await box(), { target: { value: text } });
+  press("Send");
+}
+
+// the forms are read as a browser would fill them in: straight into the fields
+async function fill(section: string, name: string, password: string) {
+  const form = within(await screen.findByRole("region", { name: section }));
+  const fields = [form.getAllByLabelText("Name"), form.getAllByLabelText("Password")];
+  return (index: number) => {
+    fireEvent.change(fields[0][index], { target: { value: name } });
+    fireEvent.change(fields[1][index], { target: { value: password } });
+    fireEvent.submit(fields[0][index].closest("form")!);
+  };
+}
+
+const crisisLines = () => {
+  const ask = within(screen.getByRole("region", { name: "Question and reply" }));
+  return ask.getByText(/call 911 if you are in danger right now, or call or text 988/);
+};
+
+const firstVisit = async () => {
+  await screen.findByText(/^Nothing is stored about you/);
+  expect(screen.getByText("Example with made-up answers")).toBeTruthy();
+  expect((await box()).value).toBe("");
+};
+
+test("a visit stores nothing and drops the id of older versions", async () => {
+  localStorage.setItem("depthmap-client-id", "old");
+  const server = fakeServer();
+  render(<App />);
+  await firstVisit();
+  expect(server.log().filter((line) => !line.startsWith("GET"))).toEqual([]);
+  expect(localStorage.length).toBe(0);
+});
+
+test("the first answer makes a guest, and the second one uses it", async () => {
+  const server = fakeServer();
+  render(<App />);
+  await send();
+  await screen.findByText(ENTRY.analysis.reflection);
+  expect(server.log().filter((line) => line.startsWith("POST"))).toEqual([
+    "POST /guests",
+    "POST /entries token-1",
+  ]);
+  expect(await screen.findByText(/^1 answer stored/)).toBeTruthy();
+
+  press("Next question");
+  await send();
+  await screen.findByText(ENTRY.analysis.reflection);
+  expect(server.log().filter((line) => line === "POST /guests")).toHaveLength(1);
+  expect(server.log()).toContain("GET /questions/next token-1");
+});
+
+test("a guest the server forgot becomes a new one, and the answer is sent again once", async () => {
+  const server = fakeServer();
+  server.remember({ token: "old", username: null });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  server.people.delete("old");
+  await send();
+
+  expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
+  expect(server.log().filter((line) => line.startsWith("POST"))).toEqual([
+    "POST /entries old",
+    "POST /guests",
+    "POST /entries token-1",
+  ]);
+});
+
+test("a second refusal is not tried again, and the answer stays in the box", async () => {
+  const server = fakeServer({ "POST /entries": () => refuse(401, "not_signed_in") });
+  render(<App />);
+  await send();
+  expect((await screen.findByRole("alert")).textContent).toMatch(/no longer knows this browser/);
+  expect(server.log().filter((line) => line.startsWith("POST /entries"))).toHaveLength(2);
+  expect((await box()).value).toBe(TEXT);
+});
+
+test("an account that is signed out signs in again and keeps what was typed", async () => {
+  const server = fakeServer();
+  server.remember({ token: "old", username: "kart" });
+  render(<App />);
+  await screen.findByText("kart");
+  server.people.delete("old");
+  await send();
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(/signed out.*still in the box/);
+  expect(crisisLines()).toBeTruthy();
+  expect((await box()).value).toBe(TEXT);
+  expect(server.log()).not.toContain("POST /guests");
+
+  (await fill("Sign in again", "kart", PASSWORD))(0);
+  await waitFor(() => expect(screen.queryByText("Your sign-in has ended")).toBeNull());
+  expect(crisisLines()).toBeTruthy();
+  expect((await box()).value).toBe(TEXT);
+  await waitFor(() => press("Send"));
+  expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
+  expect(server.log()).toContain("POST /entries token-1");
+});
+
+test("a sign-in that ended is noticed when the page opens, also the next time", async () => {
+  const server = fakeServer();
+  server.remember({ token: "old", username: "kart" }, false);
+  const { unmount } = render(<App />);
+  expect(await screen.findByText("Your sign-in has ended")).toBeTruthy();
+  unmount();
+  render(<App />);
+  expect(await screen.findByText("Your sign-in has ended")).toBeTruthy();
+  expect(await box()).toBeTruthy();
+  expect(savedSession()).toEqual({ token: null, username: "kart" });
+});
+
+test("someone who cannot sign in goes on as a guest with the same answer", async () => {
+  const server = fakeServer();
+  server.remember({ token: "old", username: "kart" }, false);
+  render(<App />);
+  await screen.findByText("Your sign-in has ended");
+  await send();
+  await screen.findByRole("alert");
+  press("Go on without the account");
+  expect((await box()).value).toBe(TEXT);
+  press("Send");
+  expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
+  expect(server.log().slice(-4)).toContain("POST /entries token-1");
+});
+
+test("a flagged answer gets the fixed reply when the sign-in has ended", async () => {
+  const flagged = () => Response.json(FLAGGED, { status: 201 });
+  fakeServer({ "POST /entries": flagged }).remember({ token: "old", username: "kart" }, false);
+  render(<App />);
+  await screen.findByText("Your sign-in has ended");
+  await send();
+  expect(await screen.findByText(FLAGGED.emergency)).toBeTruthy();
+});
+
+test("a guest makes an account and keeps the answers and the Map", async () => {
+  const server = fakeServer();
+  server.remember({ token: "guest", username: null });
+  render(<App />);
+  expect(await screen.findByText(/moves into it: 1 answer/)).toBeTruthy();
+  (await fill("Account", "kart", PASSWORD))(0);
+
+  expect(await screen.findByText("kart")).toBeTruthy();
+  expect(server.log()).toContain("POST /accounts guest");
+  expect(server.body("POST /accounts")).toEqual({ username: "kart", password: PASSWORD });
+  expect(savedSession()).toEqual({ token: "token-1", username: "kart" });
+  expect(screen.getByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
+  expect(document.activeElement?.textContent).toBe("Account");
+});
+
+test("the forms work with password managers, and say there is no reset", async () => {
+  fakeServer();
+  render(<App />);
+  const account = within(await screen.findByRole("region", { name: "Account" }));
+  const attribute = (label: string) =>
+    account.getAllByLabelText(label).map((field) => field.getAttribute("autocomplete"));
+  expect(attribute("Name")).toEqual(["username", "username"]);
+  expect(attribute("Password")).toEqual(["new-password", "current-password"]);
+  expect(account.getByText(/never asks for your email, so there is no password reset/)).toBeTruthy();
+  expect(account.getByLabelText("Invite code").closest("details")!.open).toBe(false);
+});
+
+test("an invite code is sent when there is one, and a wrong one is explained", async () => {
+  const server = fakeServer({ "POST /accounts": () => refuse(403, "wrong_invite_code") });
+  render(<App />);
+  const submit = await fill("Account", "kart", PASSWORD);
+  fireEvent.change(screen.getByLabelText("Invite code"), { target: { value: "abc" } });
+  submit(0);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/invite code is not right/);
+  expect(server.body("POST /accounts").invite_code).toBe("abc");
+  expect(screen.getByDisplayValue("kart")).toBeTruthy();
+});
+
+test.each([
+  [409, "username_taken", /name is taken/],
+  [429, "too_many_requests", /Too many tries/],
+])("a refused account says why: %s %s", async (status, error, message) => {
+  fakeServer({ "POST /accounts": () => refuse(status, error) });
+  render(<App />);
+  (await fill("Account", "kart", PASSWORD))(0);
+  expect((await screen.findByRole("alert")).textContent).toMatch(message);
+});
+
+test("signing in shows that account's Map, and signing out clears the page", async () => {
+  const server = fakeServer();
+  render(<App />);
+  (await fill("Account", "kart", PASSWORD))(1);
+  expect(await screen.findByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
+
+  press("Sign out");
+  await firstVisit();
+  expect(server.log()).toContain("DELETE /sessions token-1");
+  expect(savedSession()).toBeNull();
+});
+
+test("signing out works when the server cannot be told", async () => {
+  fakeServer({ "DELETE /sessions": () => Promise.reject(new TypeError()) }).remember({
+    token: "t",
+    username: "kart",
+  });
+  render(<App />);
+  await screen.findByText("kart");
+  press("Sign out");
+  await firstVisit();
+  expect(savedSession()).toBeNull();
+});
+
+test("a guest is told that signing in leaves their answers behind", async () => {
+  fakeServer().remember({ token: "guest", username: null });
+  render(<App />);
+  expect(await screen.findByText(/does not move into that account \(1 answer\)/)).toBeTruthy();
+});
+
+test("deleting asks once in the page, and keeping it changes nothing", async () => {
+  const confirm = vi.spyOn(window, "confirm");
+  const server = fakeServer();
+  server.remember({ token: "guest", username: null });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  press("Delete everything");
+  expect(screen.getByText(/It cannot be undone/)).toBeTruthy();
+  expect(document.activeElement?.textContent).toBe("Keep it");
+  press("Keep it");
+  expect(screen.queryByText(/It cannot be undone/)).toBeNull();
+  expect(server.log().filter((line) => line.startsWith("DELETE"))).toEqual([]);
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+test("a guest who deletes everything is back at a first visit", async () => {
+  const server = fakeServer();
+  server.remember({ token: "guest", username: null });
+  render(<App />);
+  await send();
+  await screen.findByText(ENTRY.analysis.reflection);
+  press("Delete everything");
+  press("Delete for good");
+  await firstVisit();
+  expect(screen.getByText("Everything is deleted.")).toBeTruthy();
+  expect(screen.queryByText(TEXT)).toBeNull();
+  expect(server.log()).toContain("DELETE /me guest");
+  expect(savedSession()).toBeNull();
+});
+
+test("an account can delete its answers and stay", async () => {
+  const server = fakeServer();
+  server.remember({ token: "t", username: "kart" });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  press("Delete my answers");
+  press("Delete for good");
+  expect(await screen.findByText(/^0 answers stored/)).toBeTruthy();
+  expect(screen.getByText("Example with made-up answers")).toBeTruthy();
+  expect(screen.getByText("kart")).toBeTruthy();
+  expect(server.log()).toContain("DELETE /me/answers t");
+});
+
+test("a delete that fails says so and keeps the page", async () => {
+  fakeServer({ "DELETE /me": () => new Response("", { status: 500 }) }).remember({
+    token: "guest",
+    username: null,
+  });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  press("Delete everything");
+  press("Delete for good");
+  expect(await screen.findByText(/went wrong on the server/)).toBeTruthy();
+  expect(savedSession()).toEqual({ token: "guest", username: null });
+});
+
+test("the data can be downloaded as a file", async () => {
+  let file: Blob | undefined;
+  URL.createObjectURL = vi.fn((blob) => {
+    file = blob as Blob;
+    return "blob:it";
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  fakeServer().remember({ token: "t", username: "kart" });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  press("Download my data");
+  await waitFor(() => expect(click).toHaveBeenCalled());
+  expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("depth-map-answers.json");
+  expect(JSON.parse(await file!.text())).toEqual({ username: "kart", entries: [] });
+});
