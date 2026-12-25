@@ -116,6 +116,20 @@ button:disabled {
   text-decoration: none;
 }
 
+.outlined {
+  border-color: var(--edge);
+  background: transparent;
+}
+
+.danger {
+  border-color: var(--rose-edge);
+  background: var(--rose);
+}
+
+.danger:hover:enabled {
+  border-color: var(--alert);
+}
+
 .outline {
   margin-right: -1rem;
   padding-inline: 1rem;
@@ -685,7 +699,8 @@ header {
 }
 
 .detail input,
-.detail select {
+.detail select,
+.account-form input {
   width: 100%;
   min-height: 2.75rem;
   box-sizing: border-box;
@@ -1111,8 +1126,71 @@ footer label {
   font-weight: 500;
 }
 
-footer [role="status"] {
+footer h2:focus {
+  outline: none;
+}
+
+footer [role="status"],
+footer details {
   margin-top: 0.75rem;
+}
+
+/* only there to switch everything in it off at once */
+.plain {
+  display: contents;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.sure {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--rose-edge);
+  border-radius: 0.5rem;
+}
+
+.account-form {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  max-width: 26rem;
+  margin-block: 0.75rem 1rem;
+}
+
+.account-form label {
+  margin-top: 0.25rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.account-form details {
+  width: 100%;
+  margin-top: 0;
+}
+
+.account-form button {
+  margin-top: 0.5rem;
+}
+
+.account-form [role="alert"] {
+  color: var(--alert);
+}
+
+.hint {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+/* above the answer box, so the crisis lines stay right under the box */
+.sign-in {
+  padding: 1rem 1.25rem 1.25rem;
+  border-radius: 0.5rem;
+  background: var(--tint);
 }
 
 .about ul {

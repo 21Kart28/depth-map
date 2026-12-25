@@ -1,0 +1,114 @@
+import { vi } from "vitest";
+import { type Session, saveSession } from "./session";
+
+export const QUESTION = { id: "avoid-01", text: "What did you put off this week?" };
+export const ENTRY = {
+  id: "e1",
+  created_at: "2026-12-01T09:00:00Z",
+  analysis: {
+    themes: ["putting-off-task"],
+    tone: { labels: ["uneasy"] },
+    reflection: "You wrote that you put off the landlord call.",
+    follow_up_question: "What happened right after that?",
+  },
+};
+export const FLAGGED = {
+  generated_by_model: false,
+  paragraphs: ["This message was written in advance."],
+  emergency: "If you are in danger now, call 911.",
+  resources_intro: "You can reach a person at any hour of the day:",
+  resources: [{ name: "988 Lifeline", contact: "call or text 988" }],
+  closing: "Nothing more is asked of you.",
+};
+export const MAP = {
+  themes: [
+    {
+      id: "putting-off-task",
+      label: "Putting off a task",
+      source: "codebook",
+      branch: "actions",
+      prompted_count: 0,
+      recurring_since: "2026-12-01T09:00:00Z",
+      entry_ids: ["e1"],
+      co_occurring: [],
+      contradicting_entry_ids: [],
+      marks: {},
+    },
+  ],
+  emerging: [],
+  branches: [{ id: "actions", label: "What I do", covers: "What you did." }],
+  moments: [{ entry_id: "e1", created_at: "2026-12-01T09:00:00Z", text: "I put off the call." }],
+  links: [],
+};
+const NO_MAP = { themes: [], emerging: [], branches: [], moments: [], links: [] };
+
+export const refuse = (status: number, error: string, rest: object = {}) =>
+  Response.json({ error, detail: "", ...rest }, { status });
+
+type Override = () => Response | Promise<Response>;
+
+// the parts of the API the page uses. people is who the server knows, by token; answers replaces
+// the reply of one route, such as "POST /entries"
+export function fakeServer(answers: Record<string, Override> = {}) {
+  const people = new Map<string, { username: string | null; answers: number }>();
+  let made = 0;
+
+  const fetch = vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {
+    const path = new URL(url).pathname;
+    const route = `${init?.method ?? "GET"} ${path}`;
+    const sent = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "") ?? "";
+    const person = people.get(sent);
+    const body = init?.body ? JSON.parse(init.body as string) : {};
+    const enter = (who: { username: string | null; answers: number }) => {
+      const token = `token-${++made}`;
+      people.set(token, who);
+      return Response.json({ ...who, provider: "fake", token }, { status: 201 });
+    };
+
+    if (answers[route]) return answers[route]();
+    if (route === "GET /health") return Response.json({ provider: "fake" });
+    if (route === "GET /questions/next") return Response.json(QUESTION);
+    if (route === "POST /guests") return enter({ username: null, answers: 0 });
+    if (route === "POST /accounts") {
+      return enter({ username: body.username, answers: person?.answers ?? 0 });
+    }
+    if (route === "POST /sessions") return enter({ username: body.username, answers: 1 });
+    if (route === "POST /feedback") return Response.json({}, { status: 201 });
+    if (!person) return refuse(401, "not_signed_in");
+    if (route === "POST /entries") {
+      person.answers++;
+      return Response.json(ENTRY, { status: 201 });
+    }
+    if (route === "GET /me") return Response.json({ ...person, provider: "fake" });
+    if (route === "GET /me/export") return Response.json({ username: person.username, entries: [] });
+    if (route === "GET /map") return Response.json(person.answers ? MAP : NO_MAP);
+    if (route === "DELETE /me/answers") person.answers = 0;
+    if (route === "DELETE /me" || route === "DELETE /sessions") people.delete(sent);
+    return init?.method === "DELETE"
+      ? new Response(null, { status: 204 })
+      : Response.json({}, { status: 201 });
+  });
+  vi.stubGlobal("fetch", fetch);
+
+  return {
+    fetch,
+    people,
+    // this browser was here before
+    remember(session: Session, known = true) {
+      saveSession(session);
+      if (known) people.set(session.token!, { username: session.username, answers: 1 });
+    },
+    // "POST /entries token-1" for each request, in order
+    log: () =>
+      fetch.mock.calls.map(([url, init]) => {
+        const token = new Headers(init?.headers).get("Authorization")?.replace("Bearer ", "");
+        return [init?.method ?? "GET", new URL(url).pathname, token].filter(Boolean).join(" ");
+      }),
+    body: (route: string) => {
+      const calls = fetch.mock.calls.filter(
+        ([url, init]) => `${init?.method} ${new URL(url).pathname}` === route,
+      );
+      return JSON.parse(calls.at(-1)![1]!.body as string);
+    },
+  };
+}

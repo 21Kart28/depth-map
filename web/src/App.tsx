@@ -1,45 +1,50 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { About } from "./About";
+import { Account, AccountForm } from "./Account";
 import { applyAction } from "./actions";
 import { AnalysisView } from "./AnalysisView";
 import {
+  ApiError,
+  type CrisisHelp,
   type Entry,
   type MapAction,
   type MapResponse,
+  type Me,
   type Question,
   type SafeResponse,
   getMap,
+  getMe,
   getNextQuestion,
   isSafeResponse,
+  isUnknownToken,
+  newGuest,
   postEntry,
   postMapAction,
 } from "./api";
 import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
 import { Notice } from "./Notice";
-import { SafeReply } from "./SafeReply";
+import { CrisisLines, SafeReply } from "./SafeReply";
+import { dropToken, saveSession, savedSession } from "./session";
 import { ThemeButton } from "./ThemeButton";
 import { Waiting } from "./Waiting";
+import { YourData } from "./YourData";
 
-// there is no login, so each browser keeps its own client id and sees only its own entries
-function browserClientId(): string {
-  let id = localStorage.getItem("depthmap-client-id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("depthmap-client-id", id);
-  }
-  return id;
-}
+const EMPTY_MAP: MapResponse = { themes: [], emerging: [], branches: [], moments: [], links: [] };
 
 export function App() {
-  const [clientId] = useState(browserClientId);
+  // undefined until the server has said who this is, null for someone it stores nothing about
+  const [me, setMe] = useState<Me | null>();
+  // the name of an account whose token the server no longer takes
+  const [signedOut, setSignedOut] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [answer, setAnswer] = useState("");
   const [reply, setReply] = useState<Entry | SafeResponse | null>(null);
   const [map, setMap] = useState<MapResponse | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [help, setHelp] = useState<CrisisHelp | null>(null);
   const [busy, setBusy] = useState(false);
   const askSection = useRef<HTMLElement>(null);
   // the Map without the changes that are still being saved
@@ -51,22 +56,42 @@ export function App() {
   async function run(step: () => Promise<void>) {
     setBusy(true);
     setError(null);
+    setHelp(null);
     try {
       await step();
     } catch (failure) {
+      showHelp(failure);
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
       setBusy(false);
     }
   }
 
-  // a reply that a later one or a new click has overtaken would undo that click
-  async function readMap() {
+  // help from an earlier try stays when the next one fails without any
+  function showHelp(failure: unknown) {
+    if (failure instanceof ApiError && failure.help) setHelp(failure.help);
+  }
+
+  async function refresh() {
     const read = ++reads.current;
-    const next = await getMap(clientId);
+    let who: Me | null = null;
+    let next = EMPTY_MAP;
+    if (savedSession()?.token) {
+      try {
+        [who, next] = await Promise.all([getMe(), getMap()]);
+      } catch (failure) {
+        if (!isUnknownToken(failure)) throw failure;
+        dropToken();
+      }
+    }
+    // a reply that a later one or a new click has overtaken would undo that click
     if (read !== reads.current || unsaved.current > 0) return;
     savedMap.current = next;
-    flushSync(() => setMap(next));
+    flushSync(() => {
+      setMe(who);
+      setMap(next);
+      setSignedOut(who ? null : (savedSession()?.username ?? null));
+    });
   }
 
   function nextQuestion() {
@@ -74,12 +99,27 @@ export function App() {
       setReply(null);
       setQuestion(null);
       setAnswer("");
-      setQuestion(await getNextQuestion(clientId));
-      await readMap();
+      setQuestion(await getNextQuestion());
+      await refresh();
     });
   }
 
+  // nothing of the person before stays on the page
+  function startOver() {
+    setMap(EMPTY_MAP);
+    return nextQuestion();
+  }
+
+  function signedIn() {
+    setSignedOut(null);
+    if (reply || !answer.trim()) return startOver();
+    setMap(EMPTY_MAP);
+    return run(refresh);
+  }
+
   useEffect(() => {
+    // older versions of the page kept an id here that opened someone's answers
+    localStorage.removeItem("depthmap-client-id");
     nextQuestion();
   }, []);
 
@@ -91,15 +131,43 @@ export function App() {
     }
   }, [reply]);
 
+  async function sendAnswer(questionId: string) {
+    // when no guest can be made the answer goes out anyway: it cannot be saved, but the server
+    // still looks at it for danger and answers with the crisis lines
+    if (!savedSession()) await newGuest().catch(() => {});
+    try {
+      return await postEntry(questionId, answer);
+    } catch (failure) {
+      if (!isUnknownToken(failure)) throw failure;
+      showHelp(failure);
+      dropToken();
+      const name = savedSession()?.username;
+      if (name) {
+        setSignedOut(name);
+        throw new Error("You are signed out, so your answer was not sent. It is still in the box.");
+      }
+      // a guest cannot get the old token back, so the answer goes to a new one
+      await newGuest();
+      return postEntry(questionId, answer);
+    }
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!question) return;
     run(async () => {
-      setReply(await postEntry(clientId, question.id, answer));
-      await readMap();
+      setReply(await sendAnswer(question.id));
+      await refresh();
       // after a first answer the example above gives way to a much shorter Map
       askSection.current?.scrollIntoView();
     });
+  }
+
+  function goOnAsGuest() {
+    saveSession(null);
+    setSignedOut(null);
+    setError(null);
+    askSection.current?.focus();
   }
 
   // the Map changes right away and the server is told after, one change at a time, because the
@@ -108,7 +176,7 @@ export function App() {
     setMapError(null);
     setMap((now) => now && applyAction(now, action));
     unsaved.current++;
-    const save = saves.current.then(() => postMapAction(clientId, action));
+    const save = saves.current.then(() => postMapAction(action));
     saves.current = save.catch(() => {});
     try {
       await save;
@@ -118,7 +186,7 @@ export function App() {
     }
     if (--unsaved.current > 0) return;
     setMap(savedMap.current);
-    readMap().catch(() => {});
+    refresh().catch(() => {});
   }
 
   const nextButton = (
@@ -149,6 +217,16 @@ export function App() {
         tabIndex={-1}
       >
         <div>
+          {signedOut && (
+            <section aria-label="Sign in again" className="panel sign-in">
+              <h2>Your sign-in has ended</h2>
+              <p>It lasts 30 days. Sign in again to see your Map and to send answers.</p>
+              <AccountForm name={signedOut} onDone={signedIn} />
+              <button type="button" className="text" onClick={goOnAsGuest}>
+                Go on without the account
+              </button>
+            </section>
+          )}
           {question && !reply && (
             <form onSubmit={submit}>
               {question.framing && <p>{question.framing}</p>}
@@ -187,17 +265,34 @@ export function App() {
           )}
           {busy && <Waiting />}
           {error && <p role="alert">{error}</p>}
+          {help && !reply && (
+            <section aria-label="Help right now" className="panel">
+              <CrisisLines help={help} />
+            </section>
+          )}
           {error && !question && (
             <button type="button" onClick={nextQuestion}>
               Try again
             </button>
           )}
         </div>
-        <Notice />
+        <Notice mine={me?.provider} />
       </section>
       <footer>
-        <FeedbackForm clientId={clientId} />
-        <About />
+        {me !== undefined && !signedOut && (
+          // an answer on its way would be stored again under a new guest after a delete
+          <fieldset disabled={busy} className="plain">
+            <YourData me={me} onDeleted={startOver} onLost={() => run(refresh)} />
+            <Account
+              me={me}
+              onMade={() => run(refresh)}
+              onSignedIn={signedIn}
+              onSignedOut={startOver}
+            />
+          </fieldset>
+        )}
+        <FeedbackForm />
+        <About provider={me?.provider} />
         <a href="https://github.com/21Kart28/depth-map">Code on GitHub</a>
       </footer>
     </main>

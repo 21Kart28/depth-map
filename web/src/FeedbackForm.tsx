@@ -1,14 +1,14 @@
 import { type FormEvent, useState } from "react";
 import { postFeedback } from "./api";
 
-export function FeedbackForm({ clientId }: { clientId: string }) {
+export function FeedbackForm() {
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     try {
-      await postFeedback(clientId, text);
+      await postFeedback(text);
       setText("");
       setMessage("Thanks, it was saved.");
     } catch (failure) {

@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 function send(text: string) {
-  render(<FeedbackForm clientId="a" />);
+  render(<FeedbackForm />);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
 }
@@ -21,7 +21,7 @@ test("sends the text and says it was saved", async () => {
 
   expect(await screen.findByText("Thanks, it was saved.")).toBeTruthy();
   const body = JSON.parse(fetch.mock.calls[0][1]!.body as string);
-  expect(body).toEqual({ client_id: "a", text: "The Map confused me." });
+  expect(body).toEqual({ text: "The Map confused me." });
 });
 
 test("keeps the text when it could not be sent", async () => {

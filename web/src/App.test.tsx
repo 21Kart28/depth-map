@@ -1,50 +1,15 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+import { ENTRY, FLAGGED, MAP, QUESTION, fakeServer, refuse } from "./fakeServer";
 
-const QUESTION = { id: "avoid-01", text: "What did you put off this week?" };
-const ENTRY = {
-  id: "e1",
-  created_at: "2026-12-01T09:00:00Z",
-  analysis: {
-    themes: ["putting-off-task"],
-    tone: { labels: ["uneasy"] },
-    reflection: "You wrote that you put off the landlord call.",
-    follow_up_question: "What happened right after that?",
-  },
-};
-const MAP = {
-  themes: [
-    {
-      id: "putting-off-task",
-      label: "Putting off a task",
-      source: "codebook",
-      branch: "actions",
-      prompted_count: 0,
-      recurring_since: "2026-12-01T09:00:00Z",
-      entry_ids: ["e1"],
-      co_occurring: [],
-      contradicting_entry_ids: [],
-      marks: {},
-    },
-  ],
-  emerging: [],
-  branches: [{ id: "actions", label: "What I do", covers: "What you did." }],
-  moments: [{ entry_id: "e1", created_at: "2026-12-01T09:00:00Z", text: "I put off the call." }],
-  links: [],
-};
+const GUEST = { token: "guest", username: null };
 
-// answers each request by its path, the way the API would
-function fakeApi(entryReply: object, status = 201) {
-  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    const path = new URL(url).pathname;
-    if (path === "/entries" && init?.method === "POST") {
-      return Response.json(entryReply, { status });
-    }
-    return Response.json(path === "/map" ? MAP : QUESTION);
-  });
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
+// a guest who has answered once before
+function guestWithAMap(answers = {}) {
+  const server = fakeServer(answers);
+  server.remember(GUEST);
+  return server;
 }
 
 // jsdom does not lay out the page, so it has no scrollIntoView
@@ -55,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  localStorage.clear();
 });
 
 async function answer(text: string) {
@@ -63,22 +29,21 @@ async function answer(text: string) {
 }
 
 test("sends the answer and shows the analysis and the map", async () => {
-  const fetch = fakeApi(ENTRY);
+  const server = fakeServer();
   render(<App />);
   await answer("I put off the landlord call again.");
 
   expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
   expect(screen.getByText("putting off task")).toBeTruthy();
   expect(screen.getByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
-  const [, init] = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
-  expect(JSON.parse(init!.body as string)).toMatchObject({
+  expect(server.body("POST /entries")).toEqual({
     question_id: "avoid-01",
     response: "I put off the landlord call again.",
   });
 });
 
 test("the Map comes before the question", async () => {
-  fakeApi(ENTRY);
+  fakeServer();
   render(<App />);
   const box = await screen.findByLabelText(QUESTION.text);
   const map = screen.getByRole("region", { name: "Map" });
@@ -95,14 +60,12 @@ async function markNeither() {
   return group.getByRole("button", { name: "Neither" });
 }
 
-test("a mark shows at once and is sent for this browser's client", async () => {
-  const fetch = fakeApi(ENTRY);
+test("a mark shows at once and is sent with this browser's token", async () => {
+  const server = guestWithAMap();
   render(<App />);
   expect((await markNeither()).getAttribute("aria-pressed")).toBe("true");
-  const [url, init] = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
-  expect(new URL(url).pathname).toBe("/map/actions");
-  expect(JSON.parse(init!.body as string)).toEqual({
-    client_id: localStorage.getItem("depthmap-client-id"),
+  expect(server.log()).toContain("POST /map/actions guest");
+  expect(server.body("POST /map/actions")).toEqual({
     action: "mark",
     theme_id: "putting-off-task",
     entry_ids: ["e1"],
@@ -111,7 +74,7 @@ test("a mark shows at once and is sent for this browser's client", async () => {
 });
 
 test("a mark that could not be saved is taken back and explained", async () => {
-  const fetch = fakeApi(ENTRY);
+  const { fetch } = guestWithAMap();
   render(<App />);
   await screen.findByRole("button", { name: /^Putting off a task, 1 answer/ });
   fetch.mockImplementationOnce(async () => new Response("", { status: 500 }));
@@ -121,7 +84,7 @@ test("a mark that could not be saved is taken back and explained", async () => {
 });
 
 test("two quick marks are sent one after the other, and an older Map does not undo them", async () => {
-  const fetch = fakeApi(ENTRY);
+  const { fetch } = guestWithAMap();
   render(<App />);
   await screen.findByRole("button", { name: /^Putting off a task, 1 answer/ });
   const waiting: ((response: Response) => void)[] = [];
@@ -132,21 +95,22 @@ test("two quick marks are sent one after the other, and an older Map does not un
   const helped = within(neither.parentElement!).getByRole("button", { name: "Helped" });
   await waitFor(() => expect(waiting).toHaveLength(1));
   await finish(0, {});
-  // the Map after the first mark is on its way when the second mark is made
-  expect(waiting).toHaveLength(2);
+  // who this is and the Map after the first mark are on their way when the second mark is made
+  expect(waiting).toHaveLength(3);
   fireEvent.click(helped);
   fireEvent.click(neither);
-  await waitFor(() => expect(waiting).toHaveLength(3));
-  await finish(1, MAP);
+  await waitFor(() => expect(waiting).toHaveLength(4));
+  await finish(1, {});
+  await finish(2, MAP);
   expect(neither.getAttribute("aria-pressed")).toBe("true");
-  await finish(2, {});
-  expect(waiting).toHaveLength(4);
   await finish(3, {});
+  expect(waiting).toHaveLength(5);
+  await finish(4, {});
   expect(neither.getAttribute("aria-pressed")).toBe("true");
 });
 
 test("the page shows the emergency numbers, the notice and the theme button", async () => {
-  fakeApi(ENTRY);
+  fakeServer();
   render(<App />);
   await screen.findByLabelText(QUESTION.text);
   expect(screen.getByText(/^In the US, call 911/)).toBeTruthy();
@@ -155,7 +119,7 @@ test("the page shows the emergency numbers, the notice and the theme button", as
 });
 
 test("the reply gets the focus and is scrolled to", async () => {
-  fakeApi(ENTRY);
+  fakeServer();
   render(<App />);
   await answer("I put off the landlord call again.");
 
@@ -166,14 +130,7 @@ test("the reply gets the focus and is scrolled to", async () => {
 });
 
 test("a flagged answer shows the fixed reply and no analysis", async () => {
-  fakeApi({
-    generated_by_model: false,
-    paragraphs: ["This message was written in advance."],
-    emergency: "If you are in danger now, call 911.",
-    resources_intro: "You can reach a person at any hour of the day:",
-    resources: [{ name: "988 Lifeline", contact: "call or text 988" }],
-    closing: "Nothing more is asked of you.",
-  });
+  fakeServer({ "POST /entries": () => Response.json(FLAGGED, { status: 201 }) });
   render(<App />);
   await answer("I have been thinking about killing myself.");
 
@@ -185,7 +142,7 @@ test("a flagged answer shows the fixed reply and no analysis", async () => {
 });
 
 test("a failed analysis is explained and the answer stays in the box", async () => {
-  fakeApi({ error: "provider_error", detail: "provider failed: timeout" }, 502);
+  fakeServer({ "POST /entries": () => refuse(502, "provider_error") });
   render(<App />);
   await answer("Something happened.");
 
@@ -196,8 +153,9 @@ test("a failed analysis is explained and the answer stays in the box", async () 
 test.each([
   ["too_many_requests", /not saved.*in 10 minutes/],
   ["daily_limit_reached", /not saved.*tomorrow/],
+  ["budget_reached", /not saved.*next month/],
 ])("a limit is explained and the answer stays in the box: %s", async (error, message) => {
-  fakeApi({ error, detail: "" }, 429);
+  fakeServer({ "POST /entries": () => refuse(429, error) });
   render(<App />);
   await answer("Something happened.");
 
@@ -206,7 +164,7 @@ test.each([
 });
 
 test("an HTML error page from the host is not blamed on the analysis", async () => {
-  fakeApi({});
+  fakeServer();
   render(<App />);
   await screen.findByLabelText(QUESTION.text);
   vi.stubGlobal("fetch", async () => new Response("<h1>Bad Gateway</h1>", { status: 502 }));
@@ -222,7 +180,7 @@ test("when the first question does not load, it can be tried again", async () =>
   render(<App />);
   expect((await screen.findByRole("alert")).textContent).toMatch(/Could not reach the server/);
 
-  fakeApi(ENTRY);
+  fakeServer();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByLabelText(QUESTION.text)).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
