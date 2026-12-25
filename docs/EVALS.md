@@ -81,18 +81,18 @@ Recall@3 is the share of the relevant answers that made it into the 3 shown. MRR
 
 ## Questions about earlier answers
 
-`POST /ask` answers a question such as "What came of the call with my landlord?" from that person's own entries, and lists the entries it used. It looks up the 5 closest entries and makes one call to the model. `eval/run_ask.py` compares that with three other ways, on 84 made-up questions: 36 to choose with and 48, about the 4 held-out people, scored once. An answer is right when it names exactly the entries that settle the question, and none when nothing does.
+`POST /ask` answers a question such as "What came of the call with my landlord?" from that person's own entries, and lists the entries it used. It looks up the 5 closest entries and makes one call to the model. `eval/run_ask.py` compares that with three other ways, on 84 made-up questions: 36 to choose with and 48 about the 4 held-out people. An answer is right when it names exactly the entries that settle the question, and none when nothing does. The 48 were scored twice with the same prompt. The table is the run of 2026-12-25. The day before, on the laptop, the four rows got 22, 14, 22 and 24; the agent's answers did not have to pass the wording rules then.
 
 | 48 held-out questions, open model | exactly right | calls | tokens read |
 | --- | --- | --- | --- |
-| one search by meaning (in the app) | 22, 0.46 (0.31 to 0.60) | 50 | 23,462 |
-| one search by shared words (the app's default lookup) | 14, 0.29 (0.17 to 0.42) | 51 | 24,103 |
-| all of the person's entries in the prompt | 22, 0.46 (0.31 to 0.60) | 52 | 115,201 |
-| an agent that searches and reads in up to 4 steps | 24, 0.50 (0.35 to 0.65) | 191 | 197,534 |
+| one search by meaning (in the app) | 23, 0.48 (0.33 to 0.62) | 49 | 22,987 |
+| one search by shared words (the app's default lookup) | 14, 0.29 (0.17 to 0.42) | 50 | 23,557 |
+| all of the person's entries in the prompt | 23, 0.48 (0.33 to 0.62) | 53 | 117,574 |
+| an agent that searches and reads in up to 4 steps | 20, 0.42 (0.27 to 0.56) | 184 | 186,552 |
 
-- The agent is not in the app. It got 2 more right than one search and read 8 times as much, and 48 questions cannot tell those two apart. On the 36 questions used for choosing it was 3 behind.
-- What helps is finding the right entries. Of the 26 questions one search got wrong, 15 lacked a needed entry among the 5 shown.
-- It can find something (12 of 20) but it cannot count (0 of 8) or tell the order of events (2 of 8). In 4 of 12 questions that nothing settles, it named an entry anyway.
+- The agent is not in the app. It got 3 fewer right than one search and read 8 times as much. The day before it got 2 more right, so 48 questions cannot tell those two apart. On the 36 questions used for choosing, scored on 2026-12-24, it was 3 behind.
+- What helps is finding the right entries. Of the 25 questions one search got wrong, 15 lacked a needed entry among the 5 shown.
+- It can find something (12 of 20) but it cannot count (0 of 8) or tell the order of events (2 of 8). In 2 of 12 questions that nothing settles, it named an entry anyway, and in 1 it gave no usable reply.
 - No question here needs more than 5 entries. The app reads only the 5 closest, so a question that needs more gets a partial answer, and these numbers do not show that.
 - Whether the sentence it writes is true was not scored, only which entries it names.
 

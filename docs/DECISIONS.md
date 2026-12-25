@@ -4,7 +4,7 @@ What was chosen, what was turned down, and the number that decided it. Where no 
 
 | Chosen | Turned down | What decided it |
 | --- | --- | --- |
-| One search and one model call to answer a question about earlier answers | An agent that searches and reads in up to 4 steps | The agent got 24 of 48 held-out questions right, one search got 22. The agent read 197,534 tokens, one search 23,462. |
+| One search and one model call to answer a question about earlier answers | An agent that searches and reads in up to 4 steps | The agent got 20 of 48 held-out questions right, one search got 23. The day before it was 24 and 22. The agent read 186,552 tokens, one search 22,987. |
 | Phrase lists first, then a model, to spot danger | Phrase lists alone | On 56 made-up sentences with indirect wording, the lists caught 2 of 32 risky ones. With the open model behind them it was 30, and 5 of the 24 ordinary ones were flagged. |
 | The same | A small classifier trained for this | It caught 31 of 32 but flagged 16 of the 24 ordinary ones. Given only words such as "been" and "again" it did about as well, so it had learned style. |
 | Looking up earlier answers by shared words, with a small local model as an option | The local model for everyone | The model is better: recall@3 0.72 against 0.39. It also takes the server from 143 to 230 MB of its 512, and the keyword program on the live copy does not read earlier answers. This should change when a real model is on. |
