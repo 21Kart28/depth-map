@@ -2,6 +2,7 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import Mock
 
 import pytest
 from conftest import add_guests, bearer, guest_client
@@ -11,7 +12,7 @@ from test_api import ANSWER, RISKY, WaitingProvider, post_entry
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.models import AnalysisOutput
-from depthmap.providers import FakeProvider
+from depthmap.providers import FakeProvider, ProviderError
 
 ANSWER_BACK = "I turned the phone over and washed the dishes."
 
@@ -223,6 +224,16 @@ def test_a_refused_follow_up_is_still_read_for_danger(make_asking):
             assert reply.status_code == status
             assert ("resources" in reply.json()) == flagged
     assert len(client.get("/entries").json()) == 3
+
+
+def test_a_refused_follow_up_stays_refused_when_nothing_can_check_it(make_asking):
+    provider = AskingProvider()
+    client = make_asking(provider, risk_classifier=True, daily_model_answers=2)
+    post_entry(client)
+    provider.complete_json = Mock(side_effect=ProviderError("down"))
+    # the first uses up the day's last place, so the second fails at the limit and not at the model
+    for _ in range(2):
+        assert answer_back(client, "gone").status_code == 404
 
 
 def test_an_entry_a_model_may_not_see_has_no_question_to_answer(make_asking):

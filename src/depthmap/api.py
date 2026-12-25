@@ -2,7 +2,7 @@ import logging
 import secrets
 import sqlite3
 import traceback
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from http import HTTPStatus
 from threading import BoundedSemaphore, Lock
@@ -471,9 +471,11 @@ def create_app(
                 else:
                     question = follow_up_question(body.follow_up_to, person)
             except HTTPException:
-                # someone in danger gets the crisis lines whatever became of the question
-                if pipeline_for(person).flags(body.response, person.id):
-                    request.state.flagged = True
+                # someone in danger gets the crisis lines whatever became of the question. Without
+                # a check the refusal still stands: sending the answer again would not help
+                with suppress(ProviderError, DailyLimitReached, BudgetReached):
+                    if pipeline_for(person).flags(body.response, person.id):
+                        request.state.flagged = True
                 raise
             reply = pipeline_for(person).submit(
                 question, body.response, person.id, body.follow_up_to

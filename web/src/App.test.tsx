@@ -286,6 +286,13 @@ test("nothing can be typed while an answer is on its way", async () => {
   await screen.findByText(ENTRY.analysis.reflection);
 });
 
+test("a returning guest can type while the Map still loads", async () => {
+  const server = guestWithAMap({ "GET /map": () => new Promise<Response>(() => {}) });
+  server.people.get("guest")!.provider = "anthropic";
+  render(<App />);
+  expect(await screen.findByLabelText(QUESTION.text)).toHaveProperty("readOnly", false);
+});
+
 test("after two follow-ups in a row only the next question is left", async () => {
   const { body } = await askedBack();
   await followUp("one");

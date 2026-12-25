@@ -57,7 +57,7 @@ export function ThemePanel({ map, theme, shown, asOf, heading, onSelect, onActio
             : "Not a pattern yet: that takes 3 answers over at least 14 days, and an answer and its follow-ups count as one."}
         {theme.prompted_count > 0 &&
           moments.length === theme.entry_ids.length &&
-          ` In ${theme.prompted_count} of them, the question itself asked about this.`}
+          ` In ${theme.prompted_count} of them, the question may have brought it up.`}
       </p>
 
       <ol className="moments">

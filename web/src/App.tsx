@@ -67,6 +67,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState<CrisisHelp | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const askSection = useRef<HTMLElement>(null);
   const failed = useRef<HTMLDivElement>(null);
   // the Map without the changes that are still being saved
@@ -191,7 +192,8 @@ export function App() {
     event.preventDefault();
     if (!question) return;
     run(async () => {
-      const next = await sendAnswer(question.to);
+      setSending(true);
+      const next = await sendAnswer(question.to).finally(() => setSending(false));
       setReply(next);
       setAnswered(isSafeResponse(next) ? null : { question: question.text, answer });
       setQuestion(askedBack(next, question.inARow));
@@ -291,7 +293,7 @@ export function App() {
                 maxLength={5000}
                 value={answer}
                 // what is typed while an answer is on its way would go with it when the reply comes
-                readOnly={busy}
+                readOnly={sending}
                 onChange={(event) => setAnswer(event.target.value)}
               />
               <div className="choices">
