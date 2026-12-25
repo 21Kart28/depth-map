@@ -42,8 +42,8 @@ export const MAP = {
 };
 const NO_MAP = { themes: [], emerging: [], branches: [], moments: [], links: [] };
 
-export const refuse = (status: number, error: string, detail = "") =>
-  Response.json({ error, detail }, { status });
+export const refuse = (status: number, error: string, rest: object = {}) =>
+  Response.json({ error, detail: "", ...rest }, { status });
 
 type Override = () => Response | Promise<Response>;
 

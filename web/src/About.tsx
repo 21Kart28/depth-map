@@ -25,7 +25,8 @@ export function About({ provider }: { provider?: string }) {
         </li>
         <li>
           Deleting under "Your data" takes everything it names out of the database right away. The
-          database company (Neon) may keep a backup for a short time after that.
+          database company (Neon) may keep a backup for a short time after that. Feedback sent
+          before your first answer has nothing on it that says it is yours, so it stays.
           {provider === "anthropic" &&
             " It does not reach what was sent to Anthropic, which has its own rules for how long it keeps text."}
         </li>

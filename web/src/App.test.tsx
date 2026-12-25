@@ -142,7 +142,7 @@ test("a flagged answer shows the fixed reply and no analysis", async () => {
 });
 
 test("a failed analysis is explained and the answer stays in the box", async () => {
-  fakeServer({ "POST /entries": () => refuse(502, "provider_error", "provider failed: timeout") });
+  fakeServer({ "POST /entries": () => refuse(502, "provider_error") });
   render(<App />);
   await answer("Something happened.");
 

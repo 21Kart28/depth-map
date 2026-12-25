@@ -14,12 +14,15 @@ export type Analysis = {
 
 export type Entry = { id: string; created_at: string; analysis: Analysis };
 
-export type SafeResponse = {
-  generated_by_model: false;
-  paragraphs: string[];
+export type CrisisHelp = {
   emergency: string;
   resources_intro: string;
   resources: { name: string; contact: string }[];
+};
+
+export type SafeResponse = CrisisHelp & {
+  generated_by_model: false;
+  paragraphs: string[];
   closing: string;
 };
 
@@ -81,22 +84,27 @@ export type Credentials = { username: string; password: string; invite_code?: st
 
 export class ApiError extends Error {
   status: number;
+  // sent with any error when the answer had words that may mean danger
+  help?: CrisisHelp;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, help?: CrisisHelp) {
     super(message);
     this.status = status;
+    this.help = help;
   }
 }
 
 export const isUnknownToken = (failure: unknown) =>
   failure instanceof ApiError && failure.status === 401;
 
+const BROKEN = "Something went wrong on the server. Try again in a minute.";
 const NOT_SAVED = "so your answer was not saved. It is still in the box";
 
 const MESSAGES: Record<string, string> = {
   too_many_requests: `Too many answers came in, ${NOT_SAVED}, and you can send it again in 10 minutes.`,
   daily_limit_reached: `Too many answers came in, ${NOT_SAVED}, and you can send it again tomorrow.`,
   budget_reached: `This month's money for the AI model is used up, ${NOT_SAVED}, but the model is off until next month.`,
+  not_stored: "Your answer could not be saved. It is still in the box.",
   service_unavailable: "The server is busy. Try again in a minute.",
   not_signed_in: "The server no longer knows this browser.",
   username_taken: "That name is taken. Pick another one.",
@@ -105,20 +113,13 @@ const MESSAGES: Record<string, string> = {
   wrong_username_or_password: "No account has that name and password.",
 };
 
-async function explain(path: string, reply: Response): Promise<string> {
-  // the host can send an error of its own, as an HTML page
-  if (reply.headers.get("content-type")?.includes("json")) {
-    const { error, detail } = await reply.json();
-    if (error === "too_many_requests" && ["/accounts", "/sessions"].includes(path)) {
-      return "Too many tries. Wait 10 minutes and try again.";
-    }
-    if (reply.status === 422) return `The server did not take that: ${detail}.`;
-    if (reply.status === 502) {
-      return `The analysis failed, ${NOT_SAVED}, and you can send it again.`;
-    }
-    if (MESSAGES[error]) return MESSAGES[error];
+function explain(path: string, status: number, error: string, detail: string): string {
+  if (error === "too_many_requests" && ["/accounts", "/sessions"].includes(path)) {
+    return "Too many tries. Wait 10 minutes and try again.";
   }
-  return "Something went wrong on the server. Try again in a minute.";
+  if (status === 422) return `The server did not take that: ${detail}.`;
+  if (status === 502) return `The analysis failed, ${NOT_SAVED}, and you can send it again.`;
+  return MESSAGES[error] ?? BROKEN;
 }
 
 async function call<T>(path: string, method = "GET", body?: object): Promise<T> {
@@ -132,7 +133,12 @@ async function call<T>(path: string, method = "GET", body?: object): Promise<T> 
   } catch {
     throw new Error("Could not reach the server. Check your connection and try again.");
   }
-  if (!reply.ok) throw new ApiError(reply.status, await explain(path, reply));
+  if (!reply.ok) {
+    // the host can send an error of its own, as an HTML page
+    const { error, detail, ...rest } = await reply.json().catch(() => ({}));
+    const message = error ? explain(path, reply.status, error, detail) : BROKEN;
+    throw new ApiError(reply.status, message, rest.resources && rest);
+  }
   return reply.status === 204 ? (undefined as T) : reply.json();
 }
 

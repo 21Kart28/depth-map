@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { getHealth } from "./api";
 
-// provider is who writes the replies for this person, once the server knows them
-export function Notice({ provider }: { provider?: string }) {
-  const [usual, setUsual] = useState("");
+// mine is what writes the replies for this person; guests are told before there is a guest
+export function Notice({ mine }: { mine?: string }) {
+  const [forGuests, setForGuests] = useState("");
+  const provider = mine ?? forGuests;
 
   useEffect(() => {
     // a server that is down already shows as an error where the question would be
-    getHealth().then((health) => setUsual(health.provider), () => {});
+    getHealth().then((health) => setForGuests(health.provider), () => {});
   }, []);
 
   return (
     <div className="notice">
-      {(provider ?? usual) === "fake" && (
+      {provider === "fake" && (
         <p>
           A keyword program instead of an AI model reads your answers, so the themes are rough and
           the reflection is a placeholder.
@@ -21,11 +22,8 @@ export function Notice({ provider }: { provider?: string }) {
       {provider === "anthropic" && (
         <p>Your answer is sent to Anthropic, whose AI model writes the reply.</p>
       )}
-      {!provider && usual === "anthropic" && (
-        <p>Your answer may be sent to Anthropic, whose AI model then writes the reply.</p>
-      )}
-      {(provider ?? usual) === "local" && (
-        <p>An open AI model that the person who runs this site hosts writes the reply.</p>
+      {provider === "local" && (
+        <p>An open AI model, hosted by the person who runs this site, writes the reply.</p>
       )}
       <p>
         This is a demo, so type made-up answers only. It is not a medical device and does not

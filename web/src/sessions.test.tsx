@@ -147,13 +147,47 @@ test("someone who cannot sign in goes on as a guest with the same answer", async
   expect(server.log().slice(-4)).toContain("POST /entries token-1");
 });
 
-test("a flagged answer gets the fixed reply when the sign-in has ended", async () => {
-  const flagged = () => Response.json(FLAGGED, { status: 201 });
-  fakeServer({ "POST /entries": flagged }).remember({ token: "old", username: "kart" }, false);
+// what the API adds to every error when the phrase lists flag the answer
+const LINES = {
+  emergency: FLAGGED.emergency,
+  resources_intro: FLAGGED.resources_intro,
+  resources: FLAGGED.resources,
+};
+
+test("a flagged answer shows the crisis lines when the sign-in has ended", async () => {
+  const server = fakeServer({ "POST /entries": () => refuse(401, "not_signed_in", LINES) });
+  server.remember({ token: "old", username: "kart" }, false);
   render(<App />);
   await screen.findByText("Your sign-in has ended");
   await send();
   expect(await screen.findByText(FLAGGED.emergency)).toBeTruthy();
+  expect(screen.getByText("988 Lifeline: call or text 988")).toBeTruthy();
+  expect((await box()).value).toBe(TEXT);
+});
+
+test("a flagged answer shows the crisis lines when no guest can be made", async () => {
+  fakeServer({
+    "POST /guests": () => new Response("", { status: 500 }),
+    "POST /entries": () => refuse(401, "not_signed_in", LINES),
+  });
+  render(<App />);
+  await send();
+  expect(await screen.findByText(FLAGGED.emergency)).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toMatch(/went wrong on the server/);
+  expect((await box()).value).toBe(TEXT);
+});
+
+test("nothing can be deleted while an answer is on its way", async () => {
+  let arrive = (_: Response) => {};
+  const slow = new Promise<Response>((resolve) => (arrive = resolve));
+  fakeServer({ "POST /entries": () => slow }).remember({ token: "guest", username: null });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  await send();
+  const button = screen.getByRole("button", { name: "Delete everything" });
+  await waitFor(() => expect(button.matches(":disabled")).toBe(true));
+  arrive(Response.json(ENTRY, { status: 201 }));
+  await waitFor(() => expect(button.matches(":disabled")).toBe(false));
 });
 
 test("a guest makes an account and keeps the answers and the Map", async () => {

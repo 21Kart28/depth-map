@@ -6,7 +6,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// what the server uses when it does not know the person yet
+// what a visitor without an account gets
 function server(provider: string) {
   vi.stubGlobal("fetch", async () => Response.json({ provider }));
 }
@@ -18,17 +18,17 @@ test("says when no AI model is behind the replies", async () => {
   expect(screen.queryByText(/Anthropic/)).toBeNull();
 });
 
-test("says answers may go to Anthropic until the server knows who this is", async () => {
+test("says when answers are sent to Anthropic", async () => {
   server("anthropic");
   render(<Notice />);
-  expect(await screen.findByText(/may be sent to Anthropic/)).toBeTruthy();
+  expect(await screen.findByText(/is sent to Anthropic/)).toBeTruthy();
 });
 
 test("says what this person gets and not what others get", async () => {
   server("anthropic");
-  const { rerender } = render(<Notice provider="fake" />);
+  const { rerender } = render(<Notice mine="fake" />);
   expect(await screen.findByText(/keyword program/)).toBeTruthy();
   expect(screen.queryByText(/Anthropic/)).toBeNull();
-  rerender(<Notice provider="anthropic" />);
+  rerender(<Notice mine="anthropic" />);
   expect(screen.getByText(/is sent to Anthropic/)).toBeTruthy();
 });

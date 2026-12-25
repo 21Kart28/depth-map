@@ -100,9 +100,11 @@ export function Account({ me, onMade, onSignedIn, onSignedOut }: Props) {
           <p>
             Signed in as <strong>{me.username}</strong>.
           </p>
-          <button type="button" onClick={leave}>
-            Sign out
-          </button>
+          <div className="choices">
+            <button type="button" className="outlined" onClick={leave}>
+              Sign out
+            </button>
+          </div>
         </>
       ) : (
         <>

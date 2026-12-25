@@ -1,4 +1,20 @@
-import type { SafeResponse } from "./api";
+import type { CrisisHelp, SafeResponse } from "./api";
+
+export function CrisisLines({ help }: { help: CrisisHelp }) {
+  return (
+    <>
+      <p className="emergency">{help.emergency}</p>
+      <p>{help.resources_intro}</p>
+      <ul className="crisis-lines">
+        {help.resources.map((resource) => (
+          <li key={resource.name}>
+            {resource.name}: {resource.contact}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export function SafeReply({ reply }: { reply: SafeResponse }) {
   return (
@@ -6,15 +22,7 @@ export function SafeReply({ reply }: { reply: SafeResponse }) {
       {reply.paragraphs.map((paragraph) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
-      <p className="emergency">{reply.emergency}</p>
-      <p>{reply.resources_intro}</p>
-      <ul className="crisis-lines">
-        {reply.resources.map((resource) => (
-          <li key={resource.name}>
-            {resource.name}: {resource.contact}
-          </li>
-        ))}
-      </ul>
+      <CrisisLines help={reply} />
       <p>{reply.closing}</p>
     </section>
   );

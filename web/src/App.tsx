@@ -5,6 +5,8 @@ import { Account, AccountForm } from "./Account";
 import { applyAction } from "./actions";
 import { AnalysisView } from "./AnalysisView";
 import {
+  ApiError,
+  type CrisisHelp,
   type Entry,
   type MapAction,
   type MapResponse,
@@ -23,7 +25,7 @@ import {
 import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
 import { Notice } from "./Notice";
-import { SafeReply } from "./SafeReply";
+import { CrisisLines, SafeReply } from "./SafeReply";
 import { dropToken, saveSession, savedSession } from "./session";
 import { ThemeButton } from "./ThemeButton";
 import { Waiting } from "./Waiting";
@@ -42,6 +44,7 @@ export function App() {
   const [map, setMap] = useState<MapResponse | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [help, setHelp] = useState<CrisisHelp | null>(null);
   const [busy, setBusy] = useState(false);
   const askSection = useRef<HTMLElement>(null);
   // the Map without the changes that are still being saved
@@ -53,13 +56,20 @@ export function App() {
   async function run(step: () => Promise<void>) {
     setBusy(true);
     setError(null);
+    setHelp(null);
     try {
       await step();
     } catch (failure) {
+      showHelp(failure);
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
       setBusy(false);
     }
+  }
+
+  // help from an earlier try stays when the next one fails without any
+  function showHelp(failure: unknown) {
+    if (failure instanceof ApiError && failure.help) setHelp(failure.help);
   }
 
   async function refresh() {
@@ -122,11 +132,14 @@ export function App() {
   }, [reply]);
 
   async function sendAnswer(questionId: string) {
-    if (!savedSession()) await newGuest();
+    // when no guest can be made the answer goes out anyway: it cannot be saved, but the server
+    // still looks at it for danger and answers with the crisis lines
+    if (!savedSession()) await newGuest().catch(() => {});
     try {
       return await postEntry(questionId, answer);
     } catch (failure) {
       if (!isUnknownToken(failure)) throw failure;
+      showHelp(failure);
       dropToken();
       const name = savedSession()?.username;
       if (name) {
@@ -207,7 +220,7 @@ export function App() {
           {signedOut && (
             <section aria-label="Sign in again" className="panel sign-in">
               <h2>Your sign-in has ended</h2>
-              <p>Sign in again to see your Map and to send answers.</p>
+              <p>It lasts 30 days. Sign in again to see your Map and to send answers.</p>
               <AccountForm name={signedOut} onDone={signedIn} />
               <button type="button" className="text" onClick={goOnAsGuest}>
                 Go on without the account
@@ -252,17 +265,23 @@ export function App() {
           )}
           {busy && <Waiting />}
           {error && <p role="alert">{error}</p>}
+          {help && !reply && (
+            <section aria-label="Help right now" className="panel">
+              <CrisisLines help={help} />
+            </section>
+          )}
           {error && !question && (
             <button type="button" onClick={nextQuestion}>
               Try again
             </button>
           )}
         </div>
-        <Notice provider={me?.provider} />
+        <Notice mine={me?.provider} />
       </section>
       <footer>
         {me !== undefined && !signedOut && (
-          <>
+          // an answer on its way would be stored again under a new guest after a delete
+          <fieldset disabled={busy} className="plain">
             <YourData me={me} onDeleted={startOver} onLost={() => run(refresh)} />
             <Account
               me={me}
@@ -270,7 +289,7 @@ export function App() {
               onSignedIn={signedIn}
               onSignedOut={startOver}
             />
-          </>
+          </fieldset>
         )}
         <FeedbackForm />
         <About provider={me?.provider} />

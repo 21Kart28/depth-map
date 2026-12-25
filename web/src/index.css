@@ -1135,6 +1135,11 @@ footer details {
   margin-top: 0.75rem;
 }
 
+/* only there to switch everything in it off at once */
+.plain {
+  display: contents;
+}
+
 .choices {
   display: flex;
   flex-wrap: wrap;
@@ -1166,6 +1171,10 @@ footer details {
 .account-form details {
   width: 100%;
   margin-top: 0;
+}
+
+.account-form button {
+  margin-top: 0.5rem;
 }
 
 .account-form [role="alert"] {
