@@ -11,6 +11,7 @@ from depthmap import __version__
 from depthmap.api import MAX_BODY_BYTES, MODEL_PLACES, create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
+from depthmap.models import ThemeConfidence
 from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider, Reply, UnusableReply
 from depthmap.store_sqlite import SQLiteRepository
@@ -463,6 +464,38 @@ def test_merge_without_a_target_is_422(client):
     reply = client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "merge"})
     assert reply.status_code == 422
     assert "merge needs into" in reply.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "body, problem",
+    [
+        ({"action": "link", "label": "helps with"}, "link needs into"),
+        ({"action": "link", "into": "went-well"}, "link needs label"),
+        ({"action": "link", "into": "putting-off-task", "label": "is"}, "linked to itself"),
+        ({"action": "mark", "entry_ids": ["a"]}, "mark needs entry_ids and effect"),
+    ],
+)
+def test_action_without_what_it_needs_is_422(client, body, problem):
+    reply = client.post("/map/actions", json={"theme_id": "putting-off-task"} | body)
+    assert reply.status_code == 422
+    assert problem in reply.json()["detail"]
+
+
+def test_mark_and_link_come_back_on_the_map(client, repo):
+    add_dated_entries(repo)
+    entry_id = client.get("/map").json()["moments"][0]["entry_id"]
+    good_day = make_entry(created_at=NOW + timedelta(days=15))
+    good_day.analysis.themes.append("went-well")
+    good_day.analysis.theme_confidence.append(ThemeConfidence(theme="went-well", confidence="low"))
+    repo.add(good_day)
+    mark = {"action": "mark", "entry_ids": [entry_id], "effect": "hindered"}
+    link = {"action": "link", "into": "went-well", "label": "gets in the way of"}
+    for body in (mark, link):
+        body["theme_id"] = "putting-off-task"
+        assert client.post("/map/actions", json=body).status_code == 201
+    reply = client.get("/map").json()
+    assert reply["themes"][0]["marks"] == {entry_id: "hindered"}
+    assert reply["links"][0]["label"] == "gets in the way of"
 
 
 def test_only_the_database_check_fails_when_the_database_cannot_be_opened(settings, tmp_path):

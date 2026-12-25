@@ -1,52 +1,71 @@
 """Map: which codebook themes come back across one client's entries, with the entries behind them.
 
 Everything here is a count or a date with its sources attached. There is no trend, score or
-prediction, and nothing says one theme causes another.
+prediction, and nothing says one theme causes another. The two things that are a judgment,
+whether something helped and what leads to what, only ever come from a person.
 """
 
-from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 from depthmap.codebook import Codebook
-from depthmap.models import DEFAULT_CLIENT_ID, ClientId, Entry, Theme
+from depthmap.models import (
+    DEFAULT_CLIENT_ID,
+    Branch,
+    ClientId,
+    Entry,
+    RelationalEpisode,
+    Theme,
+)
 from depthmap.questions import QuestionBank
 
 PASSAGE_LENGTH = 240
+# two themes that have nothing to do with each other often share two answers by chance alone
+MIN_TOGETHER = 3
+
+ActionName = Literal["acknowledge", "merge", "rename", "retire", "add", "mark", "link", "unlink"]
+Effect = Literal["helped", "hindered", "both", "neither"]
 
 
 class ThemeAction(BaseModel):
-    """One thing a clinician did to a theme. Kept as a log; compute() replays it in order."""
+    """One thing a person did to a theme. Kept as a log; compute() replays it in order."""
 
     client_id: str
     theme_id: str
-    action: Literal["acknowledge", "merge", "rename", "retire", "add"]
+    action: ActionName
     # merge: {"into": theme id}. rename: {"label": text}.
     # add: {"label": text, "entry_ids": [ids]}, a theme the clinician saw and the model did not
+    # mark: {"entry_ids": [ids], "effect": effect}, what the theme did for them that time
+    # link: {"into": theme id, "label": their words}. unlink: {"into": theme id}
     payload: dict = {}
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class ThemeActionRequest(BaseModel):
-    """Body of POST /map/actions. into is for merge, label for rename and add."""
+    """Body of POST /map/actions. ThemeAction says which fields go with which action."""
 
     client_id: ClientId = DEFAULT_CLIENT_ID
     theme_id: Theme
-    action: Literal["acknowledge", "merge", "rename", "retire", "add"]
-    into: str | None = None
-    label: str | None = None
+    action: ActionName
+    into: Theme | None = None
+    label: Theme | None = None
     entry_ids: list[str] = []
+    effect: Effect | None = None
 
     # the log is replayed on every GET /map, so an action missing its field would break the
     # Map for good if it were stored
     @model_validator(mode="after")
     def has_what_the_action_needs(self):
-        if self.action == "merge" and not self.into:
-            raise ValueError("merge needs into")
-        if self.action == "rename" and not self.label:
-            raise ValueError("rename needs label")
+        if self.action in ("merge", "link", "unlink") and not self.into:
+            raise ValueError(f"{self.action} needs into")
+        if self.action in ("rename", "link") and not self.label:
+            raise ValueError(f"{self.action} needs label")
+        if self.action == "mark" and not (self.entry_ids and self.effect):
+            raise ValueError("mark needs entry_ids and effect")
+        if self.action == "link" and self.into == self.theme_id:
+            raise ValueError("a theme cannot be linked to itself")
         return self
 
 
@@ -60,12 +79,15 @@ class CoOccurring(BaseModel):
     id: str
     label: str
     count: int
+    entry_ids: list[str]
 
 
 class MapTheme(BaseModel):
     id: str
     label: str
     source: Literal["codebook", "clinician"]
+    # the part of the Map it is drawn on; none for a theme the codebook does not have
+    branch: str | None = None
     count: int
     # entries where the question asked for this theme by design, and entries where it did not
     prompted_count: int
@@ -76,6 +98,10 @@ class MapTheme(BaseModel):
     passages: list[Passage]
     co_occurring: list[CoOccurring]
     contradicting_entry_ids: list[str]
+    # entry id to what a person said the theme did for them that time
+    marks: dict[str, Effect] = {}
+    # the date of the answer that made it recurring, so the Map can be drawn as of an earlier day
+    recurring_since: datetime | None = None
     # set when the theme was acknowledged and has come up again since
     entries_since_acknowledged: int | None = None
 
@@ -90,9 +116,38 @@ class MapCandidate(BaseModel):
     entry_ids: list[str]
 
 
+class Moment(BaseModel):
+    """One answer as the Map draws it."""
+
+    entry_id: str
+    created_at: datetime
+    question_text: str
+    text: str
+    # the client's own word for the feeling, never the model's
+    client_emotion: str | None
+    relational_episode: RelationalEpisode | None
+    change_talk: str | None
+    sustain_talk: str | None
+
+
+class MapLink(BaseModel):
+    """A connection a person drew, in their own words. The software never adds one."""
+
+    source: str
+    target: str
+    label: str
+    drawn_at: datetime
+
+
 class MapResponse(BaseModel):
+    # recurring themes, and the ones a clinician added
     themes: list[MapTheme]
+    # seen, but not often or not over a long enough time to count as recurring
+    emerging: list[MapTheme] = []
     candidates: list[MapCandidate]
+    branches: list[Branch] = []
+    moments: list[Moment] = []
+    links: list[MapLink] = []
     generated_at: datetime
 
 
@@ -105,6 +160,8 @@ class Actions:
         self.retired: set[str] = set()
         self._acknowledged: dict[str, datetime] = {}
         self.added: dict[str, set[str]] = {}
+        self._marks: dict[tuple[str, str], Effect] = {}
+        self._links: dict[tuple[str, str], tuple[str, datetime]] = {}
         for action in sorted(actions, key=lambda a: a.created_at):
             theme, payload = action.theme_id, action.payload
             if action.action == "merge":
@@ -116,11 +173,27 @@ class Actions:
             elif action.action == "acknowledge":
                 self._acknowledged[theme] = action.created_at
             elif action.action == "add":
-                self.added.setdefault(theme, set()).update(payload.get("entry_ids", []))
+                # on a theme that was retired this only puts it back, as it was
+                if theme not in self.retired or payload.get("entry_ids"):
+                    self.added.setdefault(theme, set()).update(payload.get("entry_ids", []))
                 if payload.get("label"):
                     self.labels.setdefault(theme, payload["label"])
-                # adding a theme again brings back one that was retired
                 self.retired.discard(theme)
+            elif action.action == "mark":
+                for entry_id in payload["entry_ids"]:
+                    # popped first so that it goes last: after a merge the last one counts
+                    self._marks.pop((theme, entry_id), None)
+                    self._marks[theme, entry_id] = payload["effect"]
+            elif action.action == "link":
+                self._links.pop((theme, payload["into"]), None)
+                self._links[theme, payload["into"]] = (payload["label"], action.created_at)
+            elif action.action == "unlink":
+                ends = (self.resolve(theme), self.resolve(payload["into"]))
+                self._links = {
+                    (source, target): drawn
+                    for (source, target), drawn in self._links.items()
+                    if (self.resolve(source), self.resolve(target)) != ends
+                }
 
     def resolve(self, theme_id: str) -> str:
         """Follow merges to the theme an id now counts as."""
@@ -137,6 +210,26 @@ class Actions:
         """When the theme, or anything since merged into it, was last acknowledged."""
         times = [at for theme, at in self._acknowledged.items() if self.resolve(theme) == theme_id]
         return max(times, default=None)
+
+    def marks(self, theme_id: str) -> dict[str, Effect]:
+        """What a person marked on the theme, or on anything since merged into it."""
+        return {
+            entry_id: effect
+            for (theme, entry_id), effect in self._marks.items()
+            if self.resolve(theme) == theme_id
+        }
+
+    def links(self, shown: set[str]) -> list[MapLink]:
+        """The drawn links whose two ends are both on the Map."""
+        ends = {
+            (self.resolve(source), self.resolve(target)): drawn
+            for (source, target), drawn in self._links.items()
+        }
+        return [
+            MapLink(source=source, target=target, label=label, drawn_at=at)
+            for (source, target), (label, at) in ends.items()
+            if source != target and {source, target} <= shown
+        ]
 
 
 def excerpt(text: str) -> str:
@@ -187,15 +280,22 @@ def compute(
         return theme in {state.resolve(target) for target in targets}
 
     added = {state.resolve(theme) for theme in state.added}
-    shown = []
+    shown: list[MapTheme] = []
+    emerging: list[MapTheme] = []
     for theme, found in occurrences.items():
         if theme in state.retired:
             continue
         first, last = found[0].created_at, found[-1].created_at
         by_clinician = theme in added
-        recurring = len(found) >= min_entries and last - first >= timedelta(days=min_span_days)
-        if not (recurring or by_clinician):
-            continue
+        # the first answer that is both enough entries in and enough days after the first one
+        recurring_since = next(
+            (
+                entry.created_at
+                for entry in found[min_entries - 1 :]
+                if entry.created_at - first >= timedelta(days=min_span_days)
+            ),
+            None,
+        )
         since = None
         acknowledged = state.acknowledged_at(theme)
         if acknowledged is not None:
@@ -204,47 +304,52 @@ def compute(
             if since == 0:
                 continue
 
-        together = Counter(
-            other
-            for entry in found
-            for other in themes_of[entry.id]
-            if other != theme and other not in state.retired
-        )
+        together: dict[str, list[str]] = {}
+        for entry in found:
+            for other in themes_of[entry.id] - {theme} - state.retired:
+                # a question that asks for both themes is what put them together
+                if not (prompted(entry, theme) and prompted(entry, other)):
+                    together.setdefault(other, []).append(entry.id)
         code = codebook.get(theme)
         against = {state.resolve(other) for other in (code.contradicted_by if code else [])}
         asked_for = sum(prompted(entry, theme) for entry in found)
-        shown.append(
+        entry_ids = [entry.id for entry in found]
+        marks = state.marks(theme)
+        (shown if recurring_since or by_clinician else emerging).append(
             MapTheme(
                 id=theme,
                 label=label(theme),
                 source="clinician" if code is None and by_clinician else "codebook",
+                branch=code.branch if code else None,
                 count=len(found),
                 prompted_count=asked_for,
                 unprompted_count=len(found) - asked_for,
                 first_seen=first,
                 last_seen=last,
-                entry_ids=[entry.id for entry in found],
+                entry_ids=entry_ids,
                 passages=[
                     Passage(entry_id=e.id, created_at=e.created_at, text=excerpt(e.response))
                     for e in found
                 ],
-                # a pair seen once says nothing, so it takes two entries to be listed
                 co_occurring=[
-                    CoOccurring(id=other, label=label(other), count=count)
-                    for other, count in sorted(
-                        together.items(), key=lambda pair: (-pair[1], pair[0])
+                    CoOccurring(id=other, label=label(other), count=len(ids), entry_ids=ids)
+                    for other, ids in sorted(
+                        together.items(), key=lambda pair: (-len(pair[1]), pair[0])
                     )
-                    if count >= 2
+                    if len(ids) >= MIN_TOGETHER
                 ],
                 contradicting_entry_ids=[
                     entry.id
                     for entry in analyzed
                     if entry.created_at >= first and themes_of[entry.id] & against
                 ],
+                marks={entry_id: marks[entry_id] for entry_id in entry_ids if entry_id in marks},
+                recurring_since=recurring_since,
                 entries_since_acknowledged=since,
             )
         )
-    shown.sort(key=lambda theme: (-theme.count, -theme.last_seen.timestamp(), theme.id))
+    for themes in (shown, emerging):
+        themes.sort(key=lambda theme: (-theme.count, -theme.last_seen.timestamp(), theme.id))
 
     proposed: dict[str, list[Entry]] = {}
     for entry in analyzed:
@@ -262,4 +367,25 @@ def compute(
     ]
     candidates.sort(key=lambda candidate: (-candidate.count, candidate.text))
 
-    return MapResponse(themes=shown, candidates=candidates, generated_at=now or datetime.now(UTC))
+    moments = [
+        Moment(
+            entry_id=entry.id,
+            created_at=entry.created_at,
+            question_text=entry.question_text,
+            text=excerpt(entry.response),
+            client_emotion=entry.analysis.client_emotion,
+            relational_episode=entry.analysis.relational_episode,
+            change_talk=entry.analysis.change_talk,
+            sustain_talk=entry.analysis.sustain_talk,
+        )
+        for entry in analyzed
+    ]
+    return MapResponse(
+        themes=shown,
+        emerging=emerging,
+        candidates=candidates,
+        branches=codebook.branches,
+        moments=moments,
+        links=state.links({theme.id for theme in shown + emerging}),
+        generated_at=now or datetime.now(UTC),
+    )

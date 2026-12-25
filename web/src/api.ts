@@ -21,16 +21,57 @@ export type SafeResponse = {
   closing: string;
 };
 
+export type Branch = { id: string; label: string; covers: string };
+
+export type Effect = "helped" | "hindered" | "both" | "neither";
+
 export type MapTheme = {
   id: string;
   label: string;
+  source: "codebook" | "clinician";
+  branch: string | null;
   count: number;
+  prompted_count: number;
   first_seen: string;
   last_seen: string;
-  passages: { entry_id: string; created_at: string; text: string }[];
+  recurring_since: string | null;
+  entry_ids: string[];
+  co_occurring: { id: string; label: string; entry_ids: string[] }[];
+  contradicting_entry_ids: string[];
+  marks: Record<string, Effect>;
 };
 
-export type MapResponse = { themes: MapTheme[] };
+export type Moment = {
+  entry_id: string;
+  created_at: string;
+  question_text: string;
+  text: string;
+  client_emotion: string | null;
+  relational_episode: {
+    wish: string;
+    response_of_other: string;
+    response_of_self: string;
+  } | null;
+  change_talk: string | null;
+  sustain_talk: string | null;
+};
+
+export type MapLink = { source: string; target: string; label: string; drawn_at: string };
+
+export type MapResponse = {
+  themes: MapTheme[];
+  emerging: MapTheme[];
+  branches: Branch[];
+  moments: Moment[];
+  links: MapLink[];
+};
+
+export type MapAction =
+  | { action: "mark"; theme_id: string; entry_ids: string[]; effect: Effect }
+  | { action: "link"; theme_id: string; into: string; label: string }
+  | { action: "unlink"; theme_id: string; into: string }
+  | { action: "rename"; theme_id: string; label: string }
+  | { action: "retire" | "add"; theme_id: string };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let reply: Response;
@@ -84,8 +125,18 @@ export function postFeedback(clientId: string, text: string): Promise<unknown> {
   });
 }
 
-export function getMap(clientId: string): Promise<MapResponse> {
-  return call(`/map?client_id=${encodeURIComponent(clientId)}`);
+export async function getMap(clientId: string): Promise<MapResponse> {
+  const map = await call<MapResponse>(`/map?client_id=${encodeURIComponent(clientId)}`);
+  // the API and this page deploy separately, so for a few minutes the API can be the older one
+  return { ...map, emerging: map.emerging ?? [], branches: map.branches ?? [], moments: map.moments ?? [], links: map.links ?? [] };
+}
+
+export function postMapAction(clientId: string, action: MapAction): Promise<unknown> {
+  return call("/map/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_id: clientId, ...action }),
+  });
 }
 
 // a flagged answer gets the fixed reply, which has no analysis

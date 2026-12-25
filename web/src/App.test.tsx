@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
@@ -18,12 +18,20 @@ const MAP = {
     {
       id: "putting-off-task",
       label: "Putting off a task",
-      count: 3,
-      first_seen: "2026-11-01T09:00:00Z",
-      last_seen: "2026-12-01T09:00:00Z",
-      passages: [],
+      source: "codebook",
+      branch: "actions",
+      prompted_count: 0,
+      recurring_since: "2026-12-01T09:00:00Z",
+      entry_ids: ["e1"],
+      co_occurring: [],
+      contradicting_entry_ids: [],
+      marks: {},
     },
   ],
+  emerging: [],
+  branches: [{ id: "actions", label: "What I do", covers: "What you did." }],
+  moments: [{ entry_id: "e1", created_at: "2026-12-01T09:00:00Z", text: "I put off the call." }],
+  links: [],
 };
 
 // answers each request by its path, the way the API would
@@ -61,7 +69,7 @@ test("sends the answer and shows the analysis and the map", async () => {
 
   expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
   expect(screen.getByText("putting off task")).toBeTruthy();
-  expect(screen.getByText("Putting off a task")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
   const [, init] = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
   expect(JSON.parse(init!.body as string)).toMatchObject({
     question_id: "avoid-01",
@@ -78,6 +86,63 @@ test("the Map comes before the question", async () => {
   expect(document.querySelector(screen.getByText("Answer a question").getAttribute("href")!)).toBe(
     screen.getByRole("region", { name: "Question and reply" }),
   );
+});
+
+async function markNeither() {
+  fireEvent.click(await screen.findByRole("button", { name: /^Putting off a task, 1 answer/ }));
+  const group = within(screen.getByRole("group", { name: "What it did for you on Dec 1" }));
+  fireEvent.click(group.getByRole("button", { name: "Neither" }));
+  return group.getByRole("button", { name: "Neither" });
+}
+
+test("a mark shows at once and is sent for this browser's client", async () => {
+  const fetch = fakeApi(ENTRY);
+  render(<App />);
+  expect((await markNeither()).getAttribute("aria-pressed")).toBe("true");
+  const [url, init] = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(new URL(url).pathname).toBe("/map/actions");
+  expect(JSON.parse(init!.body as string)).toEqual({
+    client_id: localStorage.getItem("depthmap-client-id"),
+    action: "mark",
+    theme_id: "putting-off-task",
+    entry_ids: ["e1"],
+    effect: "neither",
+  });
+});
+
+test("a mark that could not be saved is taken back and explained", async () => {
+  const fetch = fakeApi(ENTRY);
+  render(<App />);
+  await screen.findByRole("button", { name: /^Putting off a task, 1 answer/ });
+  fetch.mockImplementationOnce(async () => new Response("", { status: 500 }));
+  const neither = await markNeither();
+  expect((await screen.findByRole("alert")).textContent).toMatch(/^That change was not saved/);
+  await waitFor(() => expect(neither.getAttribute("aria-pressed")).toBe("false"));
+});
+
+test("two quick marks are sent one after the other, and an older Map does not undo them", async () => {
+  const fetch = fakeApi(ENTRY);
+  render(<App />);
+  await screen.findByRole("button", { name: /^Putting off a task, 1 answer/ });
+  const waiting: ((response: Response) => void)[] = [];
+  fetch.mockImplementation(() => new Promise((resolve) => waiting.push(resolve)));
+  const finish = (index: number, body: object) => act(async () => waiting[index](Response.json(body)));
+
+  const neither = await markNeither();
+  const helped = within(neither.parentElement!).getByRole("button", { name: "Helped" });
+  await waitFor(() => expect(waiting).toHaveLength(1));
+  await finish(0, {});
+  // the Map after the first mark is on its way when the second mark is made
+  expect(waiting).toHaveLength(2);
+  fireEvent.click(helped);
+  fireEvent.click(neither);
+  await waitFor(() => expect(waiting).toHaveLength(3));
+  await finish(1, MAP);
+  expect(neither.getAttribute("aria-pressed")).toBe("true");
+  await finish(2, {});
+  expect(waiting).toHaveLength(4);
+  await finish(3, {});
+  expect(neither.getAttribute("aria-pressed")).toBe("true");
 });
 
 test("the page shows the emergency numbers, the notice and the theme button", async () => {

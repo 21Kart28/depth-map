@@ -1,8 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { About } from "./About";
+import { applyAction } from "./actions";
 import { AnalysisView } from "./AnalysisView";
 import {
   type Entry,
+  type MapAction,
   type MapResponse,
   type Question,
   type SafeResponse,
@@ -10,6 +13,7 @@ import {
   getNextQuestion,
   isSafeResponse,
   postEntry,
+  postMapAction,
 } from "./api";
 import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
@@ -34,9 +38,15 @@ export function App() {
   const [answer, setAnswer] = useState("");
   const [reply, setReply] = useState<Entry | SafeResponse | null>(null);
   const [map, setMap] = useState<MapResponse | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const askSection = useRef<HTMLElement>(null);
+  // the Map without the changes that are still being saved
+  const savedMap = useRef<MapResponse | null>(null);
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
+  const unsaved = useRef(0);
+  const reads = useRef(0);
 
   async function run(step: () => Promise<void>) {
     setBusy(true);
@@ -50,13 +60,22 @@ export function App() {
     }
   }
 
+  // a reply that a later one or a new click has overtaken would undo that click
+  async function readMap() {
+    const read = ++reads.current;
+    const next = await getMap(clientId);
+    if (read !== reads.current || unsaved.current > 0) return;
+    savedMap.current = next;
+    flushSync(() => setMap(next));
+  }
+
   function nextQuestion() {
     return run(async () => {
       setReply(null);
       setQuestion(null);
       setAnswer("");
       setQuestion(await getNextQuestion(clientId));
-      setMap(await getMap(clientId));
+      await readMap();
     });
   }
 
@@ -77,12 +96,40 @@ export function App() {
     if (!question) return;
     run(async () => {
       setReply(await postEntry(clientId, question.id, answer));
-      setMap(await getMap(clientId));
+      await readMap();
+      // after a first answer the example above gives way to a much shorter Map
+      askSection.current?.scrollIntoView();
     });
   }
 
+  // the Map changes right away and the server is told after, one change at a time, because the
+  // order they arrive in is the order that counts
+  async function act(action: MapAction) {
+    setMapError(null);
+    setMap((now) => now && applyAction(now, action));
+    unsaved.current++;
+    const save = saves.current.then(() => postMapAction(clientId, action));
+    saves.current = save.catch(() => {});
+    try {
+      await save;
+      savedMap.current = savedMap.current && applyAction(savedMap.current, action);
+    } catch (failure) {
+      setMapError(`That change was not saved. ${(failure as Error).message}`);
+    }
+    if (--unsaved.current > 0) return;
+    setMap(savedMap.current);
+    readMap().catch(() => {});
+  }
+
   const nextButton = (
-    <button type="button" onClick={nextQuestion} disabled={busy}>
+    <button
+      type="button"
+      onClick={() => {
+        nextQuestion();
+        askSection.current?.focus();
+      }}
+      disabled={busy}
+    >
       Next question
     </button>
   );
@@ -93,7 +140,7 @@ export function App() {
         <h1>Depth Map</h1>
         <ThemeButton />
       </header>
-      <MapView map={map} />
+      <MapView map={map} error={mapError} onAction={act} />
       <section
         id="question"
         aria-label="Question and reply"
@@ -122,8 +169,8 @@ export function App() {
             <>
               <AnalysisView analysis={reply.analysis} />
               <p className="saved">
-                Your answer is saved. A theme gets a row on your Map once it has come up in at least
-                3 answers over at least 14 days.
+                Your answer is saved and its themes are on your Map. A theme gets a solid line once it
+                has come up in at least 3 answers over at least 14 days.
               </p>
               {nextButton}
               <div className="answered">

@@ -8,9 +8,9 @@ The live copy runs on a keyword program instead of an AI model, because it has n
 
 | The Map | A question |
 | --- | --- |
-| ![The Map: three themes, each with its answers as dots on a shared timeline](docs/images/map.jpg) | ![A question with an answer typed in](docs/images/question.jpg) |
+| ![The Map of a made-up person, with one theme picked and its answers beside it](docs/images/map.jpg) | ![A question with an answer typed in](docs/images/question.jpg) |
 
-The Map needs answers at least 14 days apart, so a first visit shows an example. Its answers and their themes were written by hand (`scripts/example_map.py`); the counts and dates come from the same `compute()` the API uses.
+The Map needs answers at least 14 days apart, so a first visit shows an example. Its answers and their themes were written by hand (`scripts/sample_entries.json`); the counts and dates come from the same `compute()` the API uses.
 
 Results so far. "Open model" is Qwen3.5-4B, a small free model running on a laptop. The Anthropic model has not been scored.
 
@@ -48,9 +48,11 @@ flowchart TD
 ```
 
 - The risk check runs before anything else. A flagged answer never reaches the model that writes reflections, and its reply is fixed text.
-- The model picks themes only from a fixed list of 22 (`src/depthmap/data/codebook.json`), so the same theme has the same name every time and can be counted.
+- The model picks themes only from a fixed list of 29 (`src/depthmap/data/codebook.json`), so the same theme has the same name every time and can be counted.
 - A reply that breaks the wording rules is asked for once more. A second failure is an error, and nothing is stored.
-- The Map only counts. Every theme on it lists the answers it came from.
+- The Map puts the person in the middle, eight parts of life around them, and the themes from their answers on each. Every mark on it is one answer, and picking a theme shows the answers behind it.
+- The software only sorts and counts. Whether something helped or got in the way, and what leads to what, is marked by the person. A theme is never good or bad by itself.
+- Two themes are listed as mentioned together from three shared answers on, and an answer does not count when its question asked for both.
 - Each model call leaves a record of its seconds, tokens and outcome, never its text. `GET /admin/stats` sums them up.
 - Three limits keep one visitor from using up the model for everyone. An answer the phrase lists flag gets the crisis lines whatever the limits say.
 - Storage sits behind one interface with three versions: in memory, SQLite and Postgres. The same tests run on all three.

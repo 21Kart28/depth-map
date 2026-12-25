@@ -1,5 +1,5 @@
 {
-  "version": "v2.1-placeholder",
+  "version": "v2.2-placeholder",
   "note": "Placeholder bank written to unblock the architecture. Every question must be re-checked by hand against plan v2 sections 3.1 and 3.2 before client use. See docs/PENDING.md.",
   "questions": [
     {
@@ -170,7 +170,7 @@
       "question": "Pick one moment from this week that had a strong feeling in it. What is one word you would use for it, and what made it that word and not another?",
       "clinician_gated": false,
       "schema_hooks": ["client_emotion"],
-      "targets": []
+      "targets": ["naming-a-feeling"]
     },
     {
       "id": "emotion-02",
@@ -180,7 +180,7 @@
       "question": "Think of a moment this week when you noticed something in your body before you knew what you felt. Where was it, and what was happening around you?",
       "clinician_gated": false,
       "schema_hooks": ["client_emotion"],
-      "targets": []
+      "targets": ["noticing-the-body"]
     },
     {
       "id": "change-01",
@@ -190,7 +190,7 @@
       "question": "Think of one part of your life you have mixed feelings about. What, if anything, makes you want it to be different, and what makes you want to leave it as it is?",
       "clinician_gated": false,
       "schema_hooks": ["change_talk", "sustain_talk"],
-      "targets": ["wanting-change", "reasons-to-stay"]
+      "targets": ["wanting-change", "reasons-to-stay", "mixed-feelings"]
     },
     {
       "id": "change-02",
