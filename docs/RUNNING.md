@@ -158,7 +158,7 @@ python eval/run_themes.py --real           # up to 50 model calls
 python eval/run_safety.py --classifier     # 92 model calls
 ```
 
-The themes run makes one risk check call and one analysis call for each of the 25 answers. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.
+The themes run makes one risk check call and one analysis call for each of the 25 answers. With `--no-examples` it takes the example answers out of the prompt first, to show how much the score leans on them; the app's prompt stays as it is. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.
 
 `eval/run_ask.py` scores four ways to answer questions about earlier entries, on 84 made-up questions in `eval/questions.json`. One of the four is an agent, `eval/ask_steps.py`, which is not in the app. It needs the lookup model as well:
 

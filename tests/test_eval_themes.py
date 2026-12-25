@@ -1,8 +1,17 @@
 import json
 
-from run_themes import CASES, Counts, score, split_by_example, words_in_a_row
+from run_themes import (
+    CASES,
+    Counts,
+    NoExamples,
+    score,
+    split_by_example,
+    words_in_a_row,
+)
 
 from depthmap.codebook import load_codebook
+from depthmap.prompts.analysis import build_system_prompt
+from depthmap.providers import FakeProvider
 from depthmap.questions import load_bank
 from depthmap.safety import load_lexicon, screen
 
@@ -46,6 +55,20 @@ def test_labels_are_split_by_whether_the_answer_repeats_the_example():
     examples = {"friendships": "We got dinner after a month.", "went-well": "It was fine."}
     scored = [("Dinner after a month of waiting.", {"friendships", "went-well"}, {"friendships"})]
     assert split_by_example(scored, examples) == ([True], [False])
+
+
+def test_no_examples_takes_out_the_example_answers_and_nothing_else(monkeypatch):
+    sent = []
+    provider = FakeProvider()
+    monkeypatch.setattr(provider, "complete_json", lambda system, *_: sent.append(system))
+    codebook = load_codebook()
+    NoExamples(provider, [code.example for code in codebook.codes]).complete_json(
+        build_system_prompt(codebook), "An answer.", None
+    )
+    assert "Fits:" not in sent[0]
+    for code in codebook.codes:
+        assert code.example not in sent[0]
+        assert f'{code.id}: {code.definition} Does not fit: "{code.counter_example}"' in sent[0]
 
 
 def test_cases_are_valid_and_not_flagged():

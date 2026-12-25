@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       themes:
-        description: themes (about 50 model calls)
+        description: themes, with and without the examples in the prompt (about 100 model calls)
         type: boolean
         default: true
       safety:
@@ -84,7 +84,9 @@ jobs:
         if: github.event_name == 'push' || inputs.themes
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: python eval/run_themes.py --real 2>&1 | tee -a "$LOG"
+        run: |
+          python eval/run_themes.py --real 2>&1 | tee -a "$LOG"
+          python eval/run_themes.py --real --no-examples 2>&1 | tee -a "$LOG"
       - name: safety
         if: github.event_name == 'push' || inputs.safety
         env:

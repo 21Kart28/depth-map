@@ -3,6 +3,8 @@
     python eval/run_themes.py          the offline keyword provider
     python eval/run_themes.py --real   the model in the settings (sends every answer to it),
                                        and saves the result in eval/results/
+    python eval/run_themes.py --real --no-examples   the same, with the example answers taken out
+                                       of the prompt, to see how much the score leans on them
     python eval/run_themes.py --url https://...   a running API, whichever provider it has
 
 A running API stores each answer under a guest of its own, which is deleted right after.
@@ -15,6 +17,7 @@ import argparse
 import json
 import logging
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -26,6 +29,7 @@ from real_run import call_table, prompt_label, real_provider, real_settings, sav
 from depthmap.api import create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
+from depthmap.providers import LLMProvider, Reply
 from depthmap.store import InMemoryRepository
 from depthmap.trace import summarize
 
@@ -93,6 +97,21 @@ def split_by_example(
     return repeats, others
 
 
+class NoExamples:
+    """Passes calls on without the example answer that the prompt gives for each theme."""
+
+    def __init__(self, provider: LLMProvider, examples: Iterable[str]):
+        self.name = provider.name
+        self.model = provider.model
+        self._provider = provider
+        self._examples = list(examples)
+
+    def complete_json(self, system: str, user: str, schema) -> Reply:
+        for example in self._examples:
+            system = system.replace(f' Fits: "{example}"', "")
+        return self._provider.complete_json(system, user, schema)
+
+
 def show(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.2f}"
 
@@ -102,7 +121,11 @@ def main() -> None:
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--real", action="store_true")
     target.add_argument("--url")
+    parser.add_argument("--no-examples", action="store_true")
     args = parser.parse_args()
+    if args.no_examples and not args.real:
+        parser.error("--no-examples changes the prompt of a real model, so it needs --real")
+    examples = {code.id: code.example for code in load_codebook().codes}
     # one log line per request would bury the table
     logging.disable(logging.INFO)
     model = None
@@ -113,7 +136,8 @@ def main() -> None:
         settings = real_settings() if args.real else Settings(_env_file=None, provider="fake")
         repo = InMemoryRepository()
         model = real_provider(settings)
-        client = TestClient(create_app(settings, model, repo))
+        asked = NoExamples(model, examples.values()) if args.no_examples else model
+        client = TestClient(create_app(settings, asked, repo))
     provider = client.get("/health").json()["provider"]
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
@@ -145,11 +169,13 @@ def main() -> None:
 
     if not scored:
         raise SystemExit("no answer was scored, nothing saved")
-    codes = load_codebook().codes
     pairs = [(labeled, picked) for _, labeled, picked in scored]
-    per_code, total = score(pairs, [code.id for code in codes])
+    per_code, total = score(pairs, list(examples))
+    title = f"## Theme agreement: {provider} provider, {len(pairs)} of {len(cases)} answers"
+    if args.no_examples:
+        title += ", example answers taken out of the prompt"
     lines = [
-        f"## Theme agreement: {provider} provider, {len(pairs)} of {len(cases)} answers",
+        title,
         "",
         "| code | labeled | picked | right | precision | recall |",
         "| --- | --- | --- | --- | --- | --- |",
@@ -160,11 +186,11 @@ def main() -> None:
             f"| {code} | {labeled} | {picked} | {c.right} | {show(c.precision)} "
             f"| {show(c.recall)} |"
         )
-    repeats, others = split_by_example(scored, {code.id: code.example for code in codes})
+    repeats, others = split_by_example(scored, examples)
     lines += [
         "",
-        f"Labels where the answer shares {COPIED} or more words in a row with the theme's example "
-        f"in the prompt: found {sum(repeats)} of {len(repeats)}",
+        f"Labels where the answer shares {COPIED} or more words in a row with the theme's "
+        f"example: found {sum(repeats)} of {len(repeats)}",
         f"All other labels: found {sum(others)} of {len(others)}",
     ]
     lines += ["", "Not scored:", *(not_scored or ["none"])]
@@ -174,10 +200,12 @@ def main() -> None:
     text = "\n".join(lines)
     print(text)
     if args.real:
-        prompts = prompt_label("analysis")
+        prompts = prompt_label("analysis") + (" without its examples" if args.no_examples else "")
         if settings.risk_classifier:
             prompts += ", " + prompt_label("risk check")
-        print(f"\nsaved {save('themes', settings.model, prompts, text)}")
+        # a name of its own, because pytest reads the newest themes file for the app's prompt
+        name = "no-examples" if args.no_examples else "themes"
+        print(f"\nsaved {save(name, settings.model, prompts, text)}")
 
 
 if __name__ == "__main__":

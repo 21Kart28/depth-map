@@ -66,6 +66,15 @@ def test_themes_stop_at_the_cap_and_save_nothing(model, monkeypatch):
     assert not real_run.RESULTS.exists()
 
 
+def test_a_run_without_the_examples_has_its_own_file_name(model, monkeypatch):
+    monkeypatch.setenv("EVAL_MAX_DOLLARS", "20")
+    monkeypatch.setattr("sys.argv", ["run_themes.py", "--real", "--no-examples"])
+    run_themes.main()
+    [path] = real_run.RESULTS.iterdir()
+    assert path.name.startswith("no-examples-claude-haiku")
+    assert "taken out of the prompt" in path.read_text(encoding="utf-8")
+
+
 def test_a_set_invite_code_still_scores_the_model(model, monkeypatch):
     monkeypatch.setenv("DEPTHMAP_INVITE_CODE", "a-code")
     monkeypatch.setattr("sys.argv", ["run_themes.py", "--real"])
