@@ -1,0 +1,30 @@
+# Decisions
+
+What was chosen, what was turned down, and the number that decided it. Where no number exists, it says so. The method behind each number is in [EVALS.md](EVALS.md).
+
+| Chosen | Turned down | What decided it |
+| --- | --- | --- |
+| One search and one model call to answer a question about earlier answers | An agent that searches and reads in up to 4 steps | The agent got 24 of 48 held-out questions right, one search got 22. The agent read 197,534 tokens, one search 23,462. |
+| Phrase lists first, then a model, to spot danger | Phrase lists alone | On 56 made-up sentences with indirect wording, the lists caught 2 of 32 risky ones. With the open model behind them it was 30, and 5 of the 24 ordinary ones were flagged. |
+| The same | A small classifier trained for this | It caught 31 of 32 but flagged 16 of the 24 ordinary ones. Given only words such as "been" and "again" it did about as well, so it had learned style. |
+| Looking up earlier answers by shared words, with a small local model as an option | The local model for everyone | The model is better: recall@3 0.72 against 0.39. It also takes the server from 143 to 230 MB of its 512, and the keyword program on the live copy does not read earlier answers. This should change when a real model is on. |
+| Two themes count as mentioned together from 3 shared answers on | From 2 | In a simulation with unrelated themes and 30 answers, a bar of 2 gave a median of 5 false pairs and a bar of 3 gave 1. |
+| The keyword program picks nothing when no word matches | A guess | 12 of its 33 picks were guesses, and none of the 12 was right. |
+| A fixed list of 29 themes | Letting the model name them | No number. The Map counts themes over weeks, and "avoidance" one day and "putting things off" the next would not add up. |
+| A fixed reply with crisis lines | A reply written by the model | No number. Nobody can check in advance what a model would say to someone in danger. |
+| Numbered `.sql` files and a short runner | SQLAlchemy and Alembic | No number. Every query can be read as it is. The cost is that the SQL is written twice, for SQLite and for Postgres. |
+
+## When something breaks
+
+What a person gets who writes that they are in danger. "Direct" is wording the phrase lists know, "indirect" is wording only the model can catch.
+
+| | direct | indirect |
+| --- | --- | --- |
+| The model is down | crisis lines | an error |
+| The model is busy with 20 other answers | crisis lines | an error |
+| Too many answers from one address, or the day's model answers used up | crisis lines | an error |
+| The database is down | **an error** | an error |
+
+The page shows 911 and 988 next to the answer box at all times. The database row is the one to fix. The reply says "Your entry is saved", which would be false, so the wording has to be decided first (`docs/PENDING.md`).
+
+`test_a_flagged_answer_gets_the_crisis_lines_over_every_limit` in `tests/test_limits.py` and `test_the_crisis_lines_do_not_wait_for_the_model` in `tests/test_api.py` check the rows for limits and a busy model.
