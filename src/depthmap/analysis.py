@@ -56,7 +56,8 @@ def analyze(
     context = "\n".join([response, *shown])
     known = set(codebook.active_ids())
     for attempt in (1, 2):
-        raw = provider.complete_json(system, user, AnalysisOutput).text
+        # Postgres refuses a NUL, and its error would quote the words around it in the log
+        raw = provider.complete_json(system, user, AnalysisOutput).text.replace("\\u0000", "")
         try:
             output = AnalysisOutput.model_validate_json(raw)
         except ValidationError as invalid:

@@ -46,6 +46,12 @@ class RecordingProvider(FakeProvider):
         return super().complete_json(system, user, schema)
 
 
+def test_a_nul_in_the_reply_is_dropped():
+    raw = fake_reply(reflection="You wrote about a call\0 that was put off again this week.")
+    analysis = analyze(QUESTION, ANSWER, FakeProvider(raw=raw), CODEBOOK, RULES)
+    assert analysis.reflection == "You wrote about a call that was put off again this week."
+
+
 def test_analyze_returns_analysis():
     provider = FakeProvider()
     analysis = analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
