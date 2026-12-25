@@ -1,6 +1,7 @@
 """Add up what people said about the model's replies.
 
     python eval/rate_replies.py mine.csv theirs.csv
+    python eval/rate_replies.py --faults sheet.csv    what a program can count, without ratings
 
 run_themes.py --real saves a sheet named replies-*.csv. Give each person a copy. They write 1 for
 yes or 0 for no in the last three columns, without seeing each other's sheet.
@@ -10,7 +11,7 @@ import csv
 import sys
 from pathlib import Path
 
-from run_themes import RULES
+from run_themes import FAULTS, RULES, faults
 
 
 def read(path: Path) -> dict[tuple[str, str], list[int]]:
@@ -36,6 +37,14 @@ def read(path: Path) -> dict[tuple[str, str], list[int]]:
     if not ratings:
         raise SystemExit(f"{path.name}: no ratings")
     return ratings
+
+
+def count_faults(path: Path) -> list[str]:
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    found = [faults(row["answer"], row["reflection"], row["question back"]) for row in rows]
+    lines = [f"- {fault}: {sum(fault in f for f in found)} of {len(rows)}" for fault in FAULTS]
+    return [*lines, f"- any of them: {sum(map(bool, found))} of {len(rows)}"]
 
 
 def kappa(one: list[int], other: list[int]) -> float | None:
@@ -75,4 +84,7 @@ def table(sheets: list[dict[tuple[str, str], list[int]]]) -> list[str]:
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
+    if sys.argv[1] == "--faults":
+        print("\n".join(count_faults(Path(sys.argv[-1]))))
+        raise SystemExit
     print("\n".join(table([read(Path(name)) for name in sys.argv[1:]])))

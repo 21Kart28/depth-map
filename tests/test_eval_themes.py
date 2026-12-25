@@ -68,6 +68,9 @@ def test_faults_a_program_can_see_in_a_reply():
         FAULTS[2],
     ]
     assert faults(answer, answer, "Who else knew?") == [FAULTS[1]]
+    # still a copy with "you" for "I"
+    as_you = "You wrote to your sister twice. She said it was fine and you asked again."
+    assert faults(answer, as_you, "Who else knew?") == [FAULTS[1]]
 
 
 def test_no_examples_takes_out_the_example_answers_and_nothing_else(monkeypatch):

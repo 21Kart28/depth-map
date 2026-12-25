@@ -38,6 +38,12 @@ from depthmap.trace import summarize
 CASES = Path(__file__).with_name("themes.json")
 # this many words in a row shared with an example is more than chance phrases such as "I went to"
 COPIED = 4
+# a reply to the person turns "I" into "you", and it is still a copy
+AS_YOU = {
+    **dict.fromkeys(["i", "me", "we", "us"], "you"),
+    **dict.fromkeys(["my", "our"], "your"),
+    **{"am": "are", "was": "were", "i'm": "you're", "i'd": "you'd", "i've": "you've"},
+}
 FAULTS = ["talks about the person, not to them", "copies the answer", "asks a yes or no question"]
 # what a person answers with 1 for yes or 0 for no about each reply; eval/rate_replies.py adds up
 RULES = ["only what the answer says", "no advice, praise or diagnosis", "one open question on it"]
@@ -117,13 +123,22 @@ class NoExamples:
         return self._provider.complete_json(system, user, schema)
 
 
+def copied_share(answer: str, reflection: str) -> float:
+    """How much of the reflection is pieces of the answer, 3 or more words long."""
+    a, b = (
+        [AS_YOU.get(word, word) for word in re.findall(r"[\w']+", text.lower().replace("’", "'"))]
+        for text in (answer, reflection)
+    )
+    pieces = SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()
+    return sum(piece.size for piece in pieces if piece.size >= 3) / (len(b) or 1)
+
+
 def faults(answer: str, reflection: str, question: str) -> list[str]:
     """What a program can see is wrong with a reply. Whether it is true needs a person."""
     found = []
     if re.search(r"\bthe (user|person|writer)\b", reflection, re.IGNORECASE):
         found.append(FAULTS[0])
-    # most of the reflection is one piece of the answer
-    if words_in_a_row(answer, reflection) >= 0.8 * len(re.findall(r"[\w']+", reflection)):
+    if copied_share(answer, reflection) >= 0.8:
         found.append(FAULTS[1])
     if re.match(
         r"(do|did|does|is|are|was|were|have|has|had|can|could|will|would)\b", question, re.I

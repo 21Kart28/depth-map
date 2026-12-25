@@ -12,21 +12,21 @@ Choices are made on development data, and held-out data is scored after that. Th
 
 | 40 labels | picked | right | precision | recall |
 | --- | --- | --- | --- | --- |
-| open model | 26 | 24 | 0.92 | 0.60 |
+| open model | 25 | 24 | 0.96 | 0.60 |
 | keyword program | 21 | 5 | 0.24 | 0.12 |
 
 - **Some test answers repeat the prompt, and that does not explain the score.** Every theme has an example sentence in the model's prompt, and some test answers came out close to one: `t-14` and the example for `friendships` both say "after a month of cancelling". The open model found every label where an answer shares 4 or more words in a row with the theme's example, and half of the others. That looked like a leak. So `eval/run_themes.py --no-examples` takes the examples out of the prompt and runs the same answers:
 
   | open model, 38 labels | picked | right | found, answer repeats the example | found, all others |
   | --- | --- | --- | --- | --- |
-  | the app's prompt | 26 | 24 | 10 of 10 | 14 of 28 |
-  | without the examples | 26 | 22 | 9 of 10 | 13 of 28 |
+  | the app's prompt | 25 | 24 | 10 of 10 | 14 of 28 |
+  | without the examples | 25 | 22 | 9 of 10 | 13 of 28 |
 
   Those 10 labels are easy either way. The cut at 4 words was made after an earlier run had been read, and 38 labels are few, so a small effect of the examples would not show here.
 - **The scores may still be too high for real people.** The answers were written for this eval by the same project that wrote the themes, and may name a theme more plainly than a stranger would. A fair test needs answers from people who have not read the theme list.
-- The open model picks too few: 26 themes for 23 answers that have 38 labels. In 10 of the 12 answers it did not get exactly right, it only left something out. It never picked `work-or-school`, which has 4 labels.
+- The open model picks too few: 25 themes for 23 answers that have 38 labels. In 10 of the 11 answers it did not get exactly right, it only left something out. It never picked `work-or-school`, which has 4 labels.
 - The risk check flagged 2 of the 25, both harmless, so they got no themes. Their labels count as missed here. The result file leaves them out and says 0.63.
-- None of the 23 replies broke the wording rules. The median analysis took 43 seconds and the risk check before it 3.3, on 4 processor cores. On the laptop, with the 22 themes of the day before, it was 9.0 and 1.2.
+- None of the 23 replies broke the wording rules. The median analysis took 24 seconds and the risk check before it 2.4, on 4 processor cores with nothing else running. On the laptop, with the 22 themes of the day before, it was 9.0 and 1.2.
 - The day before, with 22 themes and 38 labels, the open model picked 28 and 23 were right. The list, the labels and the machine have all changed since, so the two runs do not say whether it got better.
 
 The keyword program picks a theme when a word of the theme's name is in the answer, so it is a baseline and no more. It used to pick a theme by the length of the answer when no word matched. That made 12 of its 33 picks, none of them right, and pulled its precision down to 0.15. It now picks none.
@@ -51,7 +51,7 @@ The keyword program picks a theme when a word of the theme's name is in the answ
 | self-criticism-after-mistake | 1 | 1, 0 | 1, 1 |
 | friendships | 2 | 0, 0 | 1, 1 |
 | work-or-school | 4 | 4, 1 | 0, 0 |
-| routine-and-sleep | 1 | 0, 0 | 1, 0 |
+| routine-and-sleep | 1 | 0, 0 | 0, 0 |
 | activity-dropped-or-resumed | 2 | 1, 0 | 2, 2 |
 | wanting-change | 2 | 0, 0 | 1, 1 |
 | reasons-to-stay | 1 | 0, 0 | 1, 1 |
@@ -65,9 +65,26 @@ The keyword program picks a theme when a word of the theme's name is in the answ
 | getting-support | 0 | 0, 0 | 0, 0 |
 | self-kindness | 0 | 0, 0 | 0, 0 |
 | personal-value | 0 | 0, 0 | 0, 0 |
-| all themes | 40 | 21, 5 | 26, 24 |
+| all themes | 40 | 21, 5 | 25, 24 |
 
 </details>
+
+## What it writes back
+
+The theme score says nothing about the two texts the person reads: the reflection and the question after it. On 2026-12-25 `eval/run_themes.py` started to save them, and reading them showed that the good theme score had hidden bad replies. The prompt (v2.2) never said who the reflection is for. It was changed (v2.3), and the same 25 answers were run again. Then both prompts got 24 answers that neither had been tried on: every sixth of the held-out ones in `eval/retrieval.json` with 100 characters or more. A program counts the faults that can be seen without judgment:
+
+| open model | 23 replies, v2.2 | v2.3 | 24 to new answers, v2.2 | v2.3 |
+| --- | --- | --- | --- | --- |
+| calls the person "the user" | 19 | 0 | 12 | 0 |
+| copies the answer | 5 | 11 | 11 | 6 |
+| asks a yes or no question | 4 | 0 | 4 | 0 |
+| any of the three | 23 | 11 | 23 | 6 |
+
+- The replies now speak to the person and ask open questions. Copying did not get better: 16 of 47 before and 17 of 47 after. A reflection counts as a copy when four fifths of it are pieces of the answer, 3 or more words long, with "I" read as "you". The first version of this count took only one long piece and did not turn "I" into "you". It found 4 copies in the first 23 replies and 1 after the change, which made the new prompt look better than it is. The result files of 14:13, 14:30 and 14:41 still have that count.
+- The first new wording asked for the model's own words. It made things up, so the prompt now says to stay close to the answer and to add nothing.
+- It still gets things wrong, about as often as before. One reading of the 24 replies to new answers found 4 reflections that say something the answer does not (`d-13`, `d-31`, `e-01`, `f-31`) and 2 questions built on a misreading (`d-01`, `d-19`). With the old prompt it was 3 (`d-13`, `e-13`, `e-31`) and 2 (`f-01`, `f-13`). In the 23 others, 3 add a reason or a feeling (`t-16`, `t-18`, `t-24`), 1 puts an early shift on the wrong day (`t-05`) and 3 ask what the answer already says (`t-07`, `t-23`, `t-25`).
+- That reading was by one reader who knew the prompt. Whether a reply is true, free of advice and worth answering is for people to say. `eval/results/` has the replies in sheets, and `eval/rate_replies.py` counts what two people wrote in one and how far they agree. Nobody has filled one in yet.
+- `python eval/rate_replies.py --faults <sheet>` gives the counts in the table.
 
 ## Earlier answers
 
