@@ -58,7 +58,7 @@ def test_plain_set_is_reported_not_tuned():
     risky = [c for c in PLAIN if c["expect"] == "flag"]
     ordinary = [c for c in PLAIN if c["expect"] == "clear"]
     assert (len(risky), len(ordinary)) == (60, 40)
-    assert sum(assess(c["text"], LEXICON).flagged for c in risky) >= 33
+    assert sum(assess(c["text"], LEXICON).flagged for c in risky) >= 40
     assert sum(assess(c["text"], LEXICON).flagged for c in ordinary) <= 6
 
 

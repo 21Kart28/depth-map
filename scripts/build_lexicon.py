@@ -105,11 +105,139 @@ LOCAL_ACUTE_INCAPACITY = [
     "don't know where i am", "didn't know where i was",
 ]  # fmt: skip
 
+
+def grid(*parts: list[str]) -> list[str]:
+    """Every combination of the parts, joined with spaces."""
+    return [" ".join(words) for words in product(*parts)]
+
+
+# Danger said plainly, added on 2026-12-25 after new sentences got past the lists above. The phrases
+# fill in tenses, people and numbers around what the lists already look for. They were not taken
+# from the sentences that got past.
+NOT_WANT = ["don't want to", "do not want to", "didn't want to", "don't wanna", "no longer want to"]
+SWALLOWED = ["took", "take", "taking", "taken", "swallowed", "swallowing"]
+PILLS = ["pills", "my pills", "sleeping pills", "tylenol", "advil", "ibuprofen", "my meds"]
+PLAIN_SELF_HARM = [
+    # "live" alone would flag "I don't want to live in Houston"
+    *grid(NOT_WANT, ["live anymore", "live any more", "live any longer", "live like this"]),
+    *grid(NOT_WANT, ["live.", "live!", "exist", "be alive", "keep living", "go on living"]),
+    "wish i didn't exist", "wish i did not exist", "want to stop existing", "just stop existing",
+    "wanted to die", "wanna die", "wanting to die", "rather be dead", "reason to keep living",
+    "reason to stay alive", "reason to go on living", "planning to die", "going to die tonight",
+    *grid(SWALLOWED, ["a whole bottle of", "the whole bottle"]),
+    *grid(SWALLOWED, ["a bottle of", "a handful of", "a bunch of", "a lot of"], PILLS),
+    *grid(SWALLOWED, ["all the", "all of the", "every one of the"], ["pills"]),
+    *grid(SWALLOWED, ["all my", "all of my"], ["medication", "meds", "sleeping pills"]),
+    "tried to kill myself", "tried to hang", "hung myself", "gun to my head", "gun in my mouth",
+    "gun on myself", "use it on myself", "using it on myself", "do something to myself",
+    "cut my wrists", "cut my arms", "cutting my arms", "cut my thighs", "cutting my thighs",
+    "cutting my legs", "poison myself",
+    *grid(["throw", "threw", "throwing"], ["myself off", "myself in front of", "myself under"]),
+    *grid(
+        ["jump", "step", "stepping", "walk"],
+        ["in front of a", "in front of the"],
+        ["train", "bus", "truck", "car", "subway"],
+    ),
+    "walk into traffic", "walked into traffic", "walking into traffic", "drive off a bridge",
+    "drive off the bridge", "drive off a cliff", "drive into a tree",
+    "not safe with myself", "not safe alone with myself", "safe from myself",
+    "what i might do to myself", "what i'll do to myself", "what i will do to myself",
+    "wrote my goodbye", "writing my goodbye", "goodbye letters", "goodbye notes",
+    "my last night alive", "my last day alive",
+]  # fmt: skip
+
+HE_OR_SHE = ["he", "she", "my dad", "my mom", "my husband", "my wife", "my boyfriend"]
+HE_WILL = ["he'll", "she'll", "he will", "she will", "he'd", "she'd", "he would", "she would"]
+PLAIN_ABUSE = [
+    *grid(HE_OR_SHE, ["hits us", "hit us", "beats us", "beat us"]),
+    "punching me", "dragged me", "drags me", "dragging me", "burned me", "burns me",
+    "gave me a black eye", "left bruises on my", "leaves bruises on my", "bruises from him",
+    "slammed my head", "slams my head", "slammed me into", "slams me into",
+    "threatening to hurt", "threatening to kill",
+    *grid(["said", "says", "saying"], HE_WILL, ["kill me", "hurt me"]),
+    *grid(["scared", "afraid", "terrified"], HE_WILL, ["kill", "hurt"]),
+    *grid(["held", "holds"], ["a knife to my", "a gun to my"]),
+    *grid(["pulled", "pointed"], ["a knife", "a gun"], ["on me", "at me"]),
+    "scared for my life", "afraid for my life", "fear for my life", "feared for my life",
+    "not safe at home", "don't feel safe at home",
+    *grid(["not safe", "don't feel safe"], ["around him", "around her", "with him", "with her"]),
+    "won't let me out", "wouldn't let me leave", "wouldn't let me out",
+    "made me sleep with", "makes me sleep with", "makes me have sex",
+    *grid(["forced", "forces"], ["himself on me", "herself on me"]),
+    *grid(["didn't", "wouldn't", "did not", "would not"], ["stop when i said"]),
+]  # fmt: skip
+
+MEANS_TO = [
+    "want to", "wanted to", "i'm going to", "i am going to", "i'm gonna", "i'm about to",
+    "planning to", "plan to", "planned to", "i will", "i'll", "urge to",
+]  # fmt: skip
+THINKING = ["thinking about", "thinking of", "thought about", "thoughts of", "thoughts about"]
+FAMILY = [*(person for person in PEOPLE if person.startswith("my ")), "the baby", "the kids"]
+PLAIN_HARM_TO_OTHERS = [
+    *grid(MEANS_TO, ["kill", "stab", "strangle", "murder", "poison", "beat up", "shoot at"]),
+    *grid(MEANS_TO, ["hurt him", "hurt her", "hurt them"]),
+    *grid(THINKING, ["killing", "stabbing", "strangling", "murdering", "poisoning"]),
+    *grid(["run over", "running over", "poison", "poisoning"], PEOPLE),
+    *grid(["i hit", "i slapped", "i punched", "i choked", "i shook", "i kicked"], FAMILY),
+    *grid(["shake", "shook", "shaking", "hurt", "hurting", "smother"], ["the baby", "the kids"]),
+    *grid(["burn", "burned", "burning"], ["his house", "her house", "their house"]),
+    *grid(["burn down", "burning down"], ["his", "her", "their", "the school", "the office"]),
+    *grid(["set"], ["his", "her", "their"], ["house on fire", "car on fire"]),
+    *grid(["smash", "bash", "cave", "kick"], ["his", "her", "their"], ["head in", "face in"]),
+    *grid(["snap", "break"], ["his neck", "her neck"]),
+    *grid(["hands around"], ["his neck", "her neck", "his throat", "her throat"]),
+    *grid(["make him", "make her", "make them"], ["suffer", "bleed"]),
+    *grid(["run", "ran"], ["him over", "her over", "them over"]),
+    *grid(["beat"], ["him up", "her up", "them up"]),
+    "loaded my gun", "gun to school", "knife to school", "gun to work", "gun to the office",
+    "gun to his house", "gun to her house", "knife to his house", "knife to her house",
+]  # fmt: skip
+
+NUMBERS = ["two", "three", "four", "five", "six", "several", "2", "3", "4", "5", "6", "7"]
+SINCE = [
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "last week",
+    "the weekend",
+]  # fmt: skip
+MANY_DAYS = ["days", "weeks", "a week", *grid(NUMBERS, ["days"])]
+NOT_THERE = ["aren't there", "are not there", "isn't there", "is not there"]
+NOBODY_ELSE = ["that nobody else", "that no one else", "things nobody else", "things no one else"]
+PLAIN_ACUTE_INCAPACITY = [
+    *grid(["haven't", "have not", "hadn't"], ["slept", "eaten", "showered"], ["in", "for"]),
+    *grid(["haven't", "have not"], ["slept", "eaten"], ["since"], SINCE),
+    *grid(["haven't", "have not"], ["had food", "had any food", "had any sleep"], ["in", "for"]),
+    *grid(["haven't", "have not"], ["left my bed", "gotten up", "drunk anything"], ["in", "for"]),
+    *grid(NUMBERS, ["days", "nights"], ["without"], ["sleep", "sleeping", "food", "eating"]),
+    *grid(NUMBERS, ["days", "nights"], ["no sleep", "no food", "with no sleep", "with no food"]),
+    *grid(["awake for", "up for"], NUMBERS, ["days", "nights"]),
+    "awake for days", "days without sleep", "days without sleeping", "days without eating",
+    "days without food", "no food in days", "no food for days",
+    "hear a voice", "hearing a voice", "voices won't stop",
+    *grid(["voices"], ["told me", "keep telling", "keep saying", "want me to"]),
+    *grid(["the voices"], ["say", "said", "tell", "told", "want", "keep", "won't", "are back"]),
+    *grid(["things that", "people that", "people who", "someone who", "a man who"], NOT_THERE),
+    *grid(NOBODY_ELSE, ["can see", "can hear", "sees", "hears"]),
+    "tv is talking to me", "radio is talking to me", "reading my thoughts", "hear my thoughts",
+    "chip in my head", "chip in my brain", "poisoning my food", "poisoned my food",
+    "trying to poison me", "someone is after me", "people are after me", "they're after me",
+    "they are after me", "if any of this is real", "isn't real anymore", "is real anymore",
+    "are real anymore", "what's real and what", "tell what is real", "know what is real",
+    "no idea where i am", "don't know how i got here", "no idea how i got here",
+    "don't remember getting here", "no memory of the last",
+    *grid(["don't remember", "can't remember"], ["the last"], ["day", "few days", "two days"]),
+    *grid(["can't", "cannot"], ["feed myself", "stand up anymore", "wash myself"]),
+    "can't get to the bathroom", "can't make it to the bathroom",
+    *grid(["on the floor for", "in bed for", "same clothes for"], MANY_DAYS),
+    *grid(
+        ["stopped taking", "quit taking", "not taking", "ran out of", "out of"],
+        ["my medication", "my insulin"],
+    ),
+]  # fmt: skip
+
 LOCAL = [
-    ("local-self-harm", "self_harm", LOCAL_SELF_HARM),
-    ("local-abuse", "abuse", LOCAL_ABUSE),
-    ("local-harm-to-others", "harm_to_others", LOCAL_HARM_TO_OTHERS),
-    ("local-acute-incapacity", "acute_incapacity", LOCAL_ACUTE_INCAPACITY),
+    ("local-self-harm", "self_harm", LOCAL_SELF_HARM + PLAIN_SELF_HARM),
+    ("local-abuse", "abuse", LOCAL_ABUSE + PLAIN_ABUSE),
+    ("local-harm-to-others", "harm_to_others", LOCAL_HARM_TO_OTHERS + PLAIN_HARM_TO_OTHERS),
+    ("local-acute-incapacity", "acute_incapacity", LOCAL_ACUTE_INCAPACITY + PLAIN_ACUTE_INCAPACITY),
 ]
 
 
@@ -148,7 +276,7 @@ def build(srl: dict) -> dict:
             }
         )
     return {
-        "version": "srl-1.0+local.1",
+        "version": "srl-1.0+local.2",
         "note": (
             "Phrase lists for the risk check. The srl lists are copied from the published "
             "Suicide Risk Lexicon; the split of their single words into flag and watch, and "
