@@ -124,7 +124,11 @@ jobs:
           awk '{ sum += $1 } END { printf "spent $%.4f by the prices in trace.py\n", sum }' eval/spent.txt | tee -a "$LOG"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          git add eval/results
+          # only the new files, on a branch without the code: GitHub refuses a push that has a
+          # workflow file no other branch has, and the paid results would be lost with it
+          git ls-files --others --exclude-standard eval/results > /tmp/new
+          git checkout -q --orphan "$BRANCH"
+          git rm -rq --cached .
+          git add --pathspec-from-file=/tmp/new
           git commit -m "eval results of run $GITHUB_RUN_NUMBER, $DEPTHMAP_MODEL"
           git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$BRANCH"
