@@ -103,11 +103,11 @@ def main() -> None:
             "client_id": f"{run}-{case['id']}",
         }
         reply = client.post("/entries", json=body).json()
-        # the app answers a stop at the cap with a 502, as if this one answer had failed
-        if reply.get("detail", "").startswith(AT_THE_CAP):
-            raise SystemExit(reply["detail"])
         if "analysis" not in reply:
             why = f"{reply['error']}: {reply['detail']}" if "error" in reply else "flagged as risk"
+            # the app answers a stop at the cap with a 502, as if this one answer had failed
+            if AT_THE_CAP in why:
+                raise SystemExit(reply["detail"])
             not_scored.append(f"- {case['id']}: {why}")
             continue
         labeled, picked = set(case["themes"]), set(reply["analysis"]["themes"])
