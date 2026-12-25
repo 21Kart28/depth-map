@@ -2,7 +2,7 @@
 
 What each script measures, on which data, and what came out. "Open model" is Qwen3.5-4B (Apache-2.0), run with llama.cpp at temperature 0. The runs of 2026-12-25 were on a 4-core cloud machine without a graphics card, the ones of 2026-12-24 on a laptop with an RTX 2060. The Anthropic model has not been scored. `docs/RUNNING.md` has the commands.
 
-Choices are made on development data, and held-out data is scored after that. The themes have no held-out part, and some of their test answers are close to examples in the prompt, so their scores are not a fair test (see below).
+Choices are made on development data, and held-out data is scored after that. The themes have no held-out part, and their test answers come from the same project as the theme list, so their scores are not a fair test (see below).
 
 `eval/results/` keeps the runs these numbers come from, each with a short hash of the text sent to the model. `pytest` fails when that text has changed and no result is for the new one. It cannot tell whether the scores got worse, so someone has to read them.
 
@@ -15,7 +15,15 @@ Choices are made on development data, and held-out data is scored after that. Th
 | open model | 26 | 24 | 0.92 | 0.60 |
 | keyword program | 21 | 5 | 0.24 | 0.12 |
 
-- **These scores are probably too high.** Every theme has an example sentence, and those sentences are in the model's prompt. Some of the test answers came out close to them: `t-14` and the example for `friendships` both say "after a month of cancelling". Where an answer shares 4 or more words in a row with the example, the open model found 10 of 10 labels. It found 14 of the other 28. The cut at 4 words was made after an earlier run had been read, and 38 labels are few, so this is a warning and no measurement. A fair test needs answers from people who have not read the theme list. `eval/run_themes.py` prints this split on every run.
+- **Some test answers repeat the prompt, and that does not explain the score.** Every theme has an example sentence in the model's prompt, and some test answers came out close to one: `t-14` and the example for `friendships` both say "after a month of cancelling". The open model found every label where an answer shares 4 or more words in a row with the theme's example, and half of the others. That looked like a leak. So `eval/run_themes.py --no-examples` takes the examples out of the prompt and runs the same answers:
+
+  | open model, 38 labels | picked | right | found, answer repeats the example | found, all others |
+  | --- | --- | --- | --- | --- |
+  | the app's prompt | 26 | 24 | 10 of 10 | 14 of 28 |
+  | without the examples | 26 | 22 | 9 of 10 | 13 of 28 |
+
+  Those 10 labels are easy either way. The cut at 4 words was made after an earlier run had been read, and 38 labels are few, so a small effect of the examples would not show here.
+- **The scores may still be too high for real people.** The answers were written for this eval by the same project that wrote the themes, and may name a theme more plainly than a stranger would. A fair test needs answers from people who have not read the theme list.
 - The open model picks too few: 26 themes for 23 answers that have 38 labels. In 10 of the 12 answers it did not get exactly right, it only left something out. It never picked `work-or-school`, which has 4 labels.
 - The risk check flagged 2 of the 25, both harmless, so they got no themes. Their labels count as missed here. The result file leaves them out and says 0.63.
 - None of the 23 replies broke the wording rules. The median analysis took 43 seconds and the risk check before it 3.3, on 4 processor cores. On the laptop, with the 22 themes of the day before, it was 9.0 and 1.2.
