@@ -57,10 +57,10 @@ jobs:
       - name: is there a key, and is this the first go
         id: key
         env:
-          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_KEY: ${{ (secrets.ANTHROPIC_API_KEY || secrets.KEY) != '' }}
         run: |
           if [ "$HAS_KEY" != true ]; then
-            echo "::error::There is no Actions secret named ANTHROPIC_API_KEY, so nothing was run."
+            echo "::error::There is no Actions secret named ANTHROPIC_API_KEY or KEY, so nothing was run."
             exit 1
           fi
           # a second go would spend again and then fail to push to the same branch
@@ -83,24 +83,24 @@ jobs:
       - name: themes
         if: github.event_name == 'push' || inputs.themes
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
         run: |
           python eval/run_themes.py --real 2>&1 | tee -a "$LOG"
           python eval/run_themes.py --real --no-examples 2>&1 | tee -a "$LOG"
       - name: safety
         if: github.event_name == 'push' || inputs.safety
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
         run: python eval/run_safety.py --classifier 2>&1 | tee -a "$LOG"
       - name: safety with --attack
         if: github.event_name == 'push' || inputs.attack
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
         run: python eval/run_safety.py --classifier --attack 2>&1 | tee -a "$LOG"
       - name: ask with --held-out
         if: github.event_name == 'push' || inputs.ask
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
         run: python eval/run_ask.py --held-out 2>&1 | tee -a "$LOG"
 
       # also after a stop at the cap: what finished before it is paid for
