@@ -1,10 +1,13 @@
 import logging
 import secrets
+import sqlite3
+import traceback
 from contextlib import contextmanager
 from http import HTTPStatus
 from threading import BoundedSemaphore
 from typing import Annotated
 
+import psycopg
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -101,19 +104,35 @@ def create_app(
         title="Depth Map API", version=__version__, description=DESCRIPTION, docs_url=None
     )
     add_docs_page(app)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        # the length limits in the models are checked only once the whole body is in memory
+        if int(request.headers.get("content-length", 0)) > MAX_BODY_BYTES:
+            return error_response(413, "content_too_large", "the request is too large")
+        try:
+            return await call_next(request)
+        except Exception as error:
+            # caught here and not in an exception handler, after which uvicorn would log the
+            # exception's text. That can hold what someone wrote, so only its type and place are
+            # logged; a database that cannot be reached says why, and quotes no row
+            down = isinstance(error, psycopg.OperationalError | sqlite3.OperationalError)
+            logger.error(
+                "unhandled %s %s\n%s",
+                type(error).__name__,
+                error if down else "",
+                "".join(traceback.format_tb(error.__traceback__)),
+            )
+            return error_response(500, "internal_error", "internal error")
+
+    # added last, which puts it around the rest: a browser hides a reply without these headers
+    # from the page
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[origin.strip() for origin in settings.cors_origins.split(",")],
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
-
-    @app.middleware("http")
-    async def refuse_large_bodies(request: Request, call_next):
-        # the length limits in the models are checked only once the whole body is in memory
-        if int(request.headers.get("content-length", 0)) > MAX_BODY_BYTES:
-            return error_response(413, "content_too_large", "the request is too large")
-        return await call_next(request)
 
     @contextmanager
     def place(request: Request, text: str):
@@ -184,12 +203,6 @@ def create_app(
     async def old_schema(request: Request, error: OldSchemaError):
         logger.error("%s", error)
         return error_response(500, "old_schema", str(error))
-
-    @app.exception_handler(Exception)
-    async def internal_error(request: Request, error: Exception):
-        # the exception's own text can hold anything, so it goes to the log and not the body
-        logger.error("unhandled error", exc_info=error)
-        return error_response(500, "internal_error", "internal error")
 
     # the routes are plain def, not async def, so FastAPI runs them in one of 40 worker threads
     # and a blocking model call does not hold up the others. /health waits for nothing, so it

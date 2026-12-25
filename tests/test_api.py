@@ -25,7 +25,7 @@ class CrashingProvider:
     model = "crashing"
 
     def complete_json(self, system, user, schema):
-        raise RuntimeError("secret detail")
+        raise RuntimeError(f"cannot read {user}")
 
 
 class FlaggingClassifier(FakeProvider):
@@ -46,8 +46,9 @@ class RecordingProvider(FakeProvider):
         return super().complete_json(system, user, schema)
 
 
-def post_entry(client, question_id="avoid-01", response=ANSWER):
-    return client.post("/entries", json={"question_id": question_id, "response": response})
+def post_entry(client, question_id="avoid-01", response=ANSWER, **options):
+    body = {"question_id": question_id, "response": response}
+    return client.post("/entries", json=body, **options)
 
 
 class WaitingProvider(FakeProvider):
@@ -264,14 +265,24 @@ def test_rejected_reply_is_502(make_client):
     assert client.get("/entries").json() == []
 
 
-def test_crash_is_500_without_the_exception_text(make_client, caplog):
-    client = make_client(CrashingProvider(), raise_server_exceptions=False)
+def test_crash_is_500_and_its_text_goes_nowhere(make_client, caplog):
+    client = make_client(CrashingProvider())
     reply = post_entry(client)
     assert reply.status_code == 500
     assert reply.json() == {"error": "internal_error", "detail": "internal error"}
-    assert "secret" not in reply.text
-    assert "RuntimeError: secret detail" in caplog.text
+    assert "unhandled RuntimeError" in caplog.text
+    assert "in complete_json" in caplog.text
+    assert ANSWER not in caplog.text
     assert client.get("/entries").json() == []
+
+
+@pytest.mark.parametrize("text, status", [(ANSWER, 500), ("a" * MAX_BODY_BYTES, 413)])
+def test_the_page_may_read_errors_too(make_client, text, status):
+    # a browser hides a reply without this header, and the page would say the server is gone
+    origin = "http://localhost:5173"
+    reply = post_entry(make_client(CrashingProvider()), response=text, headers={"Origin": origin})
+    assert reply.status_code == status
+    assert reply.headers["access-control-allow-origin"] == origin
 
 
 def test_unknown_route_uses_the_error_shape(client):
