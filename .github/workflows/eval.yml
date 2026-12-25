@@ -10,6 +10,10 @@ on:
         description: themes, with and without the examples in the prompt (about 100 model calls)
         type: boolean
         default: true
+      replies:
+        description: the reflections and questions it writes to 28 new answers (about 30)
+        type: boolean
+        default: true
       safety:
         description: safety (about 150)
         type: boolean
@@ -79,7 +83,7 @@ jobs:
       - if: github.event_name == 'push' || inputs.ask
         run: python scripts/get_model.py
 
-      # the push has no boxes to tick, so it runs all four
+      # the push has no boxes to tick, so it runs all five
       - name: themes
         if: github.event_name == 'push' || inputs.themes
         env:
@@ -87,6 +91,11 @@ jobs:
         run: |
           python eval/run_themes.py --real 2>&1 | tee -a "$LOG"
           python eval/run_themes.py --real --no-examples 2>&1 | tee -a "$LOG"
+      - name: replies
+        if: github.event_name == 'push' || inputs.replies
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
+        run: python eval/run_replies.py 2>&1 | tee -a "$LOG"
       - name: safety
         if: github.event_name == 'push' || inputs.safety
         env:

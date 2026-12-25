@@ -154,6 +154,8 @@ def count_faults(replies: list[tuple[str, str, str, str]]) -> list[str]:
     lines = [f"- {fault}: {sum(fault in f for f in found)} of {len(replies)}" for fault in FAULTS]
     lines.append(f"- any of them: {sum(map(bool, found))} of {len(replies)}")
     lengths = [len(back.split()) / len(answer.split()) for _, answer, back, _ in replies]
+    if not lengths:
+        return lines
     lines.append(f"- words in the reflection for 100 in the answer: {100 * median(lengths):.0f}")
     return lines
 

@@ -40,19 +40,22 @@ def answers() -> list[tuple[str, str]]:
 def main() -> None:
     logging.disable(logging.INFO)
     settings = real_settings()
-    provider = TracedProvider(real_provider(settings), "replies")
+    provider, calls = real_provider(settings), []
     codebook, rules = load_codebook(), load_rules()
     replies, failed = [], []
     for name, answer in answers():
+        traced = TracedProvider(provider, name)
         try:
-            written = analyze(QUESTION, answer, provider, codebook, rules)
+            written = analyze(QUESTION, answer, traced, codebook, rules)
         except NO_REPLY as error:
             failed.append(f"- {name}: {error}")
             continue
+        finally:
+            calls += traced.calls
         replies.append((name, answer, written.reflection, written.follow_up_question))
     lines = [f"## What it writes back: {len(replies)} replies", "", *count_faults(replies)]
     lines += ["", "No reply that passed the rules:", *(failed or ["none"])]
-    text = "\n".join([*lines, "", *call_table(summarize(provider.calls))])
+    text = "\n".join([*lines, "", *call_table(summarize(calls))])
     print(text)
     path = save("new-replies", settings.model, prompt_label("analysis"), text)
     save_replies(path.with_suffix(".csv"), replies)

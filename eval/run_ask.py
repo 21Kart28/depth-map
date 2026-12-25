@@ -2,6 +2,7 @@
 
     python eval/run_ask.py              the development people, for choosing
     python eval/run_ask.py --held-out   the held-out people instead, with what was chosen
+    ... --only "everything"             one way instead of all four, for a model that costs more
 
 Needs a real model (docs/RUNNING.md shows how to run one on this machine) and the model for lookup
 by meaning (scripts/get_model.py). Four ways are compared, all with the same model:
@@ -99,7 +100,9 @@ def interval(values: list[float]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--held-out", action="store_true")
-    split = "held_out" if parser.parse_args().held_out else "dev"
+    parser.add_argument("--only", choices=METHODS)
+    args = parser.parse_args()
+    split = "held_out" if args.held_out else "dev"
     settings, rules = real_settings(), load_rules()
     provider = real_provider(settings)
     embedder = get_embedding_provider(Settings(_env_file=None, embedding_provider="local"))
@@ -129,7 +132,7 @@ def main() -> None:
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     calls, wrong = {}, []
-    for method in METHODS:
+    for method in [args.only] if args.only else METHODS:
         calls[method], right, scores = [], defaultdict(list), []
         for item in questions:
             labeled = set(item["answers"])
