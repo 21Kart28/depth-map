@@ -37,7 +37,7 @@ npm run dev        # http://localhost:5173
 npm test
 ```
 
-It calls the API at `VITE_API_URL`, `http://localhost:8000` unless `web/.env.local` says otherwise. Each browser keeps a random `client_id` in local storage, so it sees only its own entries.
+It calls the API at `VITE_API_URL`, `http://localhost:8000` unless `web/.env.local` says otherwise. The first answer someone sends makes a guest, and the browser keeps that guest's secret token in local storage. Opening the page stores nothing. A guest can become an account with a name and a password, and "Your data" at the bottom of the page downloads or deletes what is stored.
 
 It asks one question at a time until you type `q`, each one after a framing sentence. Entries are saved in `depthmap.db`, a SQLite file in the folder you run it from (`DEPTHMAP_DB_PATH` moves it), so they are still there the next time you start it. The next question is the one you've answered least among those the rules allow: never two `disclosure` questions in a row, never two from the same domain in a row, and none marked `clinician_gated`. Ties go to whichever comes first in `src/depthmap/data/questions.v2.json`. Pass `--question-id well-01` (or any other id in that file) to start with a different question.
 
