@@ -24,7 +24,6 @@ RESULTS = Path(__file__).with_name("results")
 # the dollars of each call, one per line. A file, because the evals are separate programs that
 # share one cap
 SPENT = Path(__file__).with_name("spent.txt")
-AT_THE_CAP = "stopped at the dollar cap"
 
 
 class CapReached(ProviderError):
@@ -44,14 +43,17 @@ class CappedProvider:
         self.model = provider.model
         self._provider = provider
         self._cap = cap
+        self.stop: CapReached | None = None
 
     def complete_json(self, system: str, user: str, schema) -> Reply:
         spent = sum(map(float, SPENT.read_text().split())) if SPENT.exists() else 0.0
         if spent >= self._cap:
-            raise CapReached(
-                f"{AT_THE_CAP}: ${spent:.4f} spent, cap ${self._cap:.2f}. "
+            # kept too, because the API answers any failed call with the same short sentence
+            self.stop = CapReached(
+                f"stopped at the dollar cap: ${spent:.4f} spent, cap ${self._cap:.2f}. "
                 "This eval did not finish, so it saved no result file."
             )
+            raise self.stop
         try:
             reply = self._provider.complete_json(system, user, schema)
         except ProviderError as error:
