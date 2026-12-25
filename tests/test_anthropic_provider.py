@@ -87,6 +87,16 @@ def test_connection_error_is_wrapped():
     assert isinstance(raised.value.__cause__, anthropic.APIConnectionError)
 
 
+def test_a_debug_log_leaves_the_answer_out(monkeypatch, caplog):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
+    caplog.set_level("DEBUG")
+    with pytest.raises(ProviderError):
+        AnthropicProvider("test-model", api_key="test-key").complete_json(
+            "s", "the user text", AnalysisOutput
+        )
+    assert "the user text" not in caplog.text
+
+
 def test_a_failed_call_is_not_sent_again(monkeypatch):
     # DEPLOY.md promises at most 4 calls for one answer, and the SDK repeats failed ones unless
     # it is told not to
