@@ -158,7 +158,7 @@ test("a failed analysis is explained and the answer stays in the box", async () 
 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toMatch(/your answer was not saved/);
-  expect(alert.nextElementSibling?.textContent).toMatch(/call 911 .* text 988/);
+  expect(alert.textContent).toMatch(/call 911 .* text 988/);
   expect(screen.getByDisplayValue("Something happened.")).toBeTruthy();
 });
 

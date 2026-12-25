@@ -1030,9 +1030,14 @@ summary:hover {
   margin-block: 1rem;
 }
 
-.ask [role="alert"] {
+.ask p[role="alert"],
+.ask .error {
   font-weight: 500;
   color: var(--alert);
+}
+
+.ask .error {
+  margin-bottom: 0.5rem;
 }
 
 .notice {

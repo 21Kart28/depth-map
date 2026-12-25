@@ -270,17 +270,18 @@ export function App() {
             </>
           )}
           {busy && <Waiting />}
-          {error && (
-            // on a small phone the notice with the same words is below the edge of the screen
-            <div ref={failed}>
-              <p role="alert">{error}</p>
-              {!help && <p>{IN_DANGER}</p>}
+          {(error || (help && !reply)) && (
+            // one block, so a screen reader says all of it and a small phone scrolls to all of it
+            <div ref={failed} role="alert">
+              {error && <p className="error">{error}</p>}
+              {help && !reply ? (
+                <section aria-label="Help right now" className="panel">
+                  <CrisisLines help={help} />
+                </section>
+              ) : (
+                <p>{IN_DANGER}</p>
+              )}
             </div>
-          )}
-          {help && !reply && (
-            <section aria-label="Help right now" className="panel">
-              <CrisisLines help={help} />
-            </section>
           )}
           {error && !question && (
             <button type="button" onClick={nextQuestion}>

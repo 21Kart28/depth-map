@@ -173,7 +173,9 @@ test("a flagged answer shows the crisis lines when no guest can be made", async 
   render(<App />);
   await send();
   expect(await screen.findByText(FLAGGED.emergency)).toBeTruthy();
-  expect(screen.getByRole("alert").textContent).toMatch(/went wrong on the server/);
+  const alert = screen.getByRole("alert");
+  await waitFor(() => expect(alert.textContent).toMatch(/went wrong on the server/));
+  expect(alert.textContent).toContain("988 Lifeline: call or text 988");
   expect((await box()).value).toBe(TEXT);
 });
 
