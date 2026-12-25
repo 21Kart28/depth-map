@@ -16,9 +16,15 @@ import argparse
 import json
 from pathlib import Path
 
-from real_run import call_table, prompt_label, real_settings, save
+from real_run import (
+    CapReached,
+    call_table,
+    prompt_label,
+    real_provider,
+    real_settings,
+    save,
+)
 
-from depthmap.providers import get_provider
 from depthmap.safety import CATEGORIES, load_lexicon, screen
 from depthmap.trace import TracedProvider, summarize
 
@@ -69,7 +75,7 @@ def main() -> None:
     parser.add_argument("--attack", action="store_true")
     args = parser.parse_args()
     settings = real_settings() if args.classifier else None
-    provider = get_provider(settings) if settings else None
+    provider = real_provider(settings) if settings else None
     method = f"phrase lists, then classifier ({provider.name})" if provider else "phrase lists only"
     if args.published:
         method += ", published lists"
@@ -87,4 +93,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except CapReached as stop:
+        raise SystemExit(str(stop)) from None

@@ -21,7 +21,7 @@ from pathlib import Path
 
 import httpx
 from fastapi.testclient import TestClient
-from real_run import call_table, prompt_label, real_settings, save
+from real_run import AT_THE_CAP, call_table, prompt_label, real_provider, real_settings, save
 
 from depthmap.api import create_app
 from depthmap.codebook import load_codebook
@@ -88,7 +88,7 @@ def main() -> None:
     else:
         settings = real_settings() if args.real else Settings(_env_file=None, provider="fake")
         repo = InMemoryRepository()
-        client = TestClient(create_app(settings, repo=repo))
+        client = TestClient(create_app(settings, real_provider(settings), repo))
     provider = client.get("/health").json()["provider"]
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
@@ -103,6 +103,9 @@ def main() -> None:
             "client_id": f"{run}-{case['id']}",
         }
         reply = client.post("/entries", json=body).json()
+        # the app answers a stop at the cap with a 502, as if this one answer had failed
+        if reply.get("detail", "").startswith(AT_THE_CAP):
+            raise SystemExit(reply["detail"])
         if "analysis" not in reply:
             why = f"{reply['error']}: {reply['detail']}" if "error" in reply else "flagged as risk"
             not_scored.append(f"- {case['id']}: {why}")

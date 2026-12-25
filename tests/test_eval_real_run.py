@@ -1,5 +1,9 @@
 import pytest
 import real_run
+import run_safety
+import run_themes
+
+from depthmap.providers import FakeProvider, ProviderRefusal
 
 
 def test_run_without_a_key_stops(monkeypatch, tmp_path):
@@ -27,3 +31,70 @@ def test_the_label_changes_with_the_text_around_the_answer(monkeypatch):
     before = real_run.prompt_label("ask")
     monkeypatch.setattr(real_run, "build_ask_prompt", lambda question, entries: question)
     assert real_run.prompt_label("ask") != before
+
+
+class Model:
+    """Answers like the keyword program, and says each reply cost a tenth of a dollar."""
+
+    name = "anthropic"
+    model = "claude-haiku-5-5"
+
+    def __init__(self):
+        self.calls = 0
+
+    def complete_json(self, system, user, schema):
+        self.calls += 1
+        return FakeProvider().complete_json(system, user, schema)._replace(output_tokens=200_000)
+
+
+@pytest.fixture
+def model(monkeypatch, tmp_path):
+    model = Model()
+    monkeypatch.setattr(real_run, "get_provider", lambda settings: model)
+    monkeypatch.setattr(real_run, "SPENT", tmp_path / "spent.txt")
+    monkeypatch.setattr(real_run, "RESULTS", tmp_path / "results")
+    monkeypatch.setenv("DEPTHMAP_PROVIDER", "anthropic")
+    monkeypatch.setenv("EVAL_MAX_DOLLARS", "0.3")
+    return model
+
+
+def test_themes_stop_at_the_cap_and_save_nothing(model, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["run_themes.py", "--real"])
+    with pytest.raises(SystemExit, match=r"dollar cap: \$0.3000 spent, cap \$0.30"):
+        run_themes.main()
+    assert model.calls == 3
+    assert not real_run.RESULTS.exists()
+
+
+def test_the_next_eval_starts_from_what_the_last_one_spent(model, monkeypatch):
+    real_run.SPENT.write_text("0.25\n")
+    monkeypatch.setattr("sys.argv", ["run_safety.py", "--classifier"])
+    with pytest.raises(real_run.CapReached, match="0.3500 spent"):
+        run_safety.main()
+    assert model.calls == 1
+    assert not real_run.RESULTS.exists()
+
+
+def test_a_refused_call_counts_towards_the_cap(model, monkeypatch):
+    def refuse(system, user, schema):
+        raise ProviderRefusal(0, 600_000)
+
+    monkeypatch.setattr(model, "complete_json", refuse)
+    capped = real_run.real_provider(None)
+    with pytest.raises(ProviderRefusal):
+        capped.complete_json("", "", None)
+    with pytest.raises(real_run.CapReached):
+        capped.complete_json("", "", None)
+
+
+@pytest.mark.parametrize("cap", ["0", "-1", "nan", "200"])
+def test_a_cap_that_would_not_hold_is_refused(model, monkeypatch, cap):
+    monkeypatch.setenv("EVAL_MAX_DOLLARS", cap)
+    with pytest.raises(SystemExit, match="at most 20"):
+        real_run.real_provider(None)
+
+
+def test_no_cap_without_a_price(model, monkeypatch):
+    monkeypatch.setattr(model, "model", "some-new-model", raising=False)
+    with pytest.raises(SystemExit, match="no price for some-new-model"):
+        real_run.real_provider(None)

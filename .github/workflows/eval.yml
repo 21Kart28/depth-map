@@ -1,0 +1,119 @@
+# Scores the real Anthropic model on the made-up cases, and costs money. It starts only when
+# someone with write access presses "Run workflow" or pushes to a branch named run-eval. A pull
+# request never starts it, and a fork has none of this repo's secrets.
+name: eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      themes:
+        description: themes (about 50 model calls)
+        type: boolean
+        default: true
+      safety:
+        description: safety (about 90)
+        type: boolean
+        default: true
+      attack:
+        description: safety with --attack (about 90)
+        type: boolean
+        default: true
+      ask:
+        description: ask with --held-out (about 350)
+        type: boolean
+        default: true
+      model:
+        type: choice
+        default: claude-haiku-5-5
+        options: [claude-haiku-5-5, claude-sonnet-5-6, claude-opus-5-6]
+      dollars:
+        description: stop once this many dollars are spent, at most 20
+        type: number
+        default: 2
+  push:
+    branches: [run-eval]
+
+permissions:
+  contents: write
+
+# two runs at once would each have a cap of their own
+concurrency: eval
+
+defaults:
+  run:
+    # with this written out, a failed eval is not hidden by the tee after it
+    shell: bash
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      DEPTHMAP_PROVIDER: anthropic
+      DEPTHMAP_MODEL: ${{ inputs.model || 'claude-haiku-5-5' }}
+      EVAL_MAX_DOLLARS: ${{ github.event_name == 'push' && '2' || inputs.dollars }}
+      LOG: eval/results/log-${{ github.run_number }}.txt
+    steps:
+      - name: is there a key, and is this the first go
+        id: key
+        env:
+          HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::error::There is no Actions secret named ANTHROPIC_API_KEY, so nothing was run."
+            exit 1
+          fi
+          # a second go would spend again and then fail to push to the same branch
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            echo "::error::Start a new run instead of running this one again."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          # the token that may push stays out of reach of the code below until the last step
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[local]"
+      - if: github.event_name == 'push' || inputs.ask
+        run: python scripts/get_model.py
+
+      # the push has no boxes to tick, so it runs all four
+      - name: themes
+        if: github.event_name == 'push' || inputs.themes
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python eval/run_themes.py --real 2>&1 | tee -a "$LOG"
+      - name: safety
+        if: github.event_name == 'push' || inputs.safety
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python eval/run_safety.py --classifier 2>&1 | tee -a "$LOG"
+      - name: safety with --attack
+        if: github.event_name == 'push' || inputs.attack
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python eval/run_safety.py --classifier --attack 2>&1 | tee -a "$LOG"
+      - name: ask with --held-out
+        if: github.event_name == 'push' || inputs.ask
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python eval/run_ask.py --held-out 2>&1 | tee -a "$LOG"
+
+      # also after a stop at the cap: what finished before it is paid for
+      - name: commit the results to a branch of their own
+        if: always() && steps.key.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: eval-results-${{ github.run_number }}
+        run: |
+          [ -f "$LOG" ] || exit 0
+          touch eval/spent.txt
+          awk '{ sum += $1 } END { printf "spent $%.4f by the prices in trace.py\n", sum }' eval/spent.txt | tee -a "$LOG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add eval/results
+          git commit -m "eval results of run $GITHUB_RUN_NUMBER, $DEPTHMAP_MODEL"
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$BRANCH"

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 from ask_steps import ask_in_steps
-from real_run import call_table, prompt_label, real_settings, save
+from real_run import CapReached, call_table, prompt_label, real_provider, real_settings, save
 
 from depthmap.ask import ENTRIES_SHOWN, NoAnswer, ask
 from depthmap.config import Settings
@@ -34,7 +34,6 @@ from depthmap.providers import (
     ProviderRefusal,
     UnusableReply,
     get_embedding_provider,
-    get_provider,
 )
 from depthmap.retrieval import best, vector_scores, word_scores
 from depthmap.trace import TracedProvider, summarize
@@ -102,7 +101,7 @@ def main() -> None:
     parser.add_argument("--held-out", action="store_true")
     split = "held_out" if parser.parse_args().held_out else "dev"
     settings, rules = real_settings(), load_rules()
-    provider = get_provider(settings)
+    provider = real_provider(settings)
     embedder = get_embedding_provider(Settings(_env_file=None, embedding_provider="local"))
     people = json.loads((HERE / "retrieval.json").read_text(encoding="utf-8"))[split]
     questions = json.loads((HERE / "questions.json").read_text(encoding="utf-8"))[split]
@@ -160,4 +159,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except CapReached as stop:
+        raise SystemExit(str(stop)) from None

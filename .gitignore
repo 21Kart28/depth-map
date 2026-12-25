@@ -10,3 +10,4 @@ depthmap.db
 models/
 node_modules/
 dist/
+eval/spent.txt

@@ -1,6 +1,7 @@
 """What the evals share when they run on a real model: the settings, the result file, the calls."""
 
 import hashlib
+import os
 import re
 import subprocess
 from datetime import UTC, datetime
@@ -15,9 +16,62 @@ from depthmap.prompts.analysis import (
     build_system_prompt,
     build_user_prompt,
 )
+from depthmap.providers import LLMProvider, ProviderError, Reply, get_provider
 from depthmap.safety.classifier import RISK_PROMPT, RISK_PROMPT_VERSION, build_risk_prompt
+from depthmap.trace import PRICES
 
 RESULTS = Path(__file__).with_name("results")
+# the dollars of each call, one per line. A file, because the evals are separate programs that
+# share one cap
+SPENT = Path(__file__).with_name("spent.txt")
+AT_THE_CAP = "stopped at the dollar cap"
+
+
+class CapReached(ProviderError):
+    pass
+
+
+class CappedProvider:
+    """Passes calls on until what they cost, by the prices in trace.py, reaches the cap."""
+
+    def __init__(self, provider: LLMProvider, cap: float):
+        # false for nan as well, which no sum ever reaches
+        if not 0 < cap <= 20:
+            raise SystemExit("EVAL_MAX_DOLLARS has to be more than 0 and at most 20")
+        if provider.model not in PRICES:
+            raise SystemExit(f"no price for {provider.model} in trace.py, so no cap can hold")
+        self.name = provider.name
+        self.model = provider.model
+        self._provider = provider
+        self._cap = cap
+
+    def complete_json(self, system: str, user: str, schema) -> Reply:
+        spent = sum(map(float, SPENT.read_text().split())) if SPENT.exists() else 0.0
+        if spent >= self._cap:
+            raise CapReached(
+                f"{AT_THE_CAP}: ${spent:.4f} spent, cap ${self._cap:.2f}. "
+                "This eval did not finish, so it saved no result file."
+            )
+        try:
+            reply = self._provider.complete_json(system, user, schema)
+        except ProviderError as error:
+            self._write_down(error)
+            raise
+        self._write_down(reply)
+        return reply
+
+    def _write_down(self, result: Reply | ProviderError) -> None:
+        price_in, price_out = PRICES[self.model]
+        dollars = (result.input_tokens * price_in + result.output_tokens * price_out) / 1e6
+        with SPENT.open("a") as file:
+            file.write(f"{dollars:.8f}\n")
+
+
+def real_provider(settings: Settings) -> LLMProvider:
+    """The model in the settings, behind a dollar cap when EVAL_MAX_DOLLARS is set."""
+    provider = get_provider(settings)
+    cap = os.environ.get("EVAL_MAX_DOLLARS")
+    return CappedProvider(provider, float(cap)) if cap else provider
 
 
 def real_settings() -> Settings:
