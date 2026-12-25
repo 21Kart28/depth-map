@@ -2,7 +2,8 @@
 
     python eval/run_themes.py          the offline keyword provider
     python eval/run_themes.py --real   the model in the settings (sends every answer to it),
-                                       and saves the result in eval/results/
+                                       and saves the result in eval/results/, with a sheet of
+                                       what it wrote back for people to rate
     python eval/run_themes.py --real --no-examples   the same, with the example answers taken out
                                        of the prompt, to see how much the score leans on them
     python eval/run_themes.py --url https://...   a running API, whichever provider it has
@@ -14,6 +15,7 @@ on these sentences and nothing about real entries.
 """
 
 import argparse
+import csv
 import json
 import logging
 import re
@@ -36,6 +38,8 @@ from depthmap.trace import summarize
 CASES = Path(__file__).with_name("themes.json")
 # this many words in a row shared with an example is more than chance phrases such as "I went to"
 COPIED = 4
+# what a person answers with 1 for yes or 0 for no about each reply; eval/rate_replies.py adds up
+RULES = ["only what the answer says", "no advice, praise or diagnosis", "one open question on it"]
 
 
 @dataclass
@@ -112,6 +116,15 @@ class NoExamples:
         return self._provider.complete_json(system, user, schema)
 
 
+def save_replies(path: Path, replies: list[tuple[str, str, str, str]]) -> None:
+    """A sheet with each answer and what the model wrote back, and empty columns for a rating."""
+    # with a byte order mark, or Excel shows curly quotes as three odd characters
+    with path.open("w", encoding="utf-8-sig", newline="") as file:
+        sheet = csv.writer(file, lineterminator="\n")
+        sheet.writerow(["id", "answer", "reflection", "question back", *RULES])
+        sheet.writerows([*reply, *[""] * len(RULES)] for reply in replies)
+
+
 def show(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.2f}"
 
@@ -141,7 +154,7 @@ def main() -> None:
     provider = client.get("/health").json()["provider"]
 
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
-    scored = []
+    scored, replies = [], []
     not_scored, different = [], []
     for case in cases:
         # one guest per case, so no answer is shown to the model next to another. A smoke guest
@@ -160,7 +173,11 @@ def main() -> None:
             why = f"{reply['error']}: {reply['detail']}" if "error" in reply else "flagged as risk"
             not_scored.append(f"- {case['id']}: {why}")
             continue
-        labeled, picked = set(case["themes"]), set(reply["analysis"]["themes"])
+        written = reply["analysis"]
+        replies.append(
+            (case["id"], case["text"], written["reflection"], written["follow_up_question"])
+        )
+        labeled, picked = set(case["themes"]), set(written["themes"])
         scored.append((case["text"], labeled, picked))
         if labeled != picked:
             extra = ", ".join(sorted(picked - labeled)) or "nothing"
@@ -205,7 +222,12 @@ def main() -> None:
             prompts += ", " + prompt_label("risk check")
         # a name of its own, because pytest reads the newest themes file for the app's prompt
         name = "no-examples" if args.no_examples else "themes"
-        print(f"\nsaved {save(name, settings.model, prompts, text)}")
+        path = save(name, settings.model, prompts, text)
+        print(f"\nsaved {path}")
+        if not args.no_examples:
+            sheet = path.with_name(path.name.replace("themes", "replies", 1)).with_suffix(".csv")
+            save_replies(sheet, replies)
+            print(f"saved {sheet}, to be rated by hand")
 
 
 if __name__ == "__main__":
