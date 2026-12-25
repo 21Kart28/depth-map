@@ -18,7 +18,6 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
       <p>{analysis.tone.labels.join(", ")}</p>
       <h2>Reflection</h2>
       <p>{analysis.reflection}</p>
-      <p className="follow-up">{analysis.follow_up_question}</p>
     </section>
   );
 }

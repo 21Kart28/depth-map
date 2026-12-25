@@ -5,6 +5,7 @@ export const QUESTION = { id: "avoid-01", text: "What did you put off this week?
 export const ENTRY = {
   id: "e1",
   created_at: "2026-12-01T09:00:00Z",
+  provider: "fake",
   analysis: {
     themes: ["putting-off-task"],
     tone: { labels: ["uneasy"] },
@@ -78,7 +79,8 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     if (!person) return refuse(401, "not_signed_in");
     if (route === "POST /entries") {
       person.answers++;
-      return Response.json(ENTRY, { status: 201 });
+      const provider = person.provider ?? "fake";
+      return Response.json({ ...ENTRY, id: `e${person.answers}`, provider }, { status: 201 });
     }
     if (route === "POST /me/invite") person.provider = "anthropic";
     if (route === "GET /me" || route === "POST /me/invite") {

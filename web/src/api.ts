@@ -12,7 +12,10 @@ export type Analysis = {
   follow_up_question: string;
 };
 
-export type Entry = { id: string; created_at: string; analysis: Analysis };
+export type Entry = { id: string; created_at: string; provider: string; analysis: Analysis };
+
+// what an answer is to: a question from the bank, or the one the model asked back about an entry
+export type AnswerTo = { question_id: string } | { follow_up_to: string };
 
 export type CrisisHelp = {
   emergency: string;
@@ -115,10 +118,14 @@ const MESSAGES: Record<string, string> = {
   wrong_username_or_password: "No account has that name and password.",
 };
 
+export const TOO_LATE = `This question can no longer be answered, ${NOT_SAVED}, so you can copy it before you go on.`;
+
 function explain(path: string, status: number, error: string, detail: string): string {
   if (error === "too_many_requests" && ["/accounts", "/sessions", "/me/invite"].includes(path)) {
     return "Too many tries. Wait 10 minutes and try again.";
   }
+  // most likely the earlier answer it is about was deleted in another tab
+  if (path === "/entries" && (status === 404 || status === 409)) return TOO_LATE;
   if (status === 422) return `The server did not take that: ${detail}.`;
   if (status === 502) return `The analysis failed, ${NOT_SAVED}, and you can send it again.`;
   return MESSAGES[error] ?? BROKEN;
@@ -184,8 +191,8 @@ export const getHealth = () => call<Readers>("/health");
 
 export const getNextQuestion = () => call<Question>("/questions/next");
 
-export const postEntry = (questionId: string, response: string) =>
-  call<Entry | SafeResponse>("/entries", "POST", { question_id: questionId, response });
+export const postEntry = (to: AnswerTo, response: string) =>
+  call<Entry | SafeResponse>("/entries", "POST", { ...to, response });
 
 export const postFeedback = (text: string) => call<unknown>("/feedback", "POST", { text });
 

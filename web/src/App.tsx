@@ -5,15 +5,16 @@ import { Account, AccountForm } from "./Account";
 import { applyAction } from "./actions";
 import { AnalysisView } from "./AnalysisView";
 import {
+  type AnswerTo,
   ApiError,
   type CrisisHelp,
   type Entry,
   type MapAction,
   type MapResponse,
   type Me,
-  type Question,
   type Readers,
   type SafeResponse,
+  TOO_LATE,
   getHealth,
   getMap,
   getMe,
@@ -34,6 +35,19 @@ import { Waiting } from "./Waiting";
 import { YourData } from "./YourData";
 
 const EMPTY_MAP: MapResponse = { themes: [], emerging: [], branches: [], moments: [], links: [] };
+// the server takes no more than this many in a row
+const MAX_FOLLOW_UPS = 2;
+
+// the question the answer box is for. inARow counts the follow-ups up to this one
+type Asked = { text: string; framing?: string; to: AnswerTo; inARow: number };
+
+// the question at the end of a reply, if it can be answered. The keyword program ends every reply
+// with the same one, whatever the answer was
+function askedBack(reply: Entry | SafeResponse, inARow: number): Asked | null {
+  if (isSafeResponse(reply) || reply.provider === "fake" || inARow === MAX_FOLLOW_UPS) return null;
+  const text = reply.analysis.follow_up_question;
+  return { text, to: { follow_up_to: reply.id }, inARow: inARow + 1 };
+}
 
 export function App() {
   // undefined until the server has said who this is, null for someone it stores nothing about
@@ -42,9 +56,11 @@ export function App() {
   const [forGuests, setForGuests] = useState<Readers>();
   // the name of an account whose token the server no longer takes
   const [signedOut, setSignedOut] = useState<string | null>(null);
-  const [question, setQuestion] = useState<Question | null>(null);
+  const [question, setQuestion] = useState<Asked | null>(null);
   const [answer, setAnswer] = useState("");
   const [reply, setReply] = useState<Entry | SafeResponse | null>(null);
+  // what the reply is about; a flagged answer is not shown again
+  const [answered, setAnswered] = useState<{ question: string; answer: string } | null>(null);
   const [map, setMap] = useState<MapResponse | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,9 +118,11 @@ export function App() {
   function nextQuestion() {
     return run(async () => {
       setReply(null);
+      setAnswered(null);
       setQuestion(null);
       setAnswer("");
-      setQuestion(await getNextQuestion());
+      const { id, ...next } = await getNextQuestion();
+      setQuestion({ ...next, to: { question_id: id }, inARow: 0 });
       await refresh();
     });
   }
@@ -116,8 +134,10 @@ export function App() {
   }
 
   function signedIn() {
+    // a follow-up question stays open only for the account that was asked
+    const sameName = signedOut !== null && savedSession()?.username === signedOut;
     setSignedOut(null);
-    if (reply || !answer.trim()) return startOver();
+    if ((reply && !sameName) || !answer.trim()) return startOver();
     setMap(EMPTY_MAP);
     return run(refresh);
   }
@@ -142,12 +162,13 @@ export function App() {
     failed.current?.scrollIntoView({ block: "nearest" });
   }, [error, help]);
 
-  async function sendAnswer(questionId: string) {
+  async function sendAnswer(to: AnswerTo) {
+    const isFollowUp = "follow_up_to" in to;
     // when no guest can be made the answer goes out anyway: it cannot be saved, but the server
     // still looks at it for danger and answers with the crisis lines
-    if (!savedSession()) await newGuest().catch(() => {});
+    if (!savedSession() && !isFollowUp) await newGuest().catch(() => {});
     try {
-      return await postEntry(questionId, answer);
+      return await postEntry(to, answer);
     } catch (failure) {
       if (!isUnknownToken(failure)) throw failure;
       showHelp(failure);
@@ -157,9 +178,11 @@ export function App() {
         setSignedOut(name);
         throw new Error("You are signed out, so your answer was not sent. It is still in the box.");
       }
+      // the entry it follows went with the old token
+      if (isFollowUp) throw new Error(TOO_LATE);
       // a guest cannot get the old token back, so the answer goes to a new one
       await newGuest();
-      return postEntry(questionId, answer);
+      return postEntry(to, answer);
     }
   }
 
@@ -167,7 +190,13 @@ export function App() {
     event.preventDefault();
     if (!question) return;
     run(async () => {
-      setReply(await sendAnswer(question.id));
+      const next = await sendAnswer(question.to);
+      setReply(next);
+      setAnswered(isSafeResponse(next) ? null : { question: question.text, answer });
+      setQuestion(askedBack(next, question.inARow));
+      setAnswer("");
+      // the lines from a first try that failed; the fixed reply has them too
+      setHelp(null);
       await refresh();
       // after a first answer the example above gives way to a much shorter Map
       askSection.current?.scrollIntoView();
@@ -203,6 +232,7 @@ export function App() {
   const nextButton = (
     <button
       type="button"
+      className={question ? "outlined" : undefined}
       onClick={() => {
         nextQuestion();
         askSection.current?.focus();
@@ -238,7 +268,18 @@ export function App() {
               </button>
             </section>
           )}
-          {question && !reply && (
+          {reply && isSafeResponse(reply) && <SafeReply reply={reply} />}
+          {reply && !isSafeResponse(reply) && (
+            <>
+              <AnalysisView analysis={reply.analysis} />
+              <p className="saved">
+                {reply.analysis.themes.length > 0
+                  ? "Your answer is saved and its themes are on your Map. A theme gets a solid line once it has come up in at least 3 answers over at least 14 days."
+                  : "Your answer is saved. No theme was found in it, so your Map stays as it was."}
+              </p>
+            </>
+          )}
+          {question && (
             <form onSubmit={submit}>
               {question.framing && <p>{question.framing}</p>}
               <label htmlFor="answer">{question.text}</label>
@@ -249,38 +290,21 @@ export function App() {
                 value={answer}
                 onChange={(event) => setAnswer(event.target.value)}
               />
-              <button type="submit" disabled={busy || !answer.trim()}>
-                Send
-              </button>
+              <div className="choices">
+                <button type="submit" disabled={busy || !answer.trim()}>
+                  Send
+                </button>
+                {reply && nextButton}
+              </div>
             </form>
           )}
-          {question && reply && !isSafeResponse(reply) && (
-            <>
-              <AnalysisView analysis={reply.analysis} />
-              <p className="saved">
-                {reply.analysis.themes.length > 0
-                  ? "Your answer is saved and its themes are on your Map. A theme gets a solid line once it has come up in at least 3 answers over at least 14 days."
-                  : "Your answer is saved. No theme was found in it, so your Map stays as it was."}
-              </p>
-              {nextButton}
-              <div className="answered">
-                <h2>{question.text}</h2>
-                <blockquote>{answer}</blockquote>
-              </div>
-            </>
-          )}
-          {reply && isSafeResponse(reply) && (
-            <>
-              <SafeReply reply={reply} />
-              {nextButton}
-            </>
-          )}
+          {reply && !question && nextButton}
           {busy && <Waiting />}
-          {(error || (help && !reply)) && (
+          {(error || help) && (
             // one block, so a screen reader says all of it and a small phone scrolls to all of it
             <div ref={failed} role="alert">
               {error && <p className="error">{error}</p>}
-              {help && !reply ? (
+              {help ? (
                 <section aria-label="Help right now" className="panel">
                   <CrisisLines help={help} />
                 </section>
@@ -289,13 +313,20 @@ export function App() {
               )}
             </div>
           )}
-          {error && !question && (
+          {error && !question && !reply && (
             <button type="button" onClick={nextQuestion}>
               Try again
             </button>
           )}
         </div>
         <Notice readers={me ?? forGuests} />
+        {/* last, so that on a phone the notice with the crisis lines stays right under the box */}
+        {answered && (
+          <div className="answered">
+            <h2>{answered.question}</h2>
+            <blockquote>{answered.answer}</blockquote>
+          </div>
+        )}
       </section>
       <footer>
         {me !== undefined && !signedOut && (

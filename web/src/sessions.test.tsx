@@ -147,6 +147,52 @@ test("someone who cannot sign in goes on as a guest with the same answer", async
   expect(server.log().slice(-4)).toContain("POST /entries token-1");
 });
 
+// someone with an AI model behind the replies, who has typed an answer to the question asked back
+async function askedBack(username: string | null) {
+  const server = fakeServer();
+  server.remember({ token: "old", username });
+  server.people.get("old")!.provider = "anthropic";
+  render(<App />);
+  await send();
+  const box = await screen.findByLabelText<HTMLTextAreaElement>(ENTRY.analysis.follow_up_question);
+  fireEvent.change(box, { target: { value: "I turned the phone over." } });
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  server.people.delete("old");
+  press("Send");
+  return { ...server, box };
+}
+
+test("a follow-up waits in its box until the same account is signed in again", async () => {
+  const server = await askedBack("kart");
+  expect((await screen.findByRole("alert")).textContent).toMatch(/signed out.*still in the box/);
+  (await fill("Sign in again", "kart", PASSWORD))(0);
+  await waitFor(() => expect(screen.queryByText("Your sign-in has ended")).toBeNull());
+  expect(server.box.value).toBe("I turned the phone over.");
+  await waitFor(() => press("Send"));
+  await waitFor(() => expect(server.log()).toContain("POST /entries token-1"));
+  expect(server.body("POST /entries")).toEqual({
+    follow_up_to: "e2",
+    response: "I turned the phone over.",
+  });
+});
+
+test("another account does not get to see or answer the question asked back", async () => {
+  const server = await askedBack("kart");
+  await screen.findByText("Your sign-in has ended");
+  (await fill("Sign in again", "other", PASSWORD))(0);
+  expect((await box()).value).toBe("");
+  expect(screen.queryByText(ENTRY.analysis.reflection)).toBeNull();
+  expect(server.log()).not.toContain("POST /entries token-1");
+});
+
+test("a follow-up is not sent as a new guest, who has no such entry", async () => {
+  const server = await askedBack(null);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/can no longer be answered/);
+  expect(server.box.value).toBe("I turned the phone over.");
+  expect(server.log()).not.toContain("POST /guests");
+});
+
 // what the API adds to every error when the phrase lists flag the answer
 const LINES = {
   emergency: FLAGGED.emergency,

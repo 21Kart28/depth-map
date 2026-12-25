@@ -220,3 +220,116 @@ test("a long wait is explained", () => {
   act(() => vi.advanceTimersByTime(4000));
   expect(screen.getByRole("status").textContent).toMatch(/goes to sleep/);
 });
+
+const ASKED_BACK = ENTRY.analysis.follow_up_question;
+
+// a guest with an AI model behind the replies, who has just had one that ends with a question
+async function askedBack() {
+  const server = guestWithAMap();
+  server.people.get("guest")!.provider = "anthropic";
+  render(<App />);
+  await answer("I put off the landlord call again.");
+  const box = await screen.findByLabelText<HTMLTextAreaElement>(ASKED_BACK);
+  // until the Map has been read again, so that the next request is the one a test sends
+  await waitFor(() => expect(button("Next question").disabled).toBe(false));
+  return { ...server, box };
+}
+
+const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+async function followUp(text: string) {
+  fireEvent.change(await screen.findByLabelText(ASKED_BACK), { target: { value: text } });
+  await waitFor(() => expect(button("Send").disabled).toBe(false));
+  fireEvent.click(button("Send"));
+}
+
+test("the question asked back has a box of its own, next to the next question", async () => {
+  const { box, body } = await askedBack();
+  expect(box.value).toBe("");
+  expect(box.maxLength).toBe(5000);
+  expect(button("Send").disabled).toBe(true);
+
+  // the crisis lines come right after the box, before the answer that was sent
+  const [notice, sent] = [screen.getByText(/^This is a demo/), screen.getByText(/landlord call again/)];
+  expect(box.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(notice.compareDocumentPosition(sent)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  await followUp("I turned the phone over.");
+  expect(await screen.findByText("I turned the phone over.", { selector: "blockquote" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: ASKED_BACK })).toBeTruthy();
+  expect(body("POST /entries")).toEqual({ follow_up_to: "e2", response: "I turned the phone over." });
+});
+
+test("after two follow-ups in a row only the next question is left", async () => {
+  const { body } = await askedBack();
+  await followUp("one");
+  await screen.findByText("one", { selector: "blockquote" });
+  await followUp("two");
+  await screen.findByText("two", { selector: "blockquote" });
+  expect(body("POST /entries")).toEqual({ follow_up_to: "e3", response: "two" });
+  expect(screen.queryByRole("textbox", { name: ASKED_BACK })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+
+  await waitFor(() => expect(button("Next question").disabled).toBe(false));
+  fireEvent.click(button("Next question"));
+  await answer("Something else.");
+  expect(await screen.findByLabelText(ASKED_BACK)).toBeTruthy();
+});
+
+test("the keyword program's question is not shown, because nobody can answer it", async () => {
+  fakeServer();
+  render(<App />);
+  await answer("I put off the landlord call again.");
+  await screen.findByText(ENTRY.analysis.reflection);
+  expect(screen.queryByText(ASKED_BACK)).toBeNull();
+  expect(button("Next question")).toBeTruthy();
+});
+
+test("the box says when a follow-up is on its way", async () => {
+  const { fetch } = await askedBack();
+  let arrive = (_: Response) => {};
+  fetch.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+  await followUp("I turned the phone over.");
+  const ask = within(screen.getByRole("region", { name: "Question and reply" }));
+  expect(ask.getByRole("status").textContent).toBe("One moment...");
+  expect(button("Send").disabled).toBe(true);
+  expect(button("Next question").disabled).toBe(true);
+  await act(async () => arrive(refuse(502, "provider_error")));
+});
+
+test.each([
+  [502, "provider_error", /analysis failed.*not saved/],
+  [429, "daily_limit_reached", /not saved.*tomorrow/],
+  [404, "not_found", /can no longer be answered.*not saved/],
+])("a follow-up that fails stays in its box: %s %s", async (status, error, message) => {
+  const { fetch, box } = await askedBack();
+  fetch.mockImplementationOnce(async () => refuse(status, error));
+  await followUp("I turned the phone over.");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toMatch(message);
+  expect(alert.textContent).toMatch(/call 911 .* text 988/);
+  expect(box.value).toBe("I turned the phone over.");
+  expect(screen.getByText(ENTRY.analysis.reflection)).toBeTruthy();
+});
+
+test("a flagged follow-up shows the fixed reply and asks nothing back", async () => {
+  const { fetch } = await askedBack();
+  fetch.mockImplementationOnce(async () => Response.json(FLAGGED, { status: 201 }));
+  await followUp("I have been thinking about killing myself.");
+  expect(await screen.findByText("If you are in danger now, call 911.")).toBeTruthy();
+  expect(screen.queryByText("I have been thinking about killing myself.")).toBeNull();
+  expect(screen.queryByText(ENTRY.analysis.reflection)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+  expect(button("Next question")).toBeTruthy();
+});
+
+test("a flagged follow-up that cannot be stored shows the crisis lines next to the reply before it", async () => {
+  const { fetch, box } = await askedBack();
+  const { emergency, resources_intro, resources } = FLAGGED;
+  const lines = { emergency, resources_intro, resources };
+  fetch.mockImplementationOnce(async () => refuse(500, "not_stored", lines));
+  await followUp("I have been thinking about killing myself.");
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("988 Lifeline: call or text 988");
+  expect(box.value).toBe("I have been thinking about killing myself.");
+});

@@ -1080,12 +1080,6 @@ summary:hover {
   background: var(--sage);
 }
 
-.follow-up {
-  font-size: 1.25rem;
-  font-weight: 450;
-  line-height: 1.4;
-}
-
 .emergency {
   font-size: 1.25rem;
   font-weight: 600;
@@ -1109,7 +1103,6 @@ summary:hover {
 }
 
 .answered {
-  margin-top: 2rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--line);
 }
@@ -1221,7 +1214,7 @@ footer [role="status"]:empty {
   .ask {
     grid-template-columns: minmax(0, 44rem) 18rem;
     justify-content: space-between;
-    gap: 5rem;
+    gap: 2rem 5rem;
   }
 
   footer {
