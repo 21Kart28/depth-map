@@ -78,7 +78,8 @@ def test_the_model_sees_the_answer_the_question_was_about(make_asking):
         post_entry(client, response=ANSWER_BACK)
     answer_back(client, first["id"])
     assert provider.prompts[-1].count(ANSWER) == 1
-    assert provider.prompts[-1].count(ANSWER_BACK) == 3
+    # in the place of one of them, so that the prompt gets no longer
+    assert provider.prompts[-1].count(ANSWER_BACK) == 2
 
 
 def test_an_entry_of_someone_else_looks_like_no_entry(make_asking, repo):
@@ -194,7 +195,7 @@ def test_deleting_takes_the_follow_ups_too(make_asking, repo, path):
     assert repo.get(second["id"]) is None
 
 
-def test_a_follow_up_the_model_is_reading_is_stored_after_a_delete_like_any_answer(
+def test_a_follow_up_is_not_stored_when_its_entry_was_deleted_meanwhile(
     make_asking, settings, repo
 ):
     first = post_entry(make_asking()).json()
@@ -205,7 +206,34 @@ def test_a_follow_up_the_model_is_reading_is_stored_after_a_delete_like_any_answ
         assert provider.asked.wait(10)
         assert client.delete("/me/answers").status_code == 204
         provider.may_answer.set()
-    second = reading.result().json()
-    assert second["follow_up_to"] == first["id"]
-    assert client.get("/me/export").json()["entries"] == [second]
-    assert len(client.get("/map").json()["moments"]) == 1
+    assert (reading.result().status_code, reading.result().json()["error"]) == (404, "not_found")
+    assert client.get("/me/export").json()["entries"] == []
+
+
+def test_a_refused_follow_up_is_still_read_for_danger(make_asking):
+    provider = AskingProvider()
+    client = make_asking(provider, risk_classifier=True)
+    entry = post_entry(client).json()
+    for _ in range(2):
+        entry = answer_back(client, entry["id"]).json()
+    for flagged in (False, True):
+        provider.flagged = flagged
+        for entry_id, status in ((entry["id"], 409), ("gone", 404)):
+            reply = answer_back(client, entry_id)
+            assert reply.status_code == status
+            assert ("resources" in reply.json()) == flagged
+    assert len(client.get("/entries").json()) == 3
+
+
+def test_an_entry_a_model_may_not_see_has_no_question_to_answer(make_asking):
+    entry = post_entry(make_asking()).json()
+    # the danger check by the model was off when it was stored
+    reply = answer_back(make_asking(risk_classifier=True), entry["id"])
+    assert (reply.status_code, reply.json()["error"]) == (409, "conflict")
+
+
+def test_no_earlier_entry_is_sent_when_the_lookup_is_off(make_asking):
+    provider = AskingProvider()
+    client = make_asking(provider, retrieval_k=0)
+    answer_back(client, post_entry(client).json()["id"])
+    assert ANSWER not in provider.prompts[-1]

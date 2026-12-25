@@ -52,6 +52,10 @@ class BudgetReached(Exception):
         super().__init__("the model's budget for this month is used up")
 
 
+class QuestionGone(Exception):
+    """The answer a follow-up question was about was deleted while the new answer was read."""
+
+
 class FlaggedNotStored(Exception):
     """A flagged text could not be stored, so the fixed reply, which says it was, cannot be sent."""
 
@@ -123,6 +127,16 @@ class Pipeline:
         finally:
             self._save_calls(provider.calls)
 
+    def flags(self, response: str, client_id: str) -> bool:
+        """The whole risk check for an answer that cannot be stored, as its question is gone."""
+        self._claim_place(response)
+        entry = self._new_entry(client_id, "", "", response)
+        provider = TracedProvider(self.provider, entry.id, client_id)
+        try:
+            return self._read_risk(entry, provider).flagged
+        finally:
+            self._save_calls(provider.calls)
+
     def ask(self, question: str, client_id: str = DEFAULT_CLIENT_ID) -> AskReply | SafeResponse:
         """Answer a question about the client's earlier entries. A flagged one is not answered."""
         self._claim_place(question)
@@ -170,11 +184,7 @@ class Pipeline:
 
     def _check_risk(self, entry: Entry, provider: LLMProvider) -> bool:
         """Whether the risk check flags what was written. A flagged text is stored here."""
-        if self.checker:
-            entry.risk = self._check_with_checker(entry)
-        else:
-            classifier = provider if self.settings.risk_classifier else None
-            entry.risk = screen(entry.response, self.lexicon, classifier)
+        entry.risk = self._read_risk(entry, provider)
         if entry.risk.flagged:
             # stored with no analysis and no vector, so no model and no later prompt sees it
             try:
@@ -182,6 +192,12 @@ class Pipeline:
             except Exception as error:
                 raise FlaggedNotStored from error
         return entry.risk.flagged
+
+    def _read_risk(self, entry: Entry, provider: LLMProvider) -> RiskResult:
+        if self.checker:
+            return self._check_with_checker(entry)
+        classifier = provider if self.settings.risk_classifier else None
+        return screen(entry.response, self.lexicon, classifier)
 
     def _check_with_checker(self, entry: Entry) -> RiskResult:
         result = assess(entry.response, self.lexicon)
@@ -204,18 +220,20 @@ class Pipeline:
             return self.safe_response
 
         embedding = self.embedder.embed([entry.response])[0] if self.embedder else None
+        places = self.settings.retrieval_k
         earlier = self.closest(
             entry.response,
             embedding,
             entry.client_id,
-            self.settings.retrieval_k,
+            places,
             self.settings.retrieval_threshold,
         )
-        if entry.follow_up_to and entry.follow_up_to not in {found.id for found in earlier}:
+        followed = entry.follow_up_to
+        if places and followed and followed not in {found.id for found in earlier}:
             # the question makes no sense without the answer it was about
-            before = self.repo.get(entry.follow_up_to)
+            before = self.repo.get(followed)
             if before and before.client_id == entry.client_id and self.may_be_shown(before):
-                earlier.append(before)
+                earlier = [*earlier[: places - 1], before]
         entry.analysis = analyze(
             entry.question_text,
             entry.response,
@@ -224,6 +242,9 @@ class Pipeline:
             self.rules,
             earlier=earlier,
         )
+        # the question is made from that answer, so it does not outlive it
+        if followed and self.repo.get(followed) is None:
+            raise QuestionGone
         return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
 
     def _save_calls(self, calls: list[ModelCall]) -> None:

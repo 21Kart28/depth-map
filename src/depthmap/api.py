@@ -47,7 +47,13 @@ from depthmap.models import (
     SignInRequest,
     Usage,
 )
-from depthmap.pipeline import BudgetReached, DailyLimitReached, FlaggedNotStored, Pipeline
+from depthmap.pipeline import (
+    BudgetReached,
+    DailyLimitReached,
+    FlaggedNotStored,
+    Pipeline,
+    QuestionGone,
+)
 from depthmap.providers import (
     EmbeddingProvider,
     FakeProvider,
@@ -236,7 +242,8 @@ def create_app(
         """The question the model asked back about an entry, if it can still be answered."""
         entry = earlier = own_entry(entry_id, person)
         # the keyword program ends every reply with the same line, whatever the answer was
-        if entry.analysis is None or entry.provider == "fake":
+        shown = pipeline_for(person).may_be_shown(entry)
+        if entry.analysis is None or entry.provider == "fake" or not shown:
             raise HTTPException(409, "this entry has no question to answer")
         in_a_row = 0
         while earlier and earlier.follow_up_to:
@@ -321,6 +328,10 @@ def create_app(
     async def budget_reached(request: Request, error: BudgetReached):
         logger.warning("%s", error)
         return error_response(request, 429, "budget_reached", str(error))
+
+    @app.exception_handler(QuestionGone)
+    async def question_gone(request: Request, error: QuestionGone):
+        return error_response(request, 404, "not_found", "entry not found")
 
     @app.exception_handler(FlaggedNotStored)
     async def flagged_not_stored(request: Request, error: FlaggedNotStored):
@@ -454,12 +465,16 @@ def create_app(
         body: CreateEntryRequest, request: Request, token: Token
     ) -> Entry | SafeResponse:
         with place(request, body.response, token) as person:
-            if body.follow_up_to is None:
-                question = bank.get(body.question_id)
-            else:
-                question = follow_up_question(body.follow_up_to, person)
-            if question is None:
-                raise HTTPException(404, "question not found")
+            try:
+                if body.follow_up_to is None:
+                    question = get_question(body.question_id)
+                else:
+                    question = follow_up_question(body.follow_up_to, person)
+            except HTTPException:
+                # someone in danger gets the crisis lines whatever became of the question
+                if pipeline_for(person).flags(body.response, person.id):
+                    request.state.flagged = True
+                raise
             reply = pipeline_for(person).submit(
                 question, body.response, person.id, body.follow_up_to
             )

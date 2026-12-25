@@ -183,7 +183,9 @@ def test_an_answer_and_its_follow_ups_count_as_one_moment():
 
     theme = build(chain + later).themes[0]
     assert theme.recurring_since == START + timedelta(days=15)
-    assert theme.co_occurring[0].entry_ids == ["a", "b", "c", "d", "e"]
+    # the model asked about both themes in "b" and "c", so only the first answer brought them up
+    assert theme.co_occurring[0].entry_ids == ["a", "d", "e"]
+    assert (theme.count, theme.prompted_count) == (5, 2)
 
 
 def test_a_follow_up_without_the_entry_it_follows_counts_on_its_own():

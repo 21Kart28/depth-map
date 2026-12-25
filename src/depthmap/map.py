@@ -292,8 +292,9 @@ def compute(
 
     def prompted(entry: Entry, theme: str) -> bool:
         question = bank.get(entry.question_id) if bank else None
-        targets = getattr(question, "targets", [])
-        return theme in {state.resolve(target) for target in targets}
+        targets = {state.resolve(target) for target in getattr(question, "targets", [])}
+        # a follow-up question was about what the answer before it said
+        return theme in targets | themes_of.get(entry.follow_up_to, set())
 
     added = {state.resolve(theme) for theme in state.added}
     shown: list[MapTheme] = []
