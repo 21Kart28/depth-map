@@ -1,6 +1,6 @@
 {
   "version": "v1-synthetic",
-  "note": "Synthetic answers, written and labeled by the project author. No clinician has checked them. The labels are placeholders until the owner relabels every case by hand. None of the answers trips the risk lexicon, so each one reaches the analysis. One has no theme on purpose.",
+  "note": "Synthetic answers. The answers and their labels are first drafts, and no clinician has checked them. The labels are placeholders until the owner relabels every case by hand. None of the answers trips the risk lexicon, so each one reaches the analysis. One has no theme on purpose.",
   "cases": [
     {"id": "t-01", "question_id": "rel-ep-03", "themes": ["holding-back"], "text": "My roommate borrowed my car again without asking. I wanted to tell him it bothered me, but when he handed the keys back I just said no worries."},
     {"id": "t-02", "question_id": "rel-ep-01", "themes": ["seeking-reassurance"], "text": "I sent my sister the toast I wrote for her wedding and then texted her twice more that night to check she wasn't upset about the joke in it. She said it was lovely and I asked again the next morning anyway."},

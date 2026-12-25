@@ -23,8 +23,8 @@ What a person gets who writes that they are in danger. "Direct" is wording the p
 | The model is down | crisis lines | an error |
 | The model is busy with 20 other answers | crisis lines | an error |
 | Too many answers from one address, or the day's model answers used up | crisis lines | an error |
-| The database is down | **an error** | an error |
+| The database is down | an error with the crisis lines in it | an error |
 
-The page shows 911 and 988 next to the answer box at all times. The database row is the one to fix. The reply says "Your entry is saved", which would be false, so the wording has to be decided first (`docs/PENDING.md`).
+The page shows 911 and 988 next to the answer box at all times, and again beside any error. With the database down the full reply is not sent, because it says "Your entry is saved". Whether that case needs a wording of its own is still to be decided (`docs/PENDING.md`).
 
 `test_a_flagged_answer_gets_the_crisis_lines_over_every_limit` in `tests/test_limits.py` and `test_the_crisis_lines_do_not_wait_for_the_model` in `tests/test_api.py` check the rows for limits and a busy model.

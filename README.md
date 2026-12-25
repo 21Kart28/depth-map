@@ -4,7 +4,9 @@ Depth Map is a journal that asks the questions. It asks one specific question at
 
 **Try it: https://depth-map-gray.vercel.app** (type made-up answers only). The free server sleeps when nobody is using it, so the first question can take about half a minute.
 
-The live copy runs on a keyword program instead of an AI model, because it has no login and anyone could spend the API key. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model.
+The live copy runs on a keyword program instead of an AI model, because each model call costs money. Its themes are rough and its reflections are placeholders. With a key, the same code uses an Anthropic model for people who made an account with an invite code, and stops at a monthly budget in dollars.
+
+![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
 
 | The Map | A question |
 | --- | --- |
@@ -14,13 +16,13 @@ The Map needs answers at least 14 days apart, so a first visit shows an example 
 
 ## What the tests showed
 
-All of it is on made-up text, with Qwen3.5-4B, a small free model on a laptop. The Anthropic model has not been scored.
+All of it is on made-up text, with Qwen3.5-4B, a small free model that runs on a laptop. The Anthropic model has not been scored.
 
 - **A list of danger phrases is not enough.** On 56 sentences with indirect wording, the phrase lists caught 2 of the 32 risky ones. With the model as a second check it was 30, and 5 of the 24 ordinary ones were flagged by mistake. The two misses are both about suicide, the worst kind to miss.
 - **An agent was not worth it.** To answer questions about earlier answers, an agent that searches step by step got 24 of 48 right, and one search with one model call got 22. That difference could be chance, and the agent read 8 times as much text. The app does one search.
-- **The theme score is probably too high.** On 25 answers, 0.82 of the themes the model picked were right, and it found 0.61 of the ones it should have. Matching words in the theme names gets 0.24 and 0.12. But some test answers came out close to example sentences in the model's own prompt. The model found 8 of 8 labels where that happened and 15 of 28 where it did not.
+- **The theme score is probably too high.** On 25 answers, 24 of the 26 themes the model picked were right, but it found only 24 of the 40 it should have. Matching words in the theme names gets 5 of 21 right. But some test answers came out close to example sentences in the model's own prompt. The model found 10 of 10 labels where that happened and 14 of 28 where it did not.
 
-One analysis took 9.0 seconds (median) on that laptop, after 1.2 seconds for the risk check. [docs/EVALS.md](docs/EVALS.md) has the method, the intervals, the lookup scores and a run of the phrase lists on real Reddit posts, where they do no better than flagging everyone. [docs/DECISIONS.md](docs/DECISIONS.md) lists what was chosen, what was turned down, and why.
+One analysis took 43 seconds (median) on 4 processor cores without a graphics card, too slow for the page. [docs/EVALS.md](docs/EVALS.md) has the method, the intervals, the lookup scores and a run of the phrase lists on real Reddit posts, where they do no better than flagging everyone. [docs/DECISIONS.md](docs/DECISIONS.md) lists what was chosen, what was turned down, and why.
 
 ## How it works
 
@@ -68,7 +70,7 @@ npm run dev                           # the page, on http://localhost:5173
 ## Known limits
 
 - The eval answers are synthetic. Their labels are first drafts written for this project, and nobody has reviewed them.
-- There is no login. Anyone who has a browser's random ID can read that browser's answers, and there is no way to delete them from the page.
+- A guest who clears the browser's data can no longer reach or delete what they wrote. A forgotten password cannot be reset, because no email address is asked for.
 - The second risk check is a model call, so it is off on the live copy.
 - Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
 
