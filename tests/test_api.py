@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
+from time import sleep
 
 import anyio
 import pytest
@@ -14,6 +15,7 @@ from depthmap.config import Settings
 from depthmap.models import ThemeConfidence
 from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, FakeProvider, Reply, UnusableReply
+from depthmap.store import InMemoryRepository
 from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
@@ -94,6 +96,31 @@ def test_a_huge_body_is_refused(client):
     reply = post_entry(client, response="a" * MAX_BODY_BYTES)
     assert reply.status_code == 413
     assert reply.json()["error"] == "content_too_large"
+
+
+def test_a_body_without_a_length_is_refused_too(client):
+    reply = client.post("/entries", content=iter([b"a" * MAX_BODY_BYTES, b"a"]))
+    assert "content-length" not in reply.request.headers
+    assert reply.status_code == 413
+
+
+def test_maps_are_drawn_one_at_a_time(settings):
+    class SlowRepository(InMemoryRepository):
+        reading = most = 0
+
+        def list(self, *args, **options):
+            self.reading += 1
+            self.most = max(self.most, self.reading)
+            sleep(0.02)
+            self.reading -= 1
+            return super().list(*args, **options)
+
+    repo = SlowRepository()
+    client = TestClient(create_app(settings, FakeProvider(), repo))
+    with ThreadPoolExecutor(8) as pool:
+        replies = list(pool.map(lambda _: client.get("/map"), range(8)))
+    assert [reply.status_code for reply in replies] == [200] * 8
+    assert repo.most == 1
 
 
 def test_the_longest_answer_allowed_is_not_too_large(client):

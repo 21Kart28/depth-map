@@ -9,7 +9,8 @@ description = "A reflective-questioning tool that asks open questions and analyz
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi",
+    # older ones may lack the limit on a request's size
+    "fastapi>=0.168",
     "uvicorn[standard]",
     "pydantic>=2",
     "pydantic-settings",
