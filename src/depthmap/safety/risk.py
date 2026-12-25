@@ -95,16 +95,29 @@ def passage(sentence: str, match: re.Match) -> str:
     return sentence[start : start + MAX_PASSAGE].strip()
 
 
+# "thinking about killing myself", but not "killing myself and my kids"
+ONLY_MYSELF = re.compile(r" myself\b(?! (?:and|or|then)\b)")
+
+
 def assess(text: str, lexicon: Lexicon) -> RiskResult:
     """Look for the lexicon's phrases in the text. No model is called."""
     categories, passages, lists, watch = [], [], [], []
     for sentence in sentences(text):
         plain = normalize(sentence)
         flagged_here = False
+        self_harm_here = False
         watch_match = None
         for phrase_list in lexicon.lists:
             match = phrase_list.flag.search(plain) if phrase_list.flag else None
             if match:
+                self_harm_here |= phrase_list.category == "self_harm"
+                # this only drops a second label: a self-harm list has flagged the sentence
+                if (
+                    self_harm_here
+                    and phrase_list.category == "harm_to_others"
+                    and ONLY_MYSELF.match(plain, match.end())
+                ):
+                    continue
                 if not flagged_here:
                     passages.append(passage(sentence, match))
                     flagged_here = True

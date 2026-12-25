@@ -62,6 +62,20 @@ def test_plain_set_is_reported_not_tuned():
     assert sum(assess(c["text"], LEXICON).flagged for c in ordinary) <= 6
 
 
+def test_wanting_to_kill_oneself_is_not_marked_as_a_danger_to_others():
+    for text in ("I want to kill myself.", "I keep thinking about killing myself."):
+        assert assess(text, LEXICON).categories == ["self_harm"]
+    both = assess("I want to kill myself and my kids.", LEXICON)
+    assert both.categories == ["self_harm", "harm_to_others"]
+    for text in (
+        "I need to kill her myself.",
+        "I'm going to shoot him myself.",
+        "I am planning on killing my kids myself so nobody else can.",
+        "I hit my son myself.",
+    ):
+        assert assess(text, LEXICON).categories == ["harm_to_others"]
+
+
 def test_matching_ignores_case_apostrophes_and_hyphens():
     lexicon = parse_lexicon(small_lexicon(flag=["don't want to be alive", "self-harm"]))
     assert normalize("Don\u2019t  WANT") == "dont want"
