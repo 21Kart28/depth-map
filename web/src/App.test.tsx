@@ -52,6 +52,15 @@ test("an answer without a theme is not said to be on the Map", async () => {
   expect(screen.queryByText(/its themes are on your Map/)).toBeNull();
 });
 
+test("a reply without a word for the tone has no empty heading", async () => {
+  const entry = { ...ENTRY, analysis: { ...ENTRY.analysis, tone: { ...ENTRY.analysis.tone, labels: [] } } };
+  fakeServer({ "POST /entries": () => Response.json(entry, { status: 201 }) });
+  render(<App />);
+  await answer("Not much happened.");
+  await screen.findByRole("heading", { name: "Reflection" });
+  expect(screen.queryByRole("heading", { name: "Tone" })).toBeNull();
+});
+
 test("the Map comes before the question", async () => {
   fakeServer();
   render(<App />);

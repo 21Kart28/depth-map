@@ -14,8 +14,12 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
       ) : (
         <p>none</p>
       )}
-      <h2>Tone</h2>
-      <p>{analysis.tone.labels.join(", ")}</p>
+      {analysis.tone.labels.length > 0 && (
+        <>
+          <h2>Tone</h2>
+          <p>{analysis.tone.labels.join(", ")}</p>
+        </>
+      )}
       <h2>Reflection</h2>
       <p>{analysis.reflection}</p>
     </section>
