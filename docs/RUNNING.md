@@ -58,7 +58,7 @@ curl -X POST localhost:8000/ask -H "Content-Type: application/json" -d '{"questi
 python -m depthmap --ask "What came of the call with my landlord?"
 ```
 
-The reply is a short `answer` and the `entries` it rests on, or an empty list when none settles the question. The app looks up the 5 of that person's entries closest to the question and shows them to the model, which has to name the ones it used. A reply that names an entry it was not shown, or breaks the wording rules, is asked for once more, and a second failure is a 502. The question goes through the same risk check as an answer. When it is flagged, it is stored and the fixed reply comes back.
+The reply is a short `answer` and the `entries` it rests on, or an empty list when none settles the question. The app looks up the 5 of that person's entries closest to the question and shows them to the model, which has to name the ones it used. An answer that needs more than 5 entries, such as a count, comes out incomplete, and the reply does not say so. A reply that names an entry it was not shown, or breaks the wording rules, is asked for once more, and a second failure is a 502. The question goes through the same risk check as an answer. When it is flagged, it is stored and the fixed reply comes back.
 
 It works much better with lookup by meaning (below) than by shared words, because a question rarely uses the words of the answer. The keyword program only lists entries that share a word with the question. The web page has no box for this yet.
 
@@ -137,7 +137,7 @@ The themes run makes one risk check call and one analysis call for each of the 2
 
 ```bash
 python scripts/get_model.py
-python eval/run_ask.py                     # about 220 model calls; --held-out for the people kept aside
+python eval/run_ask.py                     # about 250 model calls; --held-out for the people kept aside, about 350
 ```
 
-Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. `pytest` fails when a prompt has changed and no result file is for the new text, so after changing one, run its eval again and commit the file. Before committing it, check the "Not scored" lines in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. With a wrong key both runs stop with an error and save nothing. Without a key both commands stop before sending anything.
+Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. `pytest` fails when the text sent to the model has changed and no result file is for the new text, so after changing a prompt, run its eval again and commit the file. Before committing it, check the "Not scored" lines in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. With a wrong key, or with no model server running, all three stop with an error and save nothing. Without a key they stop before sending anything.

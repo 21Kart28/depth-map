@@ -4,7 +4,7 @@ What each script measures, on which data, and what came out. "Open model" is Qwe
 
 Choices are made on development data, and held-out data is scored after that. The themes have no held-out part, so nothing was tuned on them.
 
-A prompt cannot change without new scores: `eval/results/` keeps each run with a short hash of its prompt, and `pytest` fails when the prompt in the code has no result.
+`eval/results/` keeps the runs these numbers come from, each with a short hash of the text sent to the model. `pytest` fails when that text has changed and no result is for the new one. It cannot tell whether the scores got worse, so someone has to read them.
 
 ## Themes
 
@@ -19,7 +19,7 @@ A prompt cannot change without new scores: `eval/results/` keeps each run with a
 - The risk check flagged 2 of the 25, both harmless, so they got no themes. Their labels count as missed here. The result file leaves them out and says 0.64.
 - None of the 23 replies broke the wording rules. The median analysis took 9.0 seconds and the risk check before it 1.2, on a laptop with an RTX 2060.
 
-The keyword program ran on 2026-12-22 against the live API at commit `9c06170`. It matches words in a theme's name, so it is a baseline and no more. The files in `eval/results/` hold every open model run with its commit and prompt version.
+The keyword program ran on 2026-12-22 against the live API at commit `9c06170`. It matches words in a theme's name, so it is a baseline and no more.
 
 <details>
 <summary>Every theme</summary>
@@ -84,6 +84,7 @@ Recall@3 is the share of the relevant answers that made it into the 3 shown. MRR
 - The agent is not in the app. It got 2 more right than one search and read 8 times as much, and 48 questions cannot tell those two apart. On the 36 questions used for choosing it was 3 behind.
 - What helps is finding the right entries. Of the 26 questions one search got wrong, 15 lacked a needed entry among the 5 shown.
 - It can find something (12 of 20) but it cannot count (0 of 8) or tell the order of events (2 of 8). In 4 of 12 questions that nothing settles, it named an entry anyway.
+- No question here needs more than 5 entries. The app reads only the 5 closest, so a question that needs more gets a partial answer, and these numbers do not show that.
 - Whether the sentence it writes is true was not scored, only which entries it names.
 
 ## Risk check
