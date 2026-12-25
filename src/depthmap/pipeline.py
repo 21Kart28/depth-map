@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from threading import Lock
 
 from depthmap.analysis import analyze
-from depthmap.ask import ENTRIES_SHOWN, ask
+from depthmap.ask import ALL_CHARACTERS, ALL_ENTRIES, ENTRIES_SHOWN, ask
 from depthmap.codebook import Codebook, load_codebook
 from depthmap.config import Settings
 from depthmap.models import (
@@ -131,9 +131,11 @@ class Pipeline:
         try:
             if self._check_risk(entry, provider):
                 return self.safe_response
-            embedding = self.embedder.embed([question])[0] if self.embedder else None
-            # no threshold: the model reads what is found and says when it settles nothing
-            found = self.closest(question, embedding, client_id, ENTRIES_SHOWN, threshold=-1.0)
+            found = self.all_entries(client_id)
+            if found is None:
+                embedding = self.embedder.embed([question])[0] if self.embedder else None
+                # no threshold: the model reads what is found and says when it settles nothing
+                found = self.closest(question, embedding, client_id, ENTRIES_SHOWN, threshold=-1.0)
             if not found:
                 return AskReply(answer="No earlier answers can be searched.", entries=[])
             output = ask(question, found, provider, self.rules)
@@ -202,19 +204,25 @@ class Pipeline:
             return self.safe_response
 
         embedding = self.embedder.embed([entry.response])[0] if self.embedder else None
+        earlier = self.closest(
+            entry.response,
+            embedding,
+            entry.client_id,
+            self.settings.retrieval_k,
+            self.settings.retrieval_threshold,
+        )
+        if entry.follow_up_to and entry.follow_up_to not in {found.id for found in earlier}:
+            # the question makes no sense without the answer it was about
+            before = self.repo.get(entry.follow_up_to)
+            if before and before.client_id == entry.client_id and self.may_be_shown(before):
+                earlier.append(before)
         entry.analysis = analyze(
             entry.question_text,
             entry.response,
             provider,
             self.codebook,
             self.rules,
-            earlier=self.closest(
-                entry.response,
-                embedding,
-                entry.client_id,
-                self.settings.retrieval_k,
-                self.settings.retrieval_threshold,
-            ),
+            earlier=earlier,
         )
         return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
 
@@ -244,6 +252,13 @@ class Pipeline:
             # written before the invite code, and the page says the model does not use it
             return False
         return entry.risk.classifier == "clear" or not self.settings.risk_classifier
+
+    def all_entries(self, client_id: str) -> list[Entry] | None:
+        """Every earlier entry a model may see, or None when that is too much to read at once."""
+        newest = self.repo.list(client_id, limit=ALL_ENTRIES + 1)
+        entries = [entry for entry in newest if self.may_be_shown(entry)]
+        size = sum(len(entry.response) for entry in entries)
+        return None if len(newest) > ALL_ENTRIES or size > ALL_CHARACTERS else entries
 
     def closest(
         self, text: str, embedding: list[float] | None, client_id: str, k: int, threshold: float

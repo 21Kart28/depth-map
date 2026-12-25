@@ -69,6 +69,18 @@ def test_the_question_asked_back_is_the_one_stored_and_sent(make_asking):
     assert client.get(f"/entries/{second['id']}").json() == second
 
 
+def test_the_model_sees_the_answer_the_question_was_about(make_asking):
+    provider = AskingProvider()
+    # two later entries fill the places that the lookup has
+    client = make_asking(provider, retrieval_k=2)
+    first = post_entry(client).json()
+    for _ in range(2):
+        post_entry(client, response=ANSWER_BACK)
+    answer_back(client, first["id"])
+    assert provider.prompts[-1].count(ANSWER) == 1
+    assert provider.prompts[-1].count(ANSWER_BACK) == 3
+
+
 def test_an_entry_of_someone_else_looks_like_no_entry(make_asking, repo):
     add_guests(repo, "someone-else")
     provider = AskingProvider()

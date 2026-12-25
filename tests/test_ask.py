@@ -48,13 +48,22 @@ def test_the_prompt_lists_the_entries_oldest_first():
     assert provider.prompts[0].endswith("Question: What happened?")
 
 
-def test_the_model_reads_the_five_closest_answers(make_client):
+@pytest.mark.parametrize(
+    ("stored", "length", "read"), [(40, 100, 40), (41, 100, 5), (10, 2000, 10), (11, 2000, 5)]
+)
+def test_the_model_reads_every_answer_until_there_are_too_many(
+    make_client, repo, stored, length, read
+):
     provider = RecordingProvider()
     client = make_client(provider)
-    for _ in range(7):
-        post_entry(client)
+    post_entry(client)
+    first = repo.list("local")[0]
+    repo.delete_answers("local")
+    for n in range(stored):
+        text = "The landlord again.".ljust(length, "x")
+        repo.add(first.model_copy(update={"id": f"e{n}", "response": text}))
     ask_api(client, "What did I do about the landlord?")
-    assert provider.prompts[-1].count(ANSWER) == 5
+    assert provider.prompts[-1].count("The landlord again.") == read
 
 
 def test_the_words_of_the_question_may_be_said_back():
@@ -108,10 +117,13 @@ class RecordingEmbedder(FakeEmbeddingProvider):
         return super().embed(texts)
 
 
-def test_the_lookup_goes_by_meaning_when_there_is_an_embedder(settings, repo):
+def test_the_lookup_goes_by_meaning_when_there_is_an_embedder(settings, repo, monkeypatch):
     embedder = RecordingEmbedder()
     client = guest_client(create_app(settings, FakeProvider(), repo, embedder), repo)
     post_entry(client)
+    ask_api(client, "What happened?")
+    assert embedder.texts == [ANSWER]
+    monkeypatch.setattr("depthmap.pipeline.ALL_ENTRIES", 0)
     ask_api(client, "What happened?")
     assert embedder.texts == [ANSWER, "What happened?"]
 

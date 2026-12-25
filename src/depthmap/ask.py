@@ -12,7 +12,10 @@ logger = logging.getLogger(__name__)
 
 ASK_PROMPT_VERSION = "v1"
 
-# how many entries the lookup hands over
+# up to this many entries, and this much text, the model reads all of them (docs/EVALS.md)
+ALL_ENTRIES = 40
+ALL_CHARACTERS = 20_000
+# with more, how many of them the lookup hands over
 ENTRIES_SHOWN = 5
 
 ASK_PROMPT = """\
