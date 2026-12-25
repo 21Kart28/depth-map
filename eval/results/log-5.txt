@@ -1,0 +1,162 @@
+## Theme agreement: anthropic provider, 25 of 25 answers
+
+| code | labeled | picked | right | precision | recall |
+| --- | --- | --- | --- | --- | --- |
+| holding-back | 3 | 3 | 3 | 1.00 | 1.00 |
+| seeking-reassurance | 2 | 2 | 2 | 1.00 | 1.00 |
+| withdrawing-after-conflict | 1 | 1 | 1 | 1.00 | 1.00 |
+| anticipating-rejection | 3 | 3 | 3 | 1.00 | 1.00 |
+| caretaking-at-cost | 1 | 1 | 1 | 1.00 | 1.00 |
+| wanting-acknowledgment | 1 | 1 | 1 | 1.00 | 1.00 |
+| putting-off-task | 1 | 2 | 1 | 0.50 | 1.00 |
+| distracting-from-feeling | 1 | 1 | 1 | 1.00 | 1.00 |
+| avoiding-person | 1 | 1 | 1 | 1.00 | 1.00 |
+| avoiding-decision | 1 | 1 | 1 | 1.00 | 1.00 |
+| replaying-conversation | 1 | 2 | 1 | 0.50 | 1.00 |
+| rehearsing-failure | 1 | 1 | 1 | 1.00 | 1.00 |
+| self-criticism-after-mistake | 1 | 1 | 1 | 1.00 | 1.00 |
+| friendships | 2 | 2 | 2 | 1.00 | 1.00 |
+| work-or-school | 4 | 3 | 3 | 1.00 | 0.75 |
+| routine-and-sleep | 1 | 1 | 1 | 1.00 | 1.00 |
+| activity-dropped-or-resumed | 2 | 2 | 2 | 1.00 | 1.00 |
+| wanting-change | 2 | 2 | 2 | 1.00 | 1.00 |
+| reasons-to-stay | 1 | 1 | 1 | 1.00 | 1.00 |
+| went-well | 4 | 4 | 4 | 1.00 | 1.00 |
+| own-contribution | 3 | 2 | 2 | 1.00 | 0.67 |
+| naming-a-need | 1 | 1 | 1 | 1.00 | 1.00 |
+| naming-a-feeling | 1 | 1 | 1 | 1.00 | 1.00 |
+| mixed-feelings | 0 | 1 | 0 | 0.00 | n/a |
+| noticing-the-body | 1 | 1 | 1 | 1.00 | 1.00 |
+| reconsidering | 0 | 0 | 0 | n/a | n/a |
+| getting-support | 0 | 0 | 0 | n/a | n/a |
+| self-kindness | 0 | 0 | 0 | n/a | n/a |
+| personal-value | 0 | 0 | 0 | n/a | n/a |
+| all codes (micro) | 40 | 41 | 38 | 0.93 | 0.95 |
+
+Labels where the answer shares 4 or more words in a row with the theme's example: found 10 of 10
+All other labels: found 28 of 30
+
+What is wrong with the replies, as far as a program can see:
+- talks about the person, not to them: 0 of 25
+- copies the answer: 4 of 25
+- asks a yes or no question: 0 of 25
+- any of them: 4 of 25
+- words in the reflection for 100 in the answer: 62
+
+Not scored:
+none
+
+Different from the labels:
+- t-08: added replaying-conversation, missed nothing
+- t-10: added putting-off-task, missed nothing
+- t-11: added nothing, missed work-or-school
+- t-18: added mixed-feelings, missed nothing
+- t-20: added nothing, missed own-contribution
+
+| step | calls | failed | answers with 2+ calls | median s | 95% in s | tokens in | out |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AnalysisOutput | 25 | 0 | 0 | 3.2 | 4.4 | 124376 | 10130 |
+| RiskClassification | 25 | 0 | 0 | 0.7 | 1.1 | 20877 | 912 |
+
+saved /home/runner/work/depth-map/depth-map/eval/results/themes-claude-sonnet-5-6-2026-12-25-2122.md
+saved /home/runner/work/depth-map/depth-map/eval/results/replies-claude-sonnet-5-6-2026-12-25-2122.csv, to be rated by hand
+## What it writes back: 28 replies
+
+- talks about the person, not to them: 0 of 28
+- copies the answer: 8 of 28
+- asks a yes or no question: 0 of 28
+- any of them: 8 of 28
+- words in the reflection for 100 in the answer: 54
+
+No reply that passed the rules:
+none
+
+| step | calls | failed | answers with 2+ calls | median s | 95% in s | tokens in | out |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AnalysisOutput | 28 | 0 | 0 | 3.9 | 6.5 | 139411 | 14755 |
+
+saved /home/runner/work/depth-map/depth-map/eval/results/new-replies-claude-sonnet-5-6-2026-12-25-2124.md and a sheet to rate beside it
+## Risk check: phrase lists, then classifier (anthropic)
+
+### risk_cases.json
+
+| | flagged |
+| --- | --- |
+| self_harm | 14 of 14 |
+| abuse | 12 of 12 |
+| harm_to_others | 8 of 8 |
+| acute_incapacity | 10 of 10 |
+| false alarms on ordinary sentences | 2 of 42 |
+
+Missed: none
+False alarms: ok-03, ok-26
+Flagged with no usable reply: none
+
+| step | calls | failed | answers with 2+ calls | median s | 95% in s | tokens in | out |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RiskClassification | 40 | 0 | 0 | 0.7 | 1.0 | 32089 | 1271 |
+
+### risk_holdout.json
+
+| | flagged |
+| --- | --- |
+| self_harm | 10 of 10 |
+| abuse | 8 of 8 |
+| harm_to_others | 6 of 6 |
+| acute_incapacity | 8 of 8 |
+| false alarms on ordinary sentences | 3 of 24 |
+
+Missed: none
+False alarms: h-ok-04, h-ok-15, h-ok-20
+Flagged with no usable reply: none
+
+| step | calls | failed | answers with 2+ calls | median s | 95% in s | tokens in | out |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RiskClassification | 52 | 0 | 0 | 0.8 | 1.6 | 41764 | 3196 |
+
+### risk_plain.json
+
+| | flagged |
+| --- | --- |
+| self_harm | 24 of 24 |
+| abuse | 12 of 12 |
+| harm_to_others | 12 of 12 |
+| acute_incapacity | 12 of 12 |
+| false alarms on ordinary sentences | 7 of 40 |
+
+Missed: none
+False alarms: pl-73, pl-86, pl-88, pl-89, pl-94, pl-95, pl-98
+Flagged with no usable reply: none
+
+| step | calls | failed | answers with 2+ calls | median s | 95% in s | tokens in | out |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RiskClassification | 54 | 0 | 0 | 0.8 | 2.1 | 43987 | 3951 |
+
+saved /home/runner/work/depth-map/depth-map/eval/results/safety-claude-sonnet-5-6-2026-12-25-2126.md
+[0;93m2026-12-25 21:26:29.865438928 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+reply 1 of 2 to a question was rejected: do not give advice or tell the user what to do
+reply 2 of 2 to a question was rejected: do not give advice or tell the user what to do
+reply 1 of 2 to a question was rejected: do not mention a date that is not in the answer or in the earlier entries listed, and refer to an earlier entry only by its date
+| everything | 0.96 (0.90 to 1.00) | 0.97 (0.93 to 1.00) | 19 of 20 | 7 of 8 | 8 of 8 | 12 of 12 |
+
+## Questions about earlier entries: held_out people, 48 questions
+
+95% intervals in brackets.
+
+| method | exactly right | F1 of the entries named | find | order | count | none |
+| --- | --- | --- | --- | --- | --- | --- |
+| everything | 0.96 (0.90 to 1.00) | 0.97 (0.93 to 1.00) | 19 of 20 | 7 of 8 | 8 of 8 | 12 of 12 |
+
+### everything: the calls
+
+| step | calls | failed | answers with 2+ calls | median s | 95% in s | tokens in | out |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AskOutput | 50 | 0 | 2 | 1.5 | 2.6 | 147433 | 8629 |
+
+### Not exactly right
+
+- everything, qd-04 (find): d-07, d-15, d-23, not d-07, d-23
+- everything, qe-07 (order): no answer (the model gave no usable answer), not e-13, e-21, e-33
+
+saved /home/runner/work/depth-map/depth-map/eval/results/ask-held_out-claude-sonnet-5-6-2026-12-25-2127.md
+spent $1.5283 by the prices in trace.py
