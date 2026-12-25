@@ -107,7 +107,7 @@ def main() -> None:
     logging.disable(logging.INFO)
     model = None
     if args.url:
-        # a sleeping Render service takes about half a minute to answer
+        # a sleeping Render service takes about a minute to answer
         client = httpx.Client(base_url=args.url, timeout=120)
     else:
         settings = real_settings() if args.real else Settings(_env_file=None, provider="fake")
