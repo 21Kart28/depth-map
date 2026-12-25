@@ -11,3 +11,4 @@ models/
 node_modules/
 dist/
 eval/spent.txt
+*.tsbuildinfo
