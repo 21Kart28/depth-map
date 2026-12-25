@@ -40,12 +40,12 @@ class LocalProvider:
             reply.raise_for_status()
             data = reply.json()
             choice, usage = data["choices"][0], data["usage"]
-            tokens = (usage["prompt_tokens"], usage["completion_tokens"])
-            text = choice["message"]["content"]
+            tokens = (int(usage["prompt_tokens"]), int(usage["completion_tokens"]))
+            text, ending = str(choice["message"]["content"] or ""), choice["finish_reason"]
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
             # the type only: an error body can repeat the text that was sent
             raise ProviderError(f"provider failed: {type(error).__name__}") from error
-        if choice["finish_reason"] == "length":
+        if ending == "length":
             raise UnusableReply("provider reply was cut off", *tokens)
         if not text:
             raise UnusableReply("provider returned no text", *tokens)

@@ -62,8 +62,12 @@ def test_a_cut_off_reply_raises_with_its_tokens(server):
     assert raised.value.output_tokens == 5
 
 
-@pytest.mark.parametrize("reply", [{}, {"choices": []}, [], chat_reply("")])
-def test_a_reply_without_text_raises(server, reply):
+NO_ENDING = {"choices": [{"message": {"content": "{}"}}], "usage": chat_reply("")["usage"]}
+NO_COUNT = chat_reply("{}") | {"usage": {"prompt_tokens": None, "completion_tokens": None}}
+
+
+@pytest.mark.parametrize("reply", [{}, {"choices": []}, [], chat_reply(""), NO_ENDING, NO_COUNT])
+def test_a_reply_with_a_part_missing_raises(server, reply):
     server.reply = reply
     with pytest.raises(ProviderError):
         ask(server)
