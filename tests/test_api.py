@@ -140,7 +140,13 @@ def test_health_shape(client, path):
         "version": __version__,
         "provider": "fake",
         "risk_check": None,
+        "commit": None,
     }
+
+
+def test_health_names_the_commit_that_render_built(make_client, monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abc123")
+    assert make_client().get("/health").json()["commit"] == "abc123"
 
 
 @pytest.mark.parametrize("provider", [StubProvider(), FlaggingClassifier()], ids=["lists", "model"])

@@ -1,4 +1,5 @@
 import logging
+import os
 import secrets
 import sqlite3
 import traceback
@@ -152,6 +153,7 @@ def create_app(
         version=__version__,
         provider=guest_pipeline.provider.name,
         risk_check=guest_pipeline.risk_reader,
+        commit=os.environ.get("RENDER_GIT_COMMIT"),
     )
 
     app = FastAPI(

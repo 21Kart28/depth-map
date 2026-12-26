@@ -220,6 +220,8 @@ class HealthResponse(BaseModel):
     provider: str
     # which provider reads answers for the risk check after the phrase lists, if any
     risk_check: str | None
+    # the commit Render built, so a check after a deploy can wait for the new one
+    commit: str | None
 
 
 class FeedbackRequest(BaseModel):
