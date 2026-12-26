@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { App } from "./App";
+import { App, FIRST } from "./App";
 import { ENTRY, FLAGGED, MAP, QUESTION, fakeServer, refuse } from "./fakeServer";
 
 const GUEST = { token: "guest", username: null };
@@ -42,6 +42,21 @@ test("sends the answer and shows the analysis and the map", async () => {
   });
 });
 
+test("the first question is there before the server answers, and stays once something is typed", async () => {
+  let arrive = (_: Response) => {};
+  const next = new Promise<Response>((resolve) => (arrive = resolve));
+  const server = fakeServer({ "GET /questions/next": () => next });
+  render(<App />);
+  const box = screen.getByLabelText(FIRST.text);
+  fireEvent.change(box, { target: { value: "My brother called late." } });
+  await act(async () => arrive(Response.json(QUESTION)));
+  await waitFor(() => expect(button("Send").disabled).toBe(false));
+  expect(screen.getByLabelText(FIRST.text)).toBe(box);
+  fireEvent.click(button("Send"));
+  await screen.findByText(ENTRY.analysis.reflection);
+  expect(server.body("POST /entries")).toMatchObject(FIRST.to);
+});
+
 test("an answer without a theme is not said to be on the Map", async () => {
   const entry = { ...ENTRY, analysis: { ...ENTRY.analysis, themes: [] } };
   fakeServer({ "POST /entries": () => Response.json(entry, { status: 201 }) });
@@ -61,15 +76,14 @@ test("a reply without a word for the tone has no empty heading", async () => {
   expect(screen.queryByRole("heading", { name: "Tone" })).toBeNull();
 });
 
-test("the Map comes before the question", async () => {
+test("the question comes before the Map, with one line on what to type", async () => {
   fakeServer();
   render(<App />);
   const box = await screen.findByLabelText(QUESTION.text);
   const map = screen.getByRole("region", { name: "Map" });
-  expect(map.compareDocumentPosition(box)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  expect(document.querySelector(screen.getByText("Answer a question").getAttribute("href")!)).toBe(
-    screen.getByRole("region", { name: "Question and reply" }),
-  );
+  expect(box.compareDocumentPosition(map)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.getByText(/This is a demo, so make the moment up/)).toBeTruthy();
+  expect(screen.queryByText(/real moment|made-up answers only/)).toBeNull();
 });
 
 async function markNeither() {
@@ -147,7 +161,7 @@ test("the page shows the emergency numbers, the notice and the theme button", as
   render(<App />);
   await screen.findByLabelText(QUESTION.text);
   expect(screen.getByText(/^In the US, call 911/)).toBeTruthy();
-  expect(screen.getByText(/It is not a medical device/)).toBeTruthy();
+  expect(screen.getByText(/This is not a medical device/)).toBeTruthy();
   expect(screen.getByRole("button", { name: /mode$/ })).toBeTruthy();
 });
 
@@ -208,7 +222,7 @@ test("an HTML error page from the host is not blamed on the analysis", async () 
   expect((await screen.findByRole("alert")).textContent).toMatch(/went wrong on the server/);
 });
 
-test("when the first question does not load, it can be tried again", async () => {
+test("without a server the first question still shows, and sending is the next try", async () => {
   vi.stubGlobal("fetch", async () => {
     throw new TypeError("Failed to fetch");
   });
@@ -216,9 +230,24 @@ test("when the first question does not load, it can be tried again", async () =>
   expect((await screen.findByRole("alert")).textContent).toMatch(/Could not reach the server/);
 
   fakeServer();
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findByLabelText(QUESTION.text)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(FIRST.text), { target: { value: "Something happened." } });
+  fireEvent.click(button("Send"));
+  expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("when the next question does not load, it can be tried again", async () => {
+  const { fetch } = fakeServer();
+  render(<App />);
+  await answer("I put off the landlord call again.");
+  await waitFor(() => expect(button("Next question").disabled).toBe(false));
+  fetch.mockImplementationOnce(async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  fireEvent.click(button("Next question"));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Could not reach the server/);
+  fireEvent.click(button("Try again"));
+  expect(await screen.findByLabelText(QUESTION.text)).toBeTruthy();
 });
 
 test("a long wait is explained", () => {
@@ -259,7 +288,7 @@ test("the question asked back has a box of its own, next to the next question", 
   expect(button("Send").disabled).toBe(true);
 
   // the crisis lines come right after the box, before the answer that was sent
-  const [notice, sent] = [screen.getByText(/^This is a demo/), screen.getByText(/landlord call again/)];
+  const [notice, sent] = [screen.getByText(/^In the US, call 911/), screen.getByText(/landlord call again/)];
   expect(box.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(notice.compareDocumentPosition(sent)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 

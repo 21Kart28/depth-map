@@ -42,6 +42,14 @@ const LOSE_TEXT = "Go to the next question? What is in the box was not sent and 
 // the question the answer box is for. inARow counts the follow-ups up to this one
 type Asked = { text: string; framing?: string; to: AnswerTo; inARow: number };
 
+// what the bank asks a new visitor, so the page can ask it before the server is awake
+export const FIRST: Asked = {
+  framing: "Start with a single moment with another person.",
+  text: "Think of one recent interaction that stuck with you. What did you want from the other person, how did they respond, and what did you do next?",
+  to: { question_id: "rel-ep-01" },
+  inARow: 0,
+};
+
 // the question at the end of a reply, if it can be answered. The keyword program ends every reply
 // with the same one, whatever the answer was
 function askedBack(reply: Entry | SafeResponse, inARow: number): Asked | null {
@@ -57,7 +65,7 @@ export function App() {
   const [forGuests, setForGuests] = useState<Readers>();
   // the name of an account whose token the server no longer takes
   const [signedOut, setSignedOut] = useState<string | null>(null);
-  const [question, setQuestion] = useState<Asked | null>(null);
+  const [question, setQuestion] = useState<Asked | null>(FIRST);
   const [answer, setAnswer] = useState("");
   const [reply, setReply] = useState<Entry | SafeResponse | null>(null);
   // what the reply is about; a flagged answer is not shown again
@@ -69,6 +77,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const askSection = useRef<HTMLElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const failed = useRef<HTMLDivElement>(null);
   // the Map without the changes that are still being saved
   const savedMap = useRef<MapResponse | null>(null);
@@ -117,14 +126,20 @@ export function App() {
     });
   }
 
-  function nextQuestion() {
+  function nextQuestion(first = false) {
     return run(async () => {
-      setReply(null);
-      setAnswered(null);
-      setQuestion(null);
-      setAnswer("");
+      if (!first) {
+        setReply(null);
+        setAnswered(null);
+        setQuestion(null);
+        setAnswer("");
+      }
       const { id, ...next } = await getNextQuestion();
-      setQuestion({ ...next, to: { question_id: id }, inARow: 0 });
+      // someone who was here before gets another question than FIRST, unless they are already
+      // typing an answer to it
+      if (!first || !box.current?.value.trim()) {
+        setQuestion({ ...next, to: { question_id: id }, inARow: 0 });
+      }
       await refresh();
     });
   }
@@ -147,8 +162,8 @@ export function App() {
   useEffect(() => {
     // older versions of the page kept an id here that opened someone's answers
     localStorage.removeItem("depthmap-client-id");
-    nextQuestion();
-    // a server that is down already shows as an error where the question would be
+    nextQuestion(true);
+    // a server that is down already shows as an error under the box
     getHealth().then(setForGuests, () => {});
   }, []);
 
@@ -201,8 +216,6 @@ export function App() {
       // the lines from a first try that failed; the fixed reply has them too
       setHelp(null);
       await refresh();
-      // after a first answer the example above gives way to a much shorter Map
-      askSection.current?.scrollIntoView();
     });
   }
 
@@ -253,9 +266,7 @@ export function App() {
         <h1>Depth Map</h1>
         <ThemeButton />
       </header>
-      <MapView map={map} error={mapError} onAction={act} />
       <section
-        id="question"
         aria-label="Question and reply"
         className="ask"
         ref={askSection}
@@ -283,12 +294,18 @@ export function App() {
               </p>
             </>
           )}
+          {!reply && (
+            <p className="lead">
+              Answer a short question about one moment. This is a demo, so make the moment up.
+            </p>
+          )}
           {question && (
             <form onSubmit={submit}>
               {question.framing && <p>{question.framing}</p>}
               <label htmlFor="answer">{question.text}</label>
               <textarea
                 id="answer"
+                ref={box}
                 rows={5}
                 maxLength={5000}
                 value={answer}
@@ -320,7 +337,7 @@ export function App() {
             </div>
           )}
           {error && !question && !reply && (
-            <button type="button" onClick={nextQuestion}>
+            <button type="button" onClick={() => nextQuestion()}>
               Try again
             </button>
           )}
@@ -334,6 +351,7 @@ export function App() {
           </div>
         )}
       </section>
+      <MapView map={map} error={mapError} onAction={act} />
       <footer>
         {me !== undefined && !signedOut && (
           // an answer on its way would be stored again under a new guest after a delete

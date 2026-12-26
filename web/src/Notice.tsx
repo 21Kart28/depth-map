@@ -9,8 +9,7 @@ export function Notice({ readers }: { readers?: Readers }) {
     <div className="notice">
       {provider === "fake" && (
         <p>
-          A keyword program instead of an AI model writes the replies, so the themes are rough and
-          the reflection is a placeholder.
+          A keyword program instead of an AI model writes the replies.
           {risk_check === "anthropic" &&
             " While this month's budget lasts, your answer is also sent to Anthropic, whose AI model only checks it for signs that someone may be in danger."}
           {risk_check === "local" &&
@@ -24,10 +23,10 @@ export function Notice({ readers }: { readers?: Readers }) {
         <p>An open AI model, hosted by the person who runs this site, writes the reply.</p>
       )}
       <p>
-        This is a demo, so type made-up answers only. It is not a medical device and does not
-        diagnose, treat, or replace care from a licensed professional. Nobody reads answers as they
-        come in. {IN_DANGER}
+        This is not a medical device and does not diagnose, treat, or replace care from a licensed
+        professional. Nobody reads answers as they come in.
       </p>
+      <p>{IN_DANGER}</p>
     </div>
   );
 }
