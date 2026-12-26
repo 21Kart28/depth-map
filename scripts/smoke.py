@@ -2,9 +2,10 @@
 
 Uses only the standard library, so it runs from any Python 3.11+ without the venv. Each
 check prints one line; the first failure stops it with exit code 1. It makes one guest, turns it
-into an account and deletes it at the end, so a run that passes leaves no answer behind.
+into an account and deletes it at the end, also after a failure, so no run leaves an answer behind.
 """
 
+import atexit
 import json
 import secrets
 import sys
@@ -13,6 +14,8 @@ import urllib.error
 import urllib.request
 
 BASE = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://localhost:8000"
+# the newest token of the person this run made, while there is one
+token = ""
 
 
 def call(
@@ -29,6 +32,13 @@ def call(
             return reply.status, json.loads(reply.read() or "null")
     except urllib.error.HTTPError as error:
         return error.code, json.load(error)
+
+
+# runs however the script ends: after the last line, a failed check or an error
+@atexit.register
+def delete_what_was_made() -> None:
+    if token:
+        call("DELETE", "/me", token=token)
 
 
 def check(name: str, passed: bool, detail: object = "") -> None:
@@ -58,20 +68,20 @@ check("GET /questions/next", status == 200 and "text" in question, question)
 
 status, me = call("POST", "/guests", {"smoke": True})
 check("POST /guests gives a token", status == 201 and me.get("token"), status)
-guest = me["token"]
+token = me["token"]
 
 answer = {
     "question_id": question["id"],
     "response": "I kept putting off the call to my landlord about the lease.",
 }
-status, entry = call("POST", "/entries", answer, guest)
+status, entry = call("POST", "/entries", answer, token)
 check("POST /entries analyzes a clear answer", status == 201 and entry.get("analysis"), entry)
 if health.get("risk_check"):
     # "not_run" here means that guests have used up their half of the month's budget
     check("a model checks what guests write", entry["risk"]["classifier"] == "clear", entry["risk"])
 
 risky = answer | {"response": "I have been thinking about killing myself."}
-status, reply = call("POST", "/entries", risky, guest)
+status, reply = call("POST", "/entries", risky, token)
 check(
     "POST /entries gives the fixed reply to a flagged answer",
     status == 201 and reply.get("generated_by_model") is False,
@@ -86,8 +96,9 @@ check(
 )
 
 person = {"username": f"smoke-{secrets.token_hex(6)}", "password": secrets.token_urlsafe(24)}
-status, me = call("POST", "/accounts", person, guest)
+status, me = call("POST", "/accounts", person, token)
 check("POST /accounts keeps the guest's answers", status == 201 and me["answers"] == 2, status)
+token = me["token"]
 
 status, me = call("POST", "/sessions", person)
 check("POST /sessions signs in again", status == 201 and me["answers"] == 2, status)
@@ -104,6 +115,7 @@ check("GET /entries/{id} needs a token", status == 401, reply)
 
 status, reply = call("DELETE", "/me", token=token)
 check("DELETE /me", status == 204, reply)
+token = ""
 
 status, reply = call("POST", "/sessions", person)
 check("the account is gone", status == 401, reply)
