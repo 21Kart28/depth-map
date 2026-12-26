@@ -3,7 +3,7 @@ import os
 import secrets
 import sqlite3
 import traceback
-from contextlib import contextmanager, suppress
+from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import replace
 from http import HTTPStatus
 from threading import BoundedSemaphore, Lock
@@ -156,8 +156,23 @@ def create_app(
         commit=os.environ.get("RENDER_GIT_COMMIT"),
     )
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # opening the database brings its tables up to date, and a migration that fails stops
+        # the deploy here. A database that cannot be reached does not: the crisis lines need
+        # none, and Neon may be waking up
+        try:
+            repo.ping()
+        except psycopg.OperationalError as error:
+            logger.warning("no database at start-up: %s", error)
+        yield
+
     app = FastAPI(
-        title="Depth Map API", version=__version__, description=DESCRIPTION, docs_url=None
+        title="Depth Map API",
+        version=__version__,
+        description=DESCRIPTION,
+        docs_url=None,
+        lifespan=lifespan,
     )
     add_docs_page(app)
 

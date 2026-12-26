@@ -117,7 +117,7 @@ class PostgresRepository:
 
     def connect(self) -> psycopg.Connection:
         # a connection per call, as in SQLiteRepository; the tables are brought up to date on
-        # the first one, not when the app is built
+        # the first one, which the app opens when it starts
         db = psycopg.connect(self.url, row_factory=dict_row, connect_timeout=10)
         if not self._migrated:
             migrate_postgres(db)

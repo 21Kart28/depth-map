@@ -3,6 +3,7 @@ from array import array
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from importlib.resources import files
+from unittest.mock import Mock
 
 import pytest
 from conftest import bearer
@@ -13,6 +14,7 @@ from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.db import OldSchemaError, connect
 from depthmap.providers import FakeProvider
+from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
 # the entries table as it was before codebook_version was added
@@ -170,3 +172,24 @@ def test_first_requests_at_the_same_moment_all_work(tmp_path):
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda _: repo.add(make_entry()), range(8)))
     assert len(repo.list()) == 8
+
+
+def test_starting_the_app_brings_the_tables_up_to_date(tmp_path, settings):
+    path = tmp_path / "new.db"
+    with TestClient(create_app(settings, FakeProvider(), SQLiteRepository(str(path)))):
+        assert path.exists()
+
+
+def test_a_migration_that_fails_stops_the_start(tmp_path, settings, monkeypatch):
+    monkeypatch.setattr("depthmap.db.migrate_sqlite", Mock(side_effect=sqlite3.OperationalError))
+    app = create_app(settings, FakeProvider(), SQLiteRepository(str(tmp_path / "new.db")))
+    with pytest.raises(sqlite3.OperationalError), TestClient(app):
+        pass
+
+
+def test_a_database_that_cannot_be_reached_does_not_stop_the_start(settings, caplog):
+    # nothing listens on port 1
+    repo = PostgresRepository("postgresql://nobody@127.0.0.1:1/none")
+    with TestClient(create_app(settings, FakeProvider(), repo)) as client:
+        assert client.get("/health").status_code == 200
+    assert "no database at start-up" in caplog.text
