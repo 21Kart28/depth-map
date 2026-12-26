@@ -4,9 +4,10 @@ from datetime import UTC, datetime
 import pytest
 from conftest import StubProvider, add_guests, bearer, guest_client
 
-from depthmap.api import create_app, warn_about_missing
+from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.limits import WINDOW_SECONDS, RateLimiter, client_key
+from depthmap.shared import warn_about_missing
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -130,7 +131,7 @@ def test_map_changes_and_feedback_have_a_limit_of_their_own(make_limited):
 
 
 def test_a_map_takes_no_more_than_its_number_of_changes(make_limited, monkeypatch):
-    monkeypatch.setattr("depthmap.api.MAX_ACTIONS", 1)
+    monkeypatch.setattr("depthmap.routes.map.MAX_ACTIONS", 1)
     client = make_limited()
     change = {"theme_id": "went-well", "action": "retire"}
     codes = [client.post("/map/actions", json=change).status_code for _ in range(2)]
