@@ -101,7 +101,8 @@ def create_app(
             commit=os.environ.get("RENDER_GIT_COMMIT"),
         ),
         limiter=RateLimiter(settings.rate_limit_client, settings.rate_limit_total),
-        small_writes=RateLimiter(settings.rate_limit_client, settings.rate_limit_total),
+        # ten times as many: someone who marks every dot on a Map sends a change for each
+        small_writes=RateLimiter(10 * settings.rate_limit_client, 10 * settings.rate_limit_total),
         model_places=BoundedSemaphore(MODEL_PLACES),
     )
 

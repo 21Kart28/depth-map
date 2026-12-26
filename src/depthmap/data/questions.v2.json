@@ -1,6 +1,6 @@
 {
   "version": "v2.2-placeholder",
-  "note": "Placeholder bank written to unblock the architecture. Every question must be re-checked by hand against plan v2 sections 3.1 and 3.2 before client use. See docs/PENDING.md.",
+  "note": "First drafts. No clinician has read them. See docs/PENDING.md.",
   "questions": [
     {
       "id": "rel-ep-01",

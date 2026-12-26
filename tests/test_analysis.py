@@ -59,7 +59,7 @@ def test_analyze_returns_analysis():
     assert 1 <= len(analysis.themes) <= 4
     assert set(analysis.themes) <= set(CODEBOOK.active_ids())
     assert [item.theme for item in analysis.theme_confidence] == analysis.themes
-    assert "nobody read your answer" in analysis.reflection
+    assert "no reflection on your answer" in analysis.reflection
     assert analysis.tone.labels == []
     assert analysis.follow_up_question.endswith("?")
     assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2.4"

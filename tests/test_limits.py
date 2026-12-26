@@ -122,11 +122,11 @@ def test_a_flagged_answer_over_the_rate_limit_is_refused_with_the_crisis_lines(m
 
 
 def test_map_changes_and_feedback_have_a_limit_of_their_own(make_limited):
-    client = make_limited(rate_limit_client=2)
+    client = make_limited(rate_limit_client=1)
     change = {"theme_id": "went-well", "action": "retire"}
-    codes = [client.post("/map/actions", json=change).status_code for _ in range(2)]
+    codes = [client.post("/map/actions", json=change).status_code for _ in range(9)]
     codes += [client.post("/feedback", json={"text": "Hello."}).status_code for _ in range(2)]
-    assert codes == [201, 201, 429, 429]
+    assert codes == [201] * 10 + [429]
     assert post(client).status_code == 201
 
 

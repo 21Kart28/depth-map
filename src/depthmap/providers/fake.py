@@ -58,7 +58,7 @@ class FakeProvider:
             # the answer is not quoted back: the wording rules cannot tell a quote from the
             # model's own words, so "I felt depressed" in an answer would get the entry refused
             "reflection": (
-                "This copy runs without a language model, so nobody read your answer. "
+                "This copy runs without a language model, so it has no reflection on your answer. "
                 "The themes below, if any, are keyword matches."
             ),
             "follow_up_question": "What happened right after that?",

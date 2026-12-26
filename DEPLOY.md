@@ -16,7 +16,7 @@ Know these before you start:
 2. Sign up at https://neon.tech with your GitHub account and create a project in the **AWS US West 2 (Oregon)** region, where `render.yaml` puts the web service. On the project's page choose **Connect** and copy the connection string. It starts with `postgresql://` and holds the database password, so keep it out of the repo.
 3. Sign up at https://render.com with your GitHub account and let Render read the `depth-map` repository.
 4. In the Render dashboard choose **New**, then **Blueprint**, and pick the `depth-map` repository and the branch from step 1. Render shows `depthmap-api` and asks for `DEPTHMAP_DATABASE_URL`: paste the Neon connection string. Choose **Apply**.
-5. Wait for the web service to show **Live**. The first build takes a few minutes. The build log is on the web service's **Events** page if it fails. The tables are made on the first request.
+5. Wait for the web service to show **Live**. The first build takes a few minutes. The build log is on the web service's **Events** page if it fails. The tables are made when the app starts, and a migration that fails stops the deploy, so the version before it stays up.
 6. Copy the web service's URL from the top of its page. It looks like `https://depthmap-api-xxxx.onrender.com`.
 7. Check it from your own machine:
 
@@ -24,7 +24,7 @@ Know these before you start:
    python scripts/smoke.py https://depthmap-api-xxxx.onrender.com
    ```
 
-   Every line should start with `ok`. The script makes one account and deletes it again. The interactive docs are at the same URL with `/docs` on the end.
+   Every line should start with `ok`. The script makes one account and deletes it again, also when a check fails. The interactive docs are at the same URL with `/docs` on the end.
 
 ## The web app on Vercel
 
@@ -38,6 +38,12 @@ The page in `web/` is built once and served as static files. `web/vercel.json` t
 6. Open the Vercel address, answer a question with something made up, and check that the analysis and the Map appear.
 
 `VITE_API_URL` is read when the page is built, so after changing it, redeploy on Vercel.
+
+## What a push to main does
+
+Render and Vercel both start on their own. Render needs minutes and Vercel seconds, and a new page on the old API stored answers under the wrong person when it was tried. So `web/scripts/wait-for-api.mjs` holds a production build until the API's `/health` names the same commit, for at most 20 minutes. If that never happens the build fails and the old page stays up. It needs the commit from Vercel, which gives it to a build as long as **Automatically expose System Environment Variables** is ticked under the project's environment variables.
+
+The `live` workflow on GitHub waits for the same commit, runs the smoke script against the live API and checks that the page was built from it. It can also be started by hand on the Actions tab. Vercel builds a preview of every branch except `run-eval` and `eval-*` (`web/vercel.json`).
 
 ## Turn on the real model
 
@@ -63,7 +69,7 @@ UPDATE people SET invited = false WHERE username = 'their-name';
 - `DEPTHMAP_MONTHLY_BUDGET` adds up what each call cost, from its tokens and the prices in `src/depthmap/trace.py`. When the month's sum reaches the budget, new answers for the real model get a 429 until the 1st at 00:00 UTC. A flagged answer still gets the crisis lines.
 - The check comes before an answer and the cost is known after it, so answers already with the model can go past the budget. At most 20 are at once. With `claude-haiku-5-5` the longest possible answer costs at most $0.06 and the longest possible question to `POST /ask` at most $0.23, so the most it can go over is about $4.60. That takes 20 people sending 5,000 emoji each at the same second to `POST /ask`, which the page does not use. With 20 of the longest answers it is about $1.20. A dearer model raises both by as much as its price is higher.
 - A call that times out returns no token count, so it is recorded as $0. Anthropic may still charge for it. This is one more reason for the limit in step 1.
-- The app refuses to start with a budget and a model that has no price in `trace.py`, or with a budget and a hosted embedder, because it could not count what they cost.
+- The app refuses to start with a budget and a model that has no price in `trace.py`, because it could not count what it costs.
 - Checking a guest's answer for danger took Haiku about 780 tokens read and 60 written in the evals, so 1,000 of them cost about $0.11. These checks stop once the month's spending, by guests and invited people together, reaches half of the budget, so a flood of guests leaves the other half to invited people. After that the phrase lists check guests alone, and the log says so. They do not count towards the daily limit.
 - `DEPTHMAP_DAILY_MODEL_ANSWERS` limits a day to 200 answers and questions together. A failed call is not sent again.
 
@@ -82,7 +88,7 @@ DELETE FROM feedback WHERE client_id NOT IN (SELECT id FROM people);
 COMMIT;
 ```
 
-Read the feedback first if you want to keep it, or leave its line out. The command line app stores its entries under the id `local`, so on a database you also use with `python -m depthmap` this deletes those too.
+Read the feedback first if you want to keep it, or leave its line out.
 
 ## What a delete leaves behind
 
@@ -110,7 +116,7 @@ What people type in the feedback box is in the `feedback` table. To read it, ope
 
 ## Limits on answers
 
-`POST /entries` and `POST /ask` together take 30 answers and questions in ten minutes from one address and 100 from everyone together, then replies 429. An answer the phrase lists flag is let through all the same, so its writer still gets the crisis lines.
+`POST /entries` and `POST /ask` together take 30 answers and questions in ten minutes from one address and 100 from everyone together, then replies 429. The 429 for an answer the phrase lists flag carries the crisis lines, and the page shows them. Changes to the Map and feedback have a limit of their own, ten times as high.
 
 The address comes from the `CF-Connecting-IP` header, which `render.yaml` names. [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/) sets it on the way to Render. Render says it uses Cloudflare but does not document the header, and this has not been checked on the live copy. If the header is missing, everyone counts as one client. If someone finds a way to forge it, the limit of 100 still holds.
 
@@ -118,5 +124,5 @@ Signing in and making an account share a limit of their own: 10 tries in ten min
 
 ## Later
 
-- To move to another database, change `DEPTHMAP_DATABASE_URL` under **Environment**. The tables are made on the first request; the old entries stay in the old database.
-- Every push to the deployed branch redeploys the web service.
+- To move to another database, change `DEPTHMAP_DATABASE_URL` under **Environment**. The tables are made when the app starts; the old entries stay in the old database.
+- Every push to the deployed branch redeploys the web service. The image installs the versions in `constraints.txt`, so a push does not bring in a new release of a library on its own.

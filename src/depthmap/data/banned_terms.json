@@ -1,6 +1,6 @@
 {
   "version": "v1-placeholder",
-  "note": "Placeholder rules written to unblock the architecture. Every pattern must be reviewed by hand before any client use. See docs/PENDING.md.",
+  "note": "First drafts. They miss some and turn down a few harmless sentences. See docs/PENDING.md.",
   "rules": [
     {
       "id": "advice-second-person",

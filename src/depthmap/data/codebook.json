@@ -1,6 +1,6 @@
 {
   "version": "v1.2-placeholder",
-  "note": "Placeholder vocabulary written to unblock the architecture. Every definition must be reviewed by hand before any client use. See docs/PENDING.md.",
+  "note": "First drafts. No clinician has read them. See docs/PENDING.md.",
   "rules": [
     "No diagnostic labels, severities, or disorder names.",
     "No schema names from the Young Schema Questionnaire.",
