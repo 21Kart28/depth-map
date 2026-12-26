@@ -210,7 +210,6 @@ def test_the_daily_count_survives_a_restart_on_postgres(postgres_url):
     [
         ({"provider": "fake"}, None),
         ({"provider": "anthropic"}, 200),
-        ({"provider": "fake", "embedding_provider": "openai"}, 200),
         ({"provider": "anthropic", "daily_model_answers": 5}, 5),
     ],
 )
@@ -285,6 +284,3 @@ def test_a_budget_that_cannot_be_kept_stops_the_start(repo):
         create_app(unknown, repo=repo)
     # no budget, no price needed
     create_app(unknown.model_copy(update={"monthly_budget": None}), repo=repo)
-    paid = {"embedding_provider": "voyage", "voyage_api_key": "test-key", "monthly_budget": 5}
-    with pytest.raises(ValueError, match="cannot count what voyage charges"):
-        create_app(Settings(_env_file=None, provider="fake", **paid), repo=repo)

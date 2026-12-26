@@ -86,15 +86,11 @@ class Pipeline:
         )
         # counting an unknown price as zero would leave the budget open without a word
         if self.settings.monthly_budget is not None:
-            model, service = self.provider.model, self.settings.embedding_provider
+            model = self.provider.model
             if self.provider.name == "anthropic" and model not in PRICES:
                 raise ValueError(
                     f"DEPTHMAP_MONTHLY_BUDGET needs the price of {model}: add it to PRICES in"
                     " src/depthmap/trace.py"
-                )
-            if service in ("openai", "voyage"):
-                raise ValueError(
-                    f"DEPTHMAP_MONTHLY_BUDGET cannot count what {service} charges: unset one"
                 )
 
     @property

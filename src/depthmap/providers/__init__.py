@@ -10,7 +10,6 @@ from depthmap.providers.base import (
 from depthmap.providers.embeddings import (
     EmbeddingProvider,
     FakeEmbeddingProvider,
-    HTTPEmbeddingProvider,
     LocalEmbeddingProvider,
 )
 from depthmap.providers.fake import FakeProvider
@@ -21,7 +20,6 @@ __all__ = [
     "EmbeddingProvider",
     "FakeEmbeddingProvider",
     "FakeProvider",
-    "HTTPEmbeddingProvider",
     "LLMProvider",
     "LocalEmbeddingProvider",
     "LocalProvider",
@@ -53,14 +51,7 @@ def get_embedding_provider(settings: Settings) -> EmbeddingProvider | None:
         return None
     if service == "fake":
         return FakeEmbeddingProvider()
-    if service == "local":
-        folder = settings.embedding_folder
-        if not (folder / "model.onnx").exists():
-            raise ValueError(f"no model in {folder}: run python scripts/get_model.py")
-        return LocalEmbeddingProvider(folder)
-    key = settings.openai_api_key if service == "openai" else settings.voyage_api_key
-    if key is None:
-        raise ValueError(f"embedding provider {service} needs its API key")
-    return HTTPEmbeddingProvider(
-        service, key.get_secret_value(), model=settings.embedding_model, timeout=settings.timeout
-    )
+    folder = settings.embedding_folder
+    if not (folder / "model.onnx").exists():
+        raise ValueError(f"no model in {folder}: run python scripts/get_model.py")
+    return LocalEmbeddingProvider(folder)

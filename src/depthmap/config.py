@@ -14,19 +14,13 @@ class Settings(BaseSettings):
     )
 
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
-    openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
-    voyage_api_key: SecretStr | None = Field(default=None, validation_alias="VOYAGE_API_KEY")
     provider: Literal["fake", "anthropic", "local"] | None = None
     # where the server of the local model listens
     local_url: str = "http://127.0.0.1:8080"
-    # never picked from a key that happens to be set: a hosted service gets entry text, so
-    # it has to be asked for by name
-    # none looks earlier entries up by shared words; fake makes a crude vector, for tests
-    embedding_provider: Literal["none", "local", "fake", "openai", "voyage"] = "none"
+    # local is a small sentence model on this machine; fake makes a crude vector, for tests
+    embedding_provider: Literal["none", "local", "fake"] = "none"
     # where scripts/get_model.py puts the files of the local model
     embedding_folder: Path = Path("models/all-MiniLM-L6-v2")
-    # None means the service's default model
-    embedding_model: str | None = None
     # None means claude-haiku-5-5 for anthropic and qwen3.5-4b for local
     model: str | None = None
     timeout: float = 60.0
@@ -85,8 +79,7 @@ class Settings(BaseSettings):
             self.risk_classifier = self.provider != "fake"
         if self.model is None:
             self.model = "qwen3.5-4b" if self.provider == "local" else "claude-haiku-5-5"
-        paid = self.provider == "anthropic" or self.embedding_provider in ("openai", "voyage")
-        if self.daily_model_answers is None and paid:
+        if self.daily_model_answers is None and self.provider == "anthropic":
             self.daily_model_answers = 200
         return self
 
