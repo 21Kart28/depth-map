@@ -29,6 +29,7 @@ import { FeedbackForm } from "./FeedbackForm";
 import { MapView } from "./MapView";
 import { IN_DANGER, Notice } from "./Notice";
 import { CrisisLines, SafeReply } from "./SafeReply";
+import { Recorded } from "./Recorded";
 import { dropToken, saveSession, savedSession } from "./session";
 import { ThemeButton } from "./ThemeButton";
 import { Waiting } from "./Waiting";
@@ -291,6 +292,8 @@ export function App() {
                 {reply.analysis.themes.length > 0
                   ? "Your answer is saved and its themes are on your Map. A theme gets a solid line once it has come up in at least 3 answers over at least 14 days."
                   : "Your answer is saved. No theme was found in it, so your Map stays as it was."}
+                {reply.provider === "fake" &&
+                  " The recorded reply below shows what an AI model wrote to another answer."}
               </p>
             </>
           )}
@@ -322,6 +325,7 @@ export function App() {
             </form>
           )}
           {reply && !question && nextButton}
+          <Recorded question={FIRST.text} />
           {busy && <Waiting />}
           {(error || help) && (
             // one block, so a screen reader says all of it and a small phone scrolls to all of it

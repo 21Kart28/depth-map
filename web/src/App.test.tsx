@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import bank from "../../src/depthmap/data/questions.v2.json";
 import { App, FIRST } from "./App";
 import { ENTRY, FLAGGED, MAP, QUESTION, fakeServer, refuse } from "./fakeServer";
 
@@ -36,9 +37,19 @@ test("sends the answer and shows the analysis and the map", async () => {
   expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
   expect(screen.getByText("putting off task")).toBeTruthy();
   expect(screen.getByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
+  expect(screen.getByText(/The recorded reply below shows what an AI model wrote/)).toBeTruthy();
   expect(server.body("POST /entries")).toEqual({
     question_id: "avoid-01",
     response: "I put off the landlord call again.",
+  });
+});
+
+test("the question in the page is the first one the bank gives a new visitor", () => {
+  const first = bank.questions.find((question) => !question.clinician_gated)!;
+  expect(FIRST).toMatchObject({
+    to: { question_id: first.id },
+    framing: first.framing,
+    text: first.question,
   });
 });
 
@@ -289,6 +300,7 @@ test("the question asked back has a box of its own, next to the next question", 
 
   // the crisis lines come right after the box, before the answer that was sent
   const [notice, sent] = [screen.getByText(/^In the US, call 911/), screen.getByText(/landlord call again/)];
+  expect(screen.queryByText(/recorded reply below/)).toBeNull();
   expect(box.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(notice.compareDocumentPosition(sent)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 

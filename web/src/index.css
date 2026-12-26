@@ -1094,6 +1094,14 @@ summary:hover {
   border-top: 1px solid var(--line);
 }
 
+.recorded {
+  margin-top: 1.5rem;
+}
+
+.recorded > :not(button) {
+  margin-top: 0.75rem;
+}
+
 blockquote {
   margin: 0.5rem 0 0;
   white-space: pre-wrap;
