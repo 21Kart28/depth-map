@@ -2,7 +2,7 @@ import json
 from datetime import timedelta
 
 import pytest
-from conftest import add_guests, bearer, guest_client
+from conftest import StubProvider, add_guests, bearer, guest_client
 from test_api import ANSWER, RISKY, FlaggingClassifier, RecordingProvider, post_entry
 from test_store import NOW, make_entry
 
@@ -207,7 +207,7 @@ def test_calls_are_recorded_and_no_text_is_logged(make_client, repo, caplog):
 
 def test_no_usable_answer_is_a_502(make_client):
     post_entry(make_client(), response=ANSWER)
-    reply = ask_api(make_client(FakeProvider(raw="not json")), "What happened?")
+    reply = ask_api(make_client(StubProvider(raw="not json")), "What happened?")
     assert (reply.status_code, reply.json()["error"]) == (502, "no_answer")
 
 

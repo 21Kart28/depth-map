@@ -4,7 +4,7 @@ import re
 from pydantic import BaseModel
 
 from depthmap.codebook import load_codebook
-from depthmap.providers.base import ProviderError, ProviderRefusal, Reply
+from depthmap.providers.base import Reply
 
 
 class FakeProvider:
@@ -13,19 +13,7 @@ class FakeProvider:
     name = "fake"
     model = "keywords"
 
-    def __init__(
-        self,
-        fail: bool = False,
-        raw: str | None = None,
-        violations: str | None = None,
-        refuse: bool = False,
-    ):
-        self.fail = fail
-        self.refuse = refuse
-        self.raw = raw
-        # a phrase added to every reflection, for driving the output validator in tests
-        self.violations = violations
-        self.calls = 0
+    def __init__(self):
         self._code_ids = load_codebook().active_ids()
 
     def _ask(self, user: str) -> dict:
@@ -42,13 +30,6 @@ class FakeProvider:
         }
 
     def complete_json(self, system: str, user: str, schema: type[BaseModel]) -> Reply:
-        self.calls += 1
-        if self.fail:
-            raise ProviderError("provider failed: fake failure")
-        if self.refuse:
-            raise ProviderRefusal()
-        if self.raw is not None:
-            return Reply(self.raw)
         # the risk classifier shares this provider; offline it finds nothing, so the phrase
         # lists are the only thing that can flag an entry
         if getattr(schema, "__name__", "") == "RiskClassification":
@@ -66,8 +47,6 @@ class FakeProvider:
             f"Word count of your answer: {len(answer.split())}. The offline provider matched "
             "themes by keyword and wrote nothing about the answer itself."
         )
-        if self.violations:
-            reflection += f" {self.violations}"
         analysis = {
             "themes": themes,
             "candidate_themes": [],

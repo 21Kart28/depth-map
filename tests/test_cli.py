@@ -1,13 +1,13 @@
 from datetime import timedelta
 
 import pytest
+from conftest import StubProvider
 from test_api import RecordingProvider
 from test_store import NOW, make_entry
 
 from depthmap.cli import main
 from depthmap.codebook import load_codebook
 from depthmap.prompts.analysis import EARLIER_HEADER
-from depthmap.providers import FakeProvider
 from depthmap.questions import load_bank
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -88,7 +88,7 @@ def test_ctrl_c_and_end_of_input_quit(run, stored, key_press):
 
 
 def test_ctrl_c_while_waiting_for_the_analysis_quits(run, stored, monkeypatch):
-    provider = FakeProvider()
+    provider = StubProvider()
 
     def interrupted(system, user, schema):
         raise KeyboardInterrupt
@@ -105,21 +105,21 @@ def test_blank_answer_stores_nothing(run, stored):
 
 
 def test_unparsable_reply_prints_the_problems(run, stored):
-    out = run([ANSWER, "q"], provider=FakeProvider(raw="not json"))
+    out = run([ANSWER, "q"], provider=StubProvider(raw="not json"))
     assert "the analysis didn't pass validation:" in out
     assert "Invalid JSON" in out
     assert stored.list() == []
 
 
 def test_rejected_reply_prints_the_rules(run, stored):
-    out = run([ANSWER, "q"], provider=FakeProvider(violations="You should call them today."))
+    out = run([ANSWER, "q"], provider=StubProvider(violations="You should call them today."))
     assert "the analysis was rejected:" in out
     assert "advice" in out
     assert stored.list() == []
 
 
 def test_provider_error_is_printed(run, stored):
-    out = run([ANSWER, "q"], provider=FakeProvider(fail=True))
+    out = run([ANSWER, "q"], provider=StubProvider(fail=True))
     assert "provider failed: fake failure" in out
     assert stored.list() == []
 
@@ -162,7 +162,7 @@ def test_ask_prints_the_answer_and_its_entries(run):
 def test_ask_without_a_usable_reply_stops_with_a_message(run):
     run([ANSWER, "q"])
     with pytest.raises(SystemExit, match="no usable answer"):
-        run([], "--ask", "What happened?", provider=FakeProvider(raw="not json"))
+        run([], "--ask", "What happened?", provider=StubProvider(raw="not json"))
 
 
 def test_a_used_up_budget_is_printed(run, stored, monkeypatch):

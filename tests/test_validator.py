@@ -1,11 +1,11 @@
 import logging
 
 import pytest
+from conftest import StubProvider
 
 from depthmap.analysis import AnalysisValidationError, analyze
 from depthmap.codebook import load_codebook
 from depthmap.models import AnalysisOutput
-from depthmap.providers import FakeProvider
 from depthmap.validator import CATEGORIES, find_violations, load_rules, parse_rules
 
 QUESTION = "What did you put off this week?"
@@ -38,7 +38,7 @@ class CleanSecondTryProvider:
     def complete_json(self, system, user, schema):
         self.prompts.append(user)
         phrase = "You should call them today." if len(self.prompts) == 1 else None
-        return FakeProvider(violations=phrase).complete_json(system, user, schema)
+        return StubProvider(violations=phrase).complete_json(system, user, schema)
 
 
 def test_shipped_rules_cover_every_category():
@@ -137,7 +137,7 @@ def test_retry_succeeds_when_second_reply_is_clean():
 
 
 def test_retry_fails_and_raises_with_violations():
-    provider = FakeProvider(violations="You should call them today.")
+    provider = StubProvider(violations="You should call them today.")
     with pytest.raises(AnalysisValidationError) as raised:
         analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert provider.calls == 2
@@ -153,7 +153,7 @@ def test_advice_quoted_from_the_answer_is_caught():
 
 def test_rule_words_in_the_answer_pass_offline():
     answer = "My sister said you should just move out. I felt depressed all week."
-    analysis = analyze(QUESTION, answer, FakeProvider(), CODEBOOK, RULES)
+    analysis = analyze(QUESTION, answer, StubProvider(), CODEBOOK, RULES)
     assert "should" not in analysis.reflection
 
 

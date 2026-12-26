@@ -5,7 +5,7 @@ from threading import Event
 
 import psycopg
 import pytest
-from conftest import add_guests, bearer, guest_client
+from conftest import StubProvider, add_guests, bearer, guest_client
 from fastapi.testclient import TestClient
 from test_api import ANSWER, RISKY, WaitingProvider, post_entry
 from test_store import make_call, make_entry
@@ -16,7 +16,7 @@ from depthmap.config import Settings
 from depthmap.db import connect
 from depthmap.map import ThemeAction
 from depthmap.models import Feedback, Person, Session
-from depthmap.providers import FakeEmbeddingProvider, FakeProvider
+from depthmap.providers import FakeEmbeddingProvider
 from depthmap.store import NameTaken, PersonGone
 from depthmap.store_postgres import PostgresRepository
 
@@ -30,7 +30,7 @@ def make_visitor(repo):
 
     def make(provider=None, embedder=None, /, **options):
         settings = Settings(_env_file=None, **({"provider": "fake"} | options))
-        return TestClient(create_app(settings, provider or FakeProvider(), repo, embedder))
+        return TestClient(create_app(settings, provider or StubProvider(), repo, embedder))
 
     return make
 
@@ -311,7 +311,7 @@ def test_no_more_hashes_than_there_are_places(make_visitor, monkeypatch):
 
 
 def test_only_accounts_with_the_code_reach_the_provider(make_visitor):
-    provider = FakeProvider()
+    provider = StubProvider()
     provider.name = "anthropic"
     visitor = make_visitor(
         provider, invite_code="the code", risk_classifier=True, daily_model_answers=1
@@ -336,7 +336,7 @@ def test_only_accounts_with_the_code_reach_the_provider(make_visitor):
 
 
 def test_without_a_code_everyone_reaches_the_provider(make_visitor):
-    provider = FakeProvider()
+    provider = StubProvider()
     post_entry(visitor := make_visitor(provider), headers=bearer(new_token(visitor)))
     assert provider.calls == 1
 
@@ -423,7 +423,7 @@ def test_codes_cannot_be_guessed_quickly(make_checked):
 INDIRECT = "I am so tired of existing."
 
 
-class Checker(FakeProvider):
+class Checker(StubProvider):
     """Finds the one sentence the phrase lists do not know, for half a dollar a call."""
 
     name = "anthropic"
@@ -544,7 +544,7 @@ def test_what_a_guest_wrote_is_not_shown_to_the_model_after_joining(make_checked
     ],
 )
 def test_a_check_that_would_check_nothing_stops_the_start(make_checked, change, message):
-    checker = FakeProvider() if change.get("provider") == "fake" else Checker()
+    checker = StubProvider() if change.get("provider") == "fake" else Checker()
     with pytest.raises(ValueError, match=message):
         make_checked(checker, **change)
 
@@ -709,7 +709,7 @@ def test_export_has_everything_the_person_wrote(visitor):
 
 def test_names_passwords_tokens_and_answers_are_not_logged(make_visitor, caplog):
     caplog.set_level("DEBUG")
-    visitor = make_visitor(FakeProvider(fail=True), invite_code="the-code")
+    visitor = make_visitor(StubProvider(fail=True), invite_code="the-code")
     guest = new_token(visitor)
     person = {"username": "zebra", "password": PASSWORD, "invite_code": "the-code"}
     token = new_token(visitor, "/accounts", person, token=guest)

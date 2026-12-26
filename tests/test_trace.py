@@ -1,12 +1,12 @@
 import pytest
-from conftest import guest_client
+from conftest import StubProvider, guest_client
 from fastapi.testclient import TestClient
 from test_api import ANSWER, RISKY, post_entry
 from test_store import make_call
 
 from depthmap.api import create_app
 from depthmap.config import Settings
-from depthmap.providers import FakeProvider, ProviderRefusal
+from depthmap.providers import ProviderRefusal
 from depthmap.store import InMemoryRepository
 from depthmap.trace import LONG_PROMPT, cost, percentile, summarize
 
@@ -34,25 +34,25 @@ def outcomes(repo):
 
 
 def test_each_call_of_an_answer_is_recorded_under_its_id(repo, send):
-    entry = send(FakeProvider()).json()
+    entry = send(StubProvider()).json()
     assert outcomes(repo) == [("RiskClassification", "replied"), ("AnalysisOutput", "replied")]
     assert {call.answer_id for call in repo.list_model_calls(limit=10)} == {entry["id"]}
 
 
 def test_a_failed_answer_leaves_a_record(repo, send):
-    assert send(FakeProvider(fail=True)).status_code == 502
+    assert send(StubProvider(fail=True)).status_code == 502
     assert outcomes(repo) == [("RiskClassification", "failed")]
     assert repo.list() == []
 
 
 def test_a_refusal_is_told_from_a_failure(repo, send):
     # the classifier refusing counts as a flag, so the person still gets the fixed reply
-    assert "resources" in send(FakeProvider(refuse=True)).json()
+    assert "resources" in send(StubProvider(refuse=True)).json()
     assert outcomes(repo) == [("RiskClassification", "refused")]
 
 
 def test_a_refused_call_keeps_its_tokens(repo, send):
-    class Refusing(FakeProvider):
+    class Refusing(StubProvider):
         def complete_json(self, system, user, schema):
             raise ProviderRefusal(7, 3)
 
@@ -62,7 +62,7 @@ def test_a_refused_call_keeps_its_tokens(repo, send):
 
 
 def test_an_answer_the_phrase_lists_flag_reaches_no_model(repo, send):
-    send(FakeProvider(), response=RISKY)
+    send(StubProvider(), response=RISKY)
     assert repo.list_model_calls(limit=10) == []
 
 
@@ -71,12 +71,12 @@ def test_a_record_that_cannot_be_stored_does_not_cost_the_reply(repo, send, monk
         raise OSError("disk full")
 
     monkeypatch.setattr(repo, "add_model_calls", broken)
-    assert send(FakeProvider()).status_code == 201
+    assert send(StubProvider()).status_code == 201
 
 
 def test_no_answer_text_is_logged_or_recorded(repo, send, caplog):
     caplog.set_level("INFO")
-    send(FakeProvider())
+    send(StubProvider())
     assert "AnalysisOutput call to keywords replied" in caplog.text
     recorded = "".join(call.model_dump_json() for call in repo.list_model_calls(limit=10))
     assert ANSWER not in caplog.text + recorded
@@ -114,7 +114,7 @@ def test_a_long_prompt_costs_five_times_as_much():
 
 
 def test_admin_stats_show_the_calls(repo, send):
-    send(FakeProvider())
+    send(StubProvider())
     settings = Settings(_env_file=None, provider="fake", admin_token="test-token")
     client = TestClient(create_app(settings, repo=repo))
     body = client.get("/admin/stats", headers={"Authorization": "Bearer test-token"}).json()

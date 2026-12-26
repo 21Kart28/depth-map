@@ -2,6 +2,7 @@ import json
 from datetime import UTC, datetime
 
 import pytest
+from conftest import StubProvider
 from test_store import make_entry
 
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError, analyze
@@ -11,7 +12,7 @@ from depthmap.prompts.analysis import (
     build_system_prompt,
     build_user_prompt,
 )
-from depthmap.providers import FakeProvider, ProviderError, ProviderRefusal, Reply
+from depthmap.providers import ProviderError, ProviderRefusal, Reply
 from depthmap.validator import load_rules
 
 QUESTION = "What did you put off this week?"
@@ -21,7 +22,7 @@ RULES = load_rules()
 
 
 def fake_reply(**changes):
-    reply = json.loads(FakeProvider().complete_json("", f"Answer: {ANSWER}", None).text)
+    reply = json.loads(StubProvider().complete_json("", f"Answer: {ANSWER}", None).text)
     return json.dumps(reply | changes)
 
 
@@ -37,10 +38,10 @@ class SecondTryProvider:
         self.user = user
         if self.calls == 1:
             return Reply("not json")
-        return FakeProvider().complete_json(system, user, schema)
+        return StubProvider().complete_json(system, user, schema)
 
 
-class RecordingProvider(FakeProvider):
+class RecordingProvider(StubProvider):
     def complete_json(self, system, user, schema):
         self.user = user
         return super().complete_json(system, user, schema)
@@ -48,12 +49,12 @@ class RecordingProvider(FakeProvider):
 
 def test_a_nul_in_the_reply_is_dropped():
     raw = fake_reply(reflection="You wrote about a call\0 that was put off again this week.")
-    analysis = analyze(QUESTION, ANSWER, FakeProvider(raw=raw), CODEBOOK, RULES)
+    analysis = analyze(QUESTION, ANSWER, StubProvider(raw=raw), CODEBOOK, RULES)
     assert analysis.reflection == "You wrote about a call that was put off again this week."
 
 
 def test_analyze_returns_analysis():
-    provider = FakeProvider()
+    provider = StubProvider()
     analysis = analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert 1 <= len(analysis.themes) <= 4
     assert set(analysis.themes) <= set(CODEBOOK.active_ids())
@@ -66,17 +67,17 @@ def test_analyze_returns_analysis():
 
 
 def test_fake_output_is_deterministic():
-    first = analyze(QUESTION, ANSWER, FakeProvider(), CODEBOOK, RULES)
-    assert first == analyze(QUESTION, ANSWER, FakeProvider(), CODEBOOK, RULES)
+    first = analyze(QUESTION, ANSWER, StubProvider(), CODEBOOK, RULES)
+    assert first == analyze(QUESTION, ANSWER, StubProvider(), CODEBOOK, RULES)
 
 
 def test_the_keyword_program_does_not_guess():
     # it used to pick a theme by the length of the answer when no word matched
-    assert analyze(QUESTION, "Toast again.", FakeProvider(), CODEBOOK, RULES).themes == []
+    assert analyze(QUESTION, "Toast again.", StubProvider(), CODEBOOK, RULES).themes == []
 
 
 def test_bad_json_retries_once_then_raises():
-    provider = FakeProvider(raw="not json")
+    provider = StubProvider(raw="not json")
     with pytest.raises(AnalysisParseError) as raised:
         analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert provider.calls == 2
@@ -103,7 +104,7 @@ def test_a_rejected_wording_is_asked_again_with_the_answer():
 
 
 def test_follow_up_without_question_mark_is_rejected():
-    provider = FakeProvider(raw=fake_reply(follow_up_question="Tell me more about the landlord."))
+    provider = StubProvider(raw=fake_reply(follow_up_question="Tell me more about the landlord."))
     with pytest.raises(AnalysisParseError) as raised:
         analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert "follow_up_question" in raised.value.problems[0]
@@ -113,7 +114,7 @@ def test_unknown_theme_id_is_rejected():
     reply = fake_reply(
         themes=["shadow-work"], theme_confidence=[{"theme": "shadow-work", "confidence": "high"}]
     )
-    provider = FakeProvider(raw=reply)
+    provider = StubProvider(raw=reply)
     with pytest.raises(AnalysisParseError) as raised:
         analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert raised.value.problems == ["themes: use only listed ids"]
@@ -126,32 +127,32 @@ def test_five_themes_are_rejected():
         themes=five, theme_confidence=[{"theme": theme, "confidence": "low"} for theme in five]
     )
     with pytest.raises(AnalysisParseError) as raised:
-        analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES)
+        analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES)
     assert raised.value.problems[0].startswith("themes:")
 
 
 def test_confidence_for_another_theme_is_rejected():
     reply = fake_reply(theme_confidence=[{"theme": "went-well", "confidence": "low"}])
     with pytest.raises(AnalysisParseError) as raised:
-        analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES)
+        analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES)
     assert "theme_confidence" in raised.value.problems[0]
 
 
 def test_a_feeling_named_by_the_model_is_dropped():
     reply = fake_reply(client_emotion="calm")
-    analysis = analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES)
+    analysis = analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES)
     assert analysis.client_emotion is None
 
 
 def test_provider_error_propagates():
-    provider = FakeProvider(fail=True)
+    provider = StubProvider(fail=True)
     with pytest.raises(ProviderError):
         analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert provider.calls == 1
 
 
 def test_refusal_is_not_retried():
-    provider = FakeProvider(refuse=True)
+    provider = StubProvider(refuse=True)
     with pytest.raises(ProviderRefusal):
         analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert provider.calls == 1
@@ -200,14 +201,14 @@ def test_date_of_a_shown_entry_is_allowed_in_the_reply():
         reflection="On 2026-11-03 you wrote about the lease, and now about the call."
     )
     shown = [earlier_entry("The lease runs out soon.", 3)]
-    analysis = analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
+    analysis = analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
     assert "2026-11-03" in analysis.reflection
 
 
 def test_date_in_a_follow_up_question_is_allowed_in_the_reply():
     reply = fake_reply(reflection="On 2026-11-03 you called the landlord, and nobody answered.")
     question = "What happened when you called on 2026-11-03?"
-    analysis = analyze(question, "Nobody answered.", FakeProvider(raw=reply), CODEBOOK, RULES)
+    analysis = analyze(question, "Nobody answered.", StubProvider(raw=reply), CODEBOOK, RULES)
     assert "2026-11-03" in analysis.reflection
 
 
@@ -217,11 +218,11 @@ def test_date_of_an_entry_that_was_not_shown_is_rejected():
     )
     shown = [earlier_entry("The lease runs out soon.", 3)]
     with pytest.raises(AnalysisValidationError):
-        analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
+        analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
 
 
 def test_answer_that_fits_no_code_can_have_no_themes():
-    provider = FakeProvider(raw=fake_reply(themes=[], theme_confidence=[]))
+    provider = StubProvider(raw=fake_reply(themes=[], theme_confidence=[]))
     analysis = analyze(QUESTION, ANSWER, provider, CODEBOOK, RULES)
     assert analysis.themes == []
     assert provider.calls == 1
@@ -242,4 +243,4 @@ def test_earlier_entry_named_without_its_date_is_rejected():
     for words in ("In your last entry you wrote about", "As you said before, this is about"):
         reply = fake_reply(reflection=f"{words} the lease, and now about the call.")
         with pytest.raises(AnalysisValidationError):
-            analyze(QUESTION, ANSWER, FakeProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
+            analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES, earlier=shown)

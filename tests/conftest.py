@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import UTC, datetime
 
@@ -9,7 +10,7 @@ from depthmap.accounts import token_hash
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.models import Person, Session
-from depthmap.providers import FakeProvider
+from depthmap.providers import FakeProvider, ProviderError, ProviderRefusal, Reply
 from depthmap.store import InMemoryRepository
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
@@ -29,6 +30,29 @@ def offline_env(monkeypatch):
 def quick_hashes(monkeypatch):
     # the real setting takes an eighth of a second, for every sign-in in the suite
     monkeypatch.setattr("depthmap.accounts.N", 2)
+
+
+class StubProvider(FakeProvider):
+    """The keyword program with a switch for each way a model call can go wrong."""
+
+    def __init__(self, fail=False, raw=None, violations=None, refuse=False):
+        super().__init__()
+        self.fail, self.raw, self.violations, self.refuse = fail, raw, violations, refuse
+        self.calls = 0
+
+    def complete_json(self, system, user, schema):
+        self.calls += 1
+        if self.fail:
+            raise ProviderError("provider failed: fake failure")
+        if self.refuse:
+            raise ProviderRefusal()
+        if self.raw is not None:
+            return Reply(self.raw)
+        reply = json.loads(super().complete_json(system, user, schema).text)
+        if self.violations and "reflection" in reply:
+            # a phrase added to every reflection, for driving the output validator
+            reply["reflection"] += f" {self.violations}"
+        return Reply(json.dumps(reply))
 
 
 def add_guests(repo, *names):

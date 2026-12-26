@@ -2,12 +2,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import pytest
-from conftest import add_guests, bearer, guest_client
+from conftest import StubProvider, add_guests, bearer, guest_client
 
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.limits import WINDOW_SECONDS, RateLimiter, client_key
-from depthmap.providers import FakeProvider
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -28,7 +27,7 @@ class Clock:
 def make_limited(repo):
     def make(provider=None, **options):
         settings = Settings(_env_file=None, **({"provider": "fake"} | options))
-        return guest_client(create_app(settings, provider or FakeProvider(), repo), repo)
+        return guest_client(create_app(settings, provider or StubProvider(), repo), repo)
 
     return make
 
@@ -112,7 +111,7 @@ def test_the_total_holds_when_every_request_has_a_new_address(make_limited):
 
 
 def test_a_flagged_answer_gets_the_crisis_lines_over_every_limit(make_limited, repo):
-    provider = FakeProvider()
+    provider = StubProvider()
     client = make_limited(
         provider, rate_limit_client=1, daily_model_answers=1, risk_classifier=True
     )
@@ -128,7 +127,7 @@ def test_a_flagged_answer_gets_the_crisis_lines_over_every_limit(make_limited, r
 
 
 def test_over_the_daily_limit_no_model_is_called(make_limited, repo):
-    provider = FakeProvider()
+    provider = StubProvider()
     client = make_limited(provider, daily_model_answers=1, risk_classifier=True)
     assert post(client).status_code == 201
     calls = provider.calls
@@ -141,7 +140,7 @@ def test_over_the_daily_limit_no_model_is_called(make_limited, repo):
 
 
 def test_a_failed_analysis_uses_up_a_place(make_limited):
-    client = make_limited(FakeProvider(fail=True), daily_model_answers=1)
+    client = make_limited(StubProvider(fail=True), daily_model_answers=1)
     assert post(client).status_code == 502
     assert post(client).status_code == 429
 
@@ -187,7 +186,7 @@ def test_the_daily_limit_is_on_when_a_paid_service_is(options, limit):
     assert Settings(_env_file=None, **options).daily_model_answers == limit
 
 
-class PaidProvider(FakeProvider):
+class PaidProvider(StubProvider):
     """Replies like the keyword program, at a million tokens written per call: half a dollar."""
 
     name = "anthropic"

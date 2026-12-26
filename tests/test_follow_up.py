@@ -5,19 +5,19 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock
 
 import pytest
-from conftest import add_guests, bearer, guest_client
+from conftest import StubProvider, add_guests, bearer, guest_client
 from fastapi.testclient import TestClient
 from test_api import ANSWER, RISKY, WaitingProvider, post_entry
 
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.models import AnalysisOutput
-from depthmap.providers import FakeProvider, ProviderError
+from depthmap.providers import ProviderError
 
 ANSWER_BACK = "I turned the phone over and washed the dishes."
 
 
-class AskingProvider(FakeProvider):
+class AskingProvider(StubProvider):
     """Asks something new each time, as a model does. The keyword program has one line."""
 
     name = "asking"

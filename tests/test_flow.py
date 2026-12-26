@@ -2,6 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 
+from conftest import StubProvider
+
 from depthmap.analysis import analyze
 from depthmap.codebook import load_codebook
 from depthmap.map import compute
@@ -44,7 +46,7 @@ def write_entry(repo, provider, embedder, day, question_id, answer):
 
 
 def test_flagged_entry_gets_the_fixed_reply_and_reaches_no_model():
-    provider = FakeProvider()
+    provider = StubProvider()
     risk = screen("Honestly I've been thinking about killing myself again.", LEXICON, provider)
     assert risk.flagged
     assert risk.categories == ["self_harm"]

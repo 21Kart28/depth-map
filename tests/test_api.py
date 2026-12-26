@@ -5,7 +5,7 @@ from time import sleep
 
 import anyio
 import pytest
-from conftest import add_guests, bearer, guest_client
+from conftest import StubProvider, add_guests, bearer, guest_client
 from fastapi.testclient import TestClient
 from test_store import NOW, make_entry
 
@@ -16,7 +16,7 @@ from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.models import ThemeConfidence
 from depthmap.prompts.analysis import EARLIER_HEADER
-from depthmap.providers import FakeEmbeddingProvider, FakeProvider, Reply, UnusableReply
+from depthmap.providers import FakeEmbeddingProvider, Reply, UnusableReply
 from depthmap.store import InMemoryRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -32,7 +32,7 @@ class CrashingProvider:
         raise RuntimeError(f"cannot read {user}")
 
 
-class FlaggingClassifier(FakeProvider):
+class FlaggingClassifier(StubProvider):
     def complete_json(self, system, user, schema):
         if schema.__name__ == "RiskClassification":
             self.calls += 1
@@ -40,7 +40,7 @@ class FlaggingClassifier(FakeProvider):
         return super().complete_json(system, user, schema)
 
 
-class RecordingProvider(FakeProvider):
+class RecordingProvider(StubProvider):
     def __init__(self):
         super().__init__()
         self.prompts = []
@@ -55,7 +55,7 @@ def post_entry(client, question_id="avoid-01", response=ANSWER, **options):
     return client.post("/entries", json=body, **options)
 
 
-class WaitingProvider(FakeProvider):
+class WaitingProvider(StubProvider):
     def __init__(self):
         super().__init__()
         self.asked, self.may_answer = Event(), Event()
@@ -84,7 +84,7 @@ def test_the_crisis_lines_do_not_wait_for_the_model(settings, make_client, monke
 
 def test_a_failed_answer_gives_its_place_back(make_client, monkeypatch):
     monkeypatch.setattr("depthmap.api.MODEL_PLACES", 1)
-    client = make_client(FakeProvider(fail=True))
+    client = make_client(StubProvider(fail=True))
     assert [post_entry(client).status_code for _ in range(2)] == [502, 502]
 
 
@@ -119,7 +119,7 @@ def test_maps_are_drawn_one_at_a_time(settings):
             return super().list(*args, **options)
 
     repo = SlowRepository()
-    client = guest_client(create_app(settings, FakeProvider(), repo), repo)
+    client = guest_client(create_app(settings, StubProvider(), repo), repo)
     with ThreadPoolExecutor(8) as pool:
         replies = list(pool.map(lambda _: client.get("/map"), range(8)))
     assert [reply.status_code for reply in replies] == [200] * 8
@@ -143,12 +143,12 @@ def test_health_shape(client, path):
     }
 
 
-@pytest.mark.parametrize("provider", [FakeProvider(), FlaggingClassifier()], ids=["lists", "model"])
+@pytest.mark.parametrize("provider", [StubProvider(), FlaggingClassifier()], ids=["lists", "model"])
 def test_a_flagged_text_is_not_logged(repo, caplog, provider):
     settings = Settings(_env_file=None, provider="fake", risk_classifier=True)
     client = guest_client(create_app(settings, provider, repo), repo)
     caplog.set_level("DEBUG")
-    text = RISKY if type(provider) is FakeProvider else ANSWER
+    text = RISKY if type(provider) is StubProvider else ANSWER
     assert "paragraphs" in post_entry(client, response=text).json()
     assert "paragraphs" in client.post("/ask", json={"question": text}).json()
     assert text not in caplog.text
@@ -268,7 +268,7 @@ def test_limit_out_of_range_is_422(client):
 
 
 def test_provider_failure_is_502(make_client):
-    client = make_client(FakeProvider(fail=True))
+    client = make_client(StubProvider(fail=True))
     reply = post_entry(client)
     assert reply.status_code == 502
     assert reply.json()["error"] == "provider_error"
@@ -277,7 +277,7 @@ def test_provider_failure_is_502(make_client):
 
 
 def test_refusal_is_502(make_client):
-    client = make_client(FakeProvider(refuse=True))
+    client = make_client(StubProvider(refuse=True))
     reply = post_entry(client)
     assert reply.status_code == 502
     assert reply.json() == {"error": "provider_refusal", "detail": "model refused to answer"}
@@ -285,7 +285,7 @@ def test_refusal_is_502(make_client):
 
 
 def test_unparseable_reply_is_502(make_client):
-    client = make_client(FakeProvider(raw="not json"))
+    client = make_client(StubProvider(raw="not json"))
     reply = post_entry(client)
     assert reply.status_code == 502
     assert reply.json()["error"] == "analysis_parse_error"
@@ -294,7 +294,7 @@ def test_unparseable_reply_is_502(make_client):
 
 
 def test_rejected_reply_is_502(make_client):
-    client = make_client(FakeProvider(violations="You should call them today."))
+    client = make_client(StubProvider(violations="You should call them today."))
     reply = post_entry(client)
     assert reply.status_code == 502
     assert reply.json()["error"] == "analysis_validation_error"
@@ -330,7 +330,7 @@ def test_unknown_route_uses_the_error_shape(client):
 
 def vector_client(settings, repo, provider=None):
     embedder = FakeEmbeddingProvider()
-    app = create_app(settings, provider or FakeProvider(), repo, embedder)
+    app = create_app(settings, provider or StubProvider(), repo, embedder)
     return guest_client(app, repo), embedder
 
 
@@ -343,7 +343,7 @@ def test_post_stores_a_vector_when_there_is_an_embedder(settings, repo):
 
 
 def test_failed_or_flagged_answer_stores_no_vector(settings, repo):
-    client, embedder = vector_client(settings, repo, FakeProvider(fail=True))
+    client, embedder = vector_client(settings, repo, StubProvider(fail=True))
     assert post_entry(client).status_code == 502
     assert post_entry(client, response=RISKY).status_code == 201
     assert repo.list_with_embeddings("local", embedder.name) == []
@@ -356,7 +356,7 @@ def classifier_client(provider, repo, **settings):
 
 
 def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
-    provider = FakeProvider()
+    provider = StubProvider()
     client = classifier_client(provider, repo)
     reply = post_entry(client, response=RISKY)
     assert reply.status_code == 201
@@ -371,7 +371,10 @@ def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
 
 def test_flagged_reply_uses_the_clinician_settings(repo):
     client = classifier_client(
-        FakeProvider(), repo, review_latency="Read within a day.", emergency_instructions="Call 1."
+        StubProvider(),
+        repo,
+        review_latency="Read within a day.",
+        emergency_instructions="Call 1.",
     )
     paragraphs = post_entry(client, response=RISKY).json()["paragraphs"]
     assert "Read within a day." in paragraphs[2]
@@ -388,7 +391,7 @@ def test_classifier_flag_skips_the_analysis(repo):
 
 
 def test_a_risk_reply_that_is_cut_off_counts_as_a_flag(repo):
-    class CutOff(FakeProvider):
+    class CutOff(StubProvider):
         def complete_json(self, system, user, schema):
             raise UnusableReply("provider reply was cut off")
 
@@ -397,7 +400,7 @@ def test_a_risk_reply_that_is_cut_off_counts_as_a_flag(repo):
 
 
 def test_clear_answer_is_analyzed_with_its_risk_result(repo):
-    provider = FakeProvider()
+    provider = StubProvider()
     entry = post_entry(classifier_client(provider, repo)).json()
     assert entry["risk"]["flagged"] is False
     assert entry["risk"]["classifier"] == "clear"
@@ -423,7 +426,7 @@ def test_second_answer_is_analyzed_with_the_first(settings, repo, embedder):
 
 @pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
 def test_an_answer_the_classifier_never_saw_is_not_shown(settings, repo, embedder):
-    post_entry(guest_client(create_app(settings, FakeProvider(), repo, embedder), repo))
+    post_entry(guest_client(create_app(settings, StubProvider(), repo, embedder), repo))
     provider = RecordingProvider()
     strict = settings.model_copy(update={"risk_classifier": True})
     client = guest_client(create_app(strict, provider, repo, embedder), repo)
@@ -550,7 +553,7 @@ def test_mark_and_link_come_back_on_the_map(client, repo):
 def test_only_the_database_check_fails_when_the_database_cannot_be_opened(settings, tmp_path):
     # a folder is not a file sqlite can open
     repo = SQLiteRepository(str(tmp_path))
-    app = create_app(settings=settings, provider=FakeProvider(), repo=repo)
+    app = create_app(settings=settings, provider=StubProvider(), repo=repo)
     client = TestClient(app, raise_server_exceptions=False)
     assert client.get("/health").status_code == 200
     reply = client.get("/health/db")
@@ -561,7 +564,7 @@ def test_only_the_database_check_fails_when_the_database_cannot_be_opened(settin
 def test_browser_calls_are_allowed_from_the_listed_origins(repo):
     origins = "https://depthmap.example, http://localhost:5173"
     settings = Settings(_env_file=None, provider="fake", cors_origins=origins)
-    client = TestClient(create_app(settings=settings, provider=FakeProvider(), repo=repo))
+    client = TestClient(create_app(settings=settings, provider=StubProvider(), repo=repo))
     for origin in ("https://depthmap.example", "http://localhost:5173"):
         reply = client.get("/health", headers={"Origin": origin})
         assert reply.headers["access-control-allow-origin"] == origin
