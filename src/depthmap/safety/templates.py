@@ -87,11 +87,3 @@ def build_safe_response(
         emergency_instructions=instructions,
         closing=text["closing"],
     )
-
-
-def as_text(reply: SafeResponse) -> str:
-    """The reply as plain text, in the order a client reads it, for the CLI and for tests."""
-    lines = [*reply.paragraphs, reply.emergency, reply.resources_intro]
-    lines += [f"- {resource.name}: {resource.contact}" for resource in reply.resources]
-    lines.append(reply.closing)
-    return "\n".join(lines)

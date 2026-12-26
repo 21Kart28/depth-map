@@ -167,7 +167,7 @@ class Entry(BaseModel):
     """One answer to one question, stored with its analysis, or with none if it was flagged."""
 
     id: str = Field(default_factory=lambda: uuid4().hex)
-    # the id of the person who wrote it; the command line has one user and uses the default
+    # the id of the person who wrote it
     client_id: str = DEFAULT_CLIENT_ID
     # a question from the bank. An answer to a follow-up question keeps the id of the one its
     # chain began with, and question_text is what was asked

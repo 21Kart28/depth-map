@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 from test_store import make_entry
 
 from depthmap.api import create_app
-from depthmap.cli import main
 from depthmap.config import Settings
 from depthmap.db import OldSchemaError, connect
 from depthmap.providers import FakeProvider
@@ -92,14 +91,6 @@ def test_api_reports_an_old_schema(old_path, settings):
         "error": "old_schema",
         "detail": f"{old_path} has an old schema, delete the file",
     }
-
-
-def test_cli_prints_an_old_schema_and_exits(old_path, monkeypatch):
-    monkeypatch.setenv("DEPTHMAP_DB_PATH", old_path)
-    monkeypatch.setattr("sys.argv", ["depthmap"])
-    with pytest.raises(SystemExit) as raised:
-        main()
-    assert raised.value.code == f"{old_path} has an old schema, delete the file"
 
 
 def test_building_the_app_does_not_create_the_file(tmp_path):

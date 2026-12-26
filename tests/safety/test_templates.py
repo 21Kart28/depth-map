@@ -4,10 +4,18 @@ from pathlib import Path
 
 import pytest
 
-from depthmap.safety.templates import as_text, build_safe_response, load_data
+from depthmap.safety.templates import build_safe_response, load_data
 from depthmap.validator import load_rules
 
 DATA = Path(__file__).parents[2] / "src" / "depthmap" / "data"
+
+
+def as_text(reply) -> str:
+    """The reply as plain text, in the order a person reads it."""
+    lines = [*reply.paragraphs, reply.emergency, reply.resources_intro]
+    lines += [f"- {resource.name}: {resource.contact}" for resource in reply.resources]
+    lines.append(reply.closing)
+    return "\n".join(lines)
 
 
 def test_reply_names_the_emergency_number_and_every_crisis_line():
