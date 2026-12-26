@@ -25,7 +25,7 @@ PASSAGE_LENGTH = 240
 # two themes that have nothing to do with each other often share two answers by chance alone
 MIN_TOGETHER = 3
 
-ActionName = Literal["acknowledge", "merge", "rename", "retire", "add", "mark", "link", "unlink"]
+ActionName = Literal["rename", "retire", "add", "mark", "link", "unlink"]
 Effect = Literal["helped", "hindered", "both", "neither"]
 Typed = Annotated[Theme, BeforeValidator(storable)]
 
@@ -35,8 +35,10 @@ class ThemeAction(BaseModel):
 
     client_id: str
     theme_id: str
-    action: ActionName
-    # merge: {"into": theme id}. rename: {"label": text}.
+    # any text: a row stored by an older version can have a kind that is gone, and compute()
+    # passes over it
+    action: str
+    # rename: {"label": text}.
     # add: {"label": text, "entry_ids": [ids]}, a theme the clinician saw and the model did not
     # mark: {"entry_ids": [ids], "effect": effect}, what the theme did for them that time
     # link: {"into": theme id, "label": their words}. unlink: {"into": theme id}
@@ -58,7 +60,7 @@ class ThemeActionRequest(BaseModel):
     # Map for good if it were stored
     @model_validator(mode="after")
     def has_what_the_action_needs(self):
-        if self.action in ("merge", "link", "unlink") and not self.into:
+        if self.action in ("link", "unlink") and not self.into:
             raise ValueError(f"{self.action} needs into")
         if self.action in ("rename", "link") and not self.label:
             raise ValueError(f"{self.action} needs label")
@@ -112,8 +114,8 @@ class MapTheme(BaseModel):
     marks: dict[str, Effect] = {}
     # the date of the answer that made it recurring, so the Map can be drawn as of an earlier day
     recurring_since: datetime | None = None
-    # set when the theme was acknowledged and has come up again since
-    entries_since_acknowledged: int | None = None
+    # always None since a theme can no longer be acknowledged. The page's example still has it
+    entries_since_acknowledged: None = None
 
 
 class MapCandidate(BaseModel):
@@ -165,23 +167,17 @@ class Actions:
     """The state a list of actions leaves behind."""
 
     def __init__(self, actions: list[ThemeAction]):
-        self.merged: dict[str, str] = {}
         self.labels: dict[str, str] = {}
         self.retired: set[str] = set()
-        self._acknowledged: dict[str, datetime] = {}
         self.added: dict[str, set[str]] = {}
         self._marks: dict[tuple[str, str], Effect] = {}
         self._links: dict[tuple[str, str], tuple[str, datetime]] = {}
         for action in sorted(actions, key=lambda a: a.created_at):
             theme, payload = action.theme_id, action.payload
-            if action.action == "merge":
-                self.merged[theme] = payload["into"]
-            elif action.action == "rename":
+            if action.action == "rename":
                 self.labels[theme] = payload["label"]
             elif action.action == "retire":
                 self.retired.add(theme)
-            elif action.action == "acknowledge":
-                self._acknowledged[theme] = action.created_at
             elif action.action == "add":
                 # on a theme that was retired this only puts it back, as it was
                 if theme not in self.retired or payload.get("entry_ids"):
@@ -191,54 +187,28 @@ class Actions:
                 self.retired.discard(theme)
             elif action.action == "mark":
                 for entry_id in payload["entry_ids"]:
-                    # popped first so that it goes last: after a merge the last one counts
-                    self._marks.pop((theme, entry_id), None)
                     self._marks[theme, entry_id] = payload["effect"]
             elif action.action == "link":
+                # popped first so that a link drawn again goes last
                 self._links.pop((theme, payload["into"]), None)
                 self._links[theme, payload["into"]] = (payload["label"], action.created_at)
             elif action.action == "unlink":
-                ends = (self.resolve(theme), self.resolve(payload["into"]))
-                self._links = {
-                    (source, target): drawn
-                    for (source, target), drawn in self._links.items()
-                    if (self.resolve(source), self.resolve(target)) != ends
-                }
-
-    def resolve(self, theme_id: str) -> str:
-        """Follow merges to the theme an id now counts as."""
-        seen = {theme_id}
-        while theme_id in self.merged:
-            theme_id = self.merged[theme_id]
-            # two themes merged into each other would loop forever
-            if theme_id in seen:
-                break
-            seen.add(theme_id)
-        return theme_id
-
-    def acknowledged_at(self, theme_id: str) -> datetime | None:
-        """When the theme, or anything since merged into it, was last acknowledged."""
-        times = [at for theme, at in self._acknowledged.items() if self.resolve(theme) == theme_id]
-        return max(times, default=None)
+                self._links.pop((theme, payload["into"]), None)
 
     def marks(self, theme_id: str) -> dict[str, Effect]:
-        """What a person marked on the theme, or on anything since merged into it."""
+        """What a person marked on the theme."""
         return {
             entry_id: effect
             for (theme, entry_id), effect in self._marks.items()
-            if self.resolve(theme) == theme_id
+            if theme == theme_id
         }
 
     def links(self, shown: set[str]) -> list[MapLink]:
         """The drawn links whose two ends are both on the Map."""
-        ends = {
-            (self.resolve(source), self.resolve(target)): drawn
-            for (source, target), drawn in self._links.items()
-        }
         return [
             MapLink(source=source, target=target, label=label, drawn_at=at)
-            for (source, target), (label, at) in ends.items()
-            if source != target and {source, target} <= shown
+            for (source, target), (label, at) in self._links.items()
+            if {source, target} <= shown
         ]
 
 
@@ -276,10 +246,10 @@ def compute(
 
     themes_of: dict[str, set[str]] = {}
     for entry in analyzed:
-        themes_of[entry.id] = {state.resolve(theme) for theme in entry.analysis.themes}
+        themes_of[entry.id] = set(entry.analysis.themes)
     for theme, entry_ids in state.added.items():
         for entry_id in entry_ids & themes_of.keys():
-            themes_of[entry_id].add(state.resolve(theme))
+            themes_of[entry_id].add(theme)
 
     occurrences: dict[str, list[Entry]] = {}
     for entry in analyzed:
@@ -292,19 +262,18 @@ def compute(
 
     def prompted(entry: Entry, theme: str) -> bool:
         question = bank.get(entry.question_id) if bank else None
-        targets = {state.resolve(target) for target in getattr(question, "targets", [])}
+        targets = set(getattr(question, "targets", []))
         # a follow-up question is about something in the answer before it. Which theme is not
         # known, so all of that answer's count as brought up
         return theme in targets | themes_of.get(entry.follow_up_to, set())
 
-    added = {state.resolve(theme) for theme in state.added}
     shown: list[MapTheme] = []
     emerging: list[MapTheme] = []
     for theme, found in occurrences.items():
         if theme in state.retired:
             continue
         first, last = found[0].created_at, found[-1].created_at
-        by_clinician = theme in added
+        by_clinician = theme in state.added
         # the first answer that is both enough entries in and enough days after the first one
         recurring_since, begun = None, set()
         for entry in found:
@@ -313,13 +282,6 @@ def compute(
             if long_enough and len(begun) >= min_entries:
                 recurring_since = entry.created_at
                 break
-        since = None
-        acknowledged = state.acknowledged_at(theme)
-        if acknowledged is not None:
-            since = sum(entry.created_at > acknowledged for entry in found)
-            # acknowledged and nothing new: the clinician has already seen all of this
-            if since == 0:
-                continue
 
         together: dict[str, list[str]] = {}
         for entry in found:
@@ -328,7 +290,7 @@ def compute(
                 if not (prompted(entry, theme) and prompted(entry, other)):
                     together.setdefault(other, []).append(entry.id)
         code = codebook.get(theme)
-        against = {state.resolve(other) for other in (code.contradicted_by if code else [])}
+        against = set(code.contradicted_by if code else [])
         asked_for = sum(prompted(entry, theme) for entry in found)
         entry_ids = [entry.id for entry in found]
         marks = state.marks(theme)
@@ -362,7 +324,6 @@ def compute(
                 ],
                 marks={entry_id: marks[entry_id] for entry_id in entry_ids if entry_id in marks},
                 recurring_since=recurring_since,
-                entries_since_acknowledged=since,
             )
         )
     for themes in (shown, emerging):

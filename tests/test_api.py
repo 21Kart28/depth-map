@@ -14,6 +14,7 @@ from depthmap.accounts import HASHES_AT_ONCE
 from depthmap.api import MAX_BODY_BYTES, MODEL_PLACES, create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
+from depthmap.map import ThemeAction
 from depthmap.models import ThemeConfidence
 from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, Reply, UnusableReply
@@ -508,19 +509,26 @@ def test_map_shows_a_theme_from_three_entries_over_two_weeks(client, repo):
     assert client.get("/map", headers=bearer("someone-else")).json()["themes"] == []
 
 
-def test_rename_then_acknowledge_a_theme(client, repo):
+def test_rename_a_theme(client, repo):
     add_dated_entries(repo)
     body = {"theme_id": "putting-off-task", "action": "rename", "label": "The lease call"}
     assert client.post("/map/actions", json=body).status_code == 201
     assert client.get("/map").json()["themes"][0]["label"] == "The lease call"
-    client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "acknowledge"})
-    assert client.get("/map").json()["themes"] == []
 
 
-def test_merge_without_a_target_is_422(client):
-    reply = client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "merge"})
+def test_a_stored_change_of_a_kind_that_is_gone_does_not_break_the_map(client, repo):
+    add_dated_entries(repo)
+    old = {"theme_id": "putting-off-task", "action": "merge", "into": "holding-back"}
+    repo.add_action(ThemeAction(client_id="local", **old, payload={"into": "holding-back"}))
+    assert client.get("/map").json()["themes"][0]["id"] == "putting-off-task"
+    assert client.get("/me/export").json()["theme_actions"][0]["action"] == "merge"
+    assert client.post("/map/actions", json=old).status_code == 422
+
+
+def test_link_without_a_target_is_422(client):
+    reply = client.post("/map/actions", json={"theme_id": "putting-off-task", "action": "unlink"})
     assert reply.status_code == 422
-    assert "merge needs into" in reply.json()["detail"]
+    assert "unlink needs into" in reply.json()["detail"]
 
 
 @pytest.mark.parametrize(

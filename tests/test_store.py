@@ -202,7 +202,7 @@ def test_flagged_entry_comes_back_without_an_analysis(repo):
 
 def test_actions_come_back_in_order_per_client(repo):
     first = repo.add_action(
-        ThemeAction(client_id="local", theme_id="putting-off-task", action="acknowledge")
+        ThemeAction(client_id="local", theme_id="putting-off-task", action="retire")
     )
     second = repo.add_action(
         ThemeAction(

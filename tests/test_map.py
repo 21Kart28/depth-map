@@ -222,40 +222,6 @@ def test_entries_with_the_opposite_code_are_listed_as_evidence_against():
     assert theme.contradicting_entry_ids == ["spoke-up"]
 
 
-def test_acknowledged_theme_is_hidden_until_it_comes_up_again():
-    acknowledged = [make_action("holding-back", "acknowledge", 15)]
-    assert build(three(), acknowledged).themes == []
-
-    again = three() + [make_entry("later", 21, ["holding-back"])]
-    theme = build(again, acknowledged).themes[0]
-    assert theme.count == 4
-    assert theme.entries_since_acknowledged == 1
-
-
-def test_theme_never_acknowledged_has_no_count_since():
-    assert build(three()).themes[0].entries_since_acknowledged is None
-
-
-def test_merged_theme_counts_as_the_one_it_was_merged_into():
-    entries = [
-        make_entry("a", 0, ["putting-off-task"]),
-        make_entry("b", 7, ["holding-back"]),
-        make_entry("c", 14, ["putting-off-task", "holding-back"]),
-    ]
-    result = build(entries, [make_action("putting-off-task", "merge", 15, into="holding-back")])
-    assert theme_ids(result) == ["holding-back"]
-    assert result.themes[0].entry_ids == ["a", "b", "c"]
-    assert result.themes[0].co_occurring == []
-
-
-def test_themes_merged_into_each_other_do_not_hang():
-    actions = [
-        make_action("holding-back", "merge", 1, into="putting-off-task"),
-        make_action("putting-off-task", "merge", 2, into="holding-back"),
-    ]
-    assert len(build(three(), actions).themes) == 1
-
-
 def test_renamed_theme_shows_the_new_label():
     result = build(three(), [make_action("holding-back", "rename", 1, label="Swallowing it")])
     assert result.themes[0].label == "Swallowing it"
@@ -360,13 +326,9 @@ def test_the_last_mark_on_an_answer_wins_and_the_rest_stay_unmarked():
     assert build(three(), actions).themes[0].marks == {"e0": "hindered", "e1": "helped"}
 
 
-def test_marks_follow_a_merge():
-    actions = [
-        make_action("putting-off-task", "mark", 15, entry_ids=["e0"], effect="helped"),
-        make_action("putting-off-task", "merge", 16, into="holding-back"),
-    ]
-    entries = [make_entry("e0", 0, ["putting-off-task"]), *three()[1:]]
-    assert build(entries, actions).themes[0].marks == {"e0": "helped"}
+def test_a_change_of_a_kind_that_is_gone_is_passed_over():
+    old = [make_action("holding-back", "merge", 15, into="went-well")]
+    assert build(three(), old).themes == build(three()).themes
 
 
 def link(source, target, day, label="often comes before"):
@@ -393,29 +355,6 @@ def test_every_analyzed_answer_is_a_moment_in_date_order():
     flagged = make_entry("flagged", 3, []).model_copy(update={"analysis": None})
     entries = [make_entry("b", 7, []), make_entry("a", 0, ["went-well"]), flagged]
     assert [moment.entry_id for moment in build(entries).moments] == ["a", "b"]
-
-
-def test_a_mark_made_after_a_merge_beats_every_older_one():
-    actions = [
-        make_action("holding-back", "mark", 15, entry_ids=["e0"], effect="helped"),
-        make_action("putting-off-task", "mark", 16, entry_ids=["e0"], effect="hindered"),
-        make_action("putting-off-task", "merge", 17, into="holding-back"),
-        make_action("holding-back", "mark", 18, entry_ids=["e0"], effect="both"),
-    ]
-    assert build(three(), actions).themes[0].marks == {"e0": "both"}
-
-
-def test_a_link_drawn_before_a_merge_can_be_redrawn_and_removed_after_it():
-    entries = [make_entry("a", 0, ["holding-back", "went-well"])]
-    before = [
-        link("holding-back", "went-well", 1, "helps with"),
-        link("putting-off-task", "went-well", 2),
-        make_action("putting-off-task", "merge", 3, into="holding-back"),
-    ]
-    redrawn = [*before, link("holding-back", "went-well", 4, "feels the same as")]
-    assert [drawn.label for drawn in build(entries, redrawn).links] == ["feels the same as"]
-    removed = make_action("holding-back", "unlink", 5, into="went-well")
-    assert build(entries, [*redrawn, removed]).links == []
 
 
 def test_putting_back_a_theme_does_not_make_it_recurring():
