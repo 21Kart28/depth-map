@@ -38,7 +38,7 @@ on:
     branches: [run-eval]
 
 permissions:
-  contents: write
+  contents: read
 
 # two runs at once would each have a cap of their own
 concurrency: eval
@@ -67,14 +67,13 @@ jobs:
             echo "::error::There is no Actions secret named ANTHROPIC_API_KEY or KEY, so nothing was run."
             exit 1
           fi
-          # a second go would spend again and then fail to push to the same branch
+          # a second go would spend again
           if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
             echo "::error::Start a new run instead of running this one again."
             exit 1
           fi
       - uses: actions/checkout@v7
         with:
-          # the token that may push stays out of reach of the code below until the last step
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -113,22 +112,19 @@ jobs:
         run: python eval/run_ask.py --held-out 2>&1 | tee -a "$LOG"
 
       # also after a stop at the cap: what finished before it is paid for
-      - name: commit the results to a branch of their own
-        if: always() && steps.key.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: eval-results-${{ github.run_number }}
+      - name: the log as the summary of the run
+        id: log
+        if: always() && steps.key.outcome == 'success' && hashFiles(env.LOG) != ''
         run: |
-          [ -f "$LOG" ] || exit 0
           touch eval/spent.txt
           awk '{ sum += $1 } END { printf "spent $%.4f by the prices in trace.py\n", sum }' eval/spent.txt | tee -a "$LOG"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # only the new files, on a branch without the code: GitHub refuses a push that has a
-          # workflow file no other branch has, and the paid results would be lost with it
-          git ls-files --others --exclude-standard eval/results > /tmp/new
-          git checkout -q --orphan "$BRANCH"
-          git rm -rq --cached .
-          git add --pathspec-from-file=/tmp/new
-          git commit -m "eval results of run $GITHUB_RUN_NUMBER, $DEPTHMAP_MODEL"
-          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$BRANCH"
+          # it has every table of the result files; the sheets of replies are too long for it
+          cat "$LOG" >> "$GITHUB_STEP_SUMMARY"
+          # the files that were here before go, so the folder holds what this run made
+          git rm -rq eval/results
+      - if: always() && steps.log.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-results-${{ github.run_number }}
+          path: eval/results
+          if-no-files-found: error
