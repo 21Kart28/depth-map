@@ -62,11 +62,12 @@ class FlaggedNotStored(Exception):
 
 @dataclass
 class Pipeline:
-    """The services an answer passes through. The API and the CLI each build one."""
+    """The services an answer passes through."""
 
     settings: Settings
     provider: LLMProvider
-    # None looks earlier entries up by the words they share with the new answer
+    # None shows the model no earlier entries but the one a follow-up answers, and /ask looks
+    # them up by the words they share with the question
     embedder: EmbeddingProvider | None
     repo: Repository
     codebook: Codebook = field(default_factory=load_codebook)
@@ -221,13 +222,12 @@ class Pipeline:
 
         embedding = self.embedder.embed([entry.response])[0] if self.embedder else None
         places = self.settings.retrieval_k
-        earlier = self.closest(
-            entry.response,
-            embedding,
-            entry.client_id,
-            places,
-            self.settings.retrieval_threshold,
-        )
+        # by meaning or not at all: every score was made without earlier entries, and of those
+        # that shared words found, about 1 in 8 was relevant
+        earlier = []
+        if self.embedder:
+            threshold = self.settings.retrieval_threshold
+            earlier = self.closest(entry.response, embedding, entry.client_id, places, threshold)
         followed = entry.follow_up_to
         if places and followed and followed not in {found.id for found in earlier}:
             # the question makes no sense without the answer it was about

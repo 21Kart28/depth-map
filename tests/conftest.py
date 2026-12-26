@@ -102,8 +102,8 @@ def repo(request, tmp_path):
 
 @pytest.fixture
 def make_client(settings, repo):
-    def make(provider=None, **options):
-        app = create_app(settings=settings, provider=provider or FakeProvider(), repo=repo)
+    def make(provider=None, embedder=None, **options):
+        app = create_app(settings, provider or FakeProvider(), repo, embedder)
         return guest_client(app, repo, **options)
 
     return make

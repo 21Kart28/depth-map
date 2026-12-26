@@ -20,7 +20,7 @@ def test_lookup_by_shared_words():
     assert len(some) == 47
     assert round(float(np.mean(recalls)), 2) == 0.48
     assert round(float(np.mean(ranks)), 2) == 0.51
-    assert pick_threshold(lookups, WORDS) == Settings(_env_file=None).retrieval_threshold
+    assert pick_threshold(lookups, WORDS) == 0.08
 
 
 @pytest.mark.parametrize(

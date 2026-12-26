@@ -12,7 +12,7 @@ from test_api import ANSWER, RISKY, WaitingProvider, post_entry
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.models import AnalysisOutput
-from depthmap.providers import ProviderError
+from depthmap.providers import FakeEmbeddingProvider, ProviderError
 
 ANSWER_BACK = "I turned the phone over and washed the dishes."
 
@@ -41,9 +41,10 @@ class AskingProvider(StubProvider):
 
 @pytest.fixture
 def make_asking(repo):
-    def make(provider=None, **options):
+    def make(provider=None, embedder=None, **options):
         settings = Settings(_env_file=None, **({"provider": "fake"} | options))
-        return guest_client(create_app(settings, provider or AskingProvider(), repo), repo)
+        app = create_app(settings, provider or AskingProvider(), repo, embedder)
+        return guest_client(app, repo)
 
     return make
 
@@ -73,7 +74,7 @@ def test_the_question_asked_back_is_the_one_stored_and_sent(make_asking):
 def test_the_model_sees_the_answer_the_question_was_about(make_asking):
     provider = AskingProvider()
     # two later entries fill the places that the lookup has
-    client = make_asking(provider, retrieval_k=2)
+    client = make_asking(provider, FakeEmbeddingProvider(), retrieval_k=2)
     first = post_entry(client).json()
     for _ in range(2):
         post_entry(client, response=ANSWER_BACK)
@@ -81,6 +82,13 @@ def test_the_model_sees_the_answer_the_question_was_about(make_asking):
     assert provider.prompts[-1].count(ANSWER) == 1
     # in the place of one of them, so that the prompt gets no longer
     assert provider.prompts[-1].count(ANSWER_BACK) == 2
+
+
+def test_without_an_embedder_the_model_still_sees_that_answer(make_asking):
+    provider = AskingProvider()
+    client = make_asking(provider)
+    answer_back(client, post_entry(client).json()["id"])
+    assert provider.prompts[-1].count(ANSWER) == 1
 
 
 def test_an_entry_of_someone_else_looks_like_no_entry(make_asking, repo):

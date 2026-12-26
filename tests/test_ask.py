@@ -138,6 +138,18 @@ def test_only_the_same_person_is_looked_up(settings, repo, embedder):
     assert len(provider.prompts) == 1
 
 
+def test_word_lookup_reads_the_newest_answers_only(make_client, monkeypatch):
+    monkeypatch.setattr("depthmap.pipeline.ALL_ENTRIES", 0)
+    monkeypatch.setattr("depthmap.pipeline.WORD_LOOKUP_LIMIT", 1)
+    provider = RecordingProvider()
+    client = make_client(provider)
+    for text in (ANSWER, "We had soup."):
+        post_entry(client, response=text)
+    ask_api(client, "What came of the landlord call?")
+    assert "We had soup." in provider.prompts[-1]
+    assert ANSWER not in provider.prompts[-1]
+
+
 def test_a_flagged_entry_is_never_shown(make_client):
     provider = RecordingProvider()
     client = make_client(provider)

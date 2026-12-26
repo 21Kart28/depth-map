@@ -50,12 +50,6 @@ def test_get_provider_follows_settings():
     assert real.model == "some-model"
 
 
-def test_retrieval_threshold_follows_the_lookup():
-    assert Settings(_env_file=None).retrieval_threshold == 0.08
-    assert Settings(_env_file=None, embedding_provider="voyage").retrieval_threshold == 0.3
-    assert Settings(_env_file=None, retrieval_threshold=0.5).retrieval_threshold == 0.5
-
-
 def test_risk_classifier_follows_the_provider():
     assert Settings(_env_file=None, provider="fake").risk_classifier is False
     assert Settings(_env_file=None, provider="anthropic").risk_classifier is True

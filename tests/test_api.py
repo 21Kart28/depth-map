@@ -413,10 +413,9 @@ def test_classifier_is_off_by_default_with_the_fake_provider(client, repo):
     assert repo.list()[0].risk.classifier == "not_run"
 
 
-@pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
-def test_second_answer_is_analyzed_with_the_first(settings, repo, embedder):
+def test_second_answer_is_analyzed_with_the_first(make_client):
     provider = RecordingProvider()
-    client = guest_client(create_app(settings, provider, repo, embedder), repo)
+    client = make_client(provider, FakeEmbeddingProvider())
     first = post_entry(client).json()
     post_entry(client, "change-01", "Still avoiding the landlord call about the lease.")
     assert EARLIER_HEADER not in provider.prompts[0]
@@ -424,8 +423,16 @@ def test_second_answer_is_analyzed_with_the_first(settings, repo, embedder):
     assert f"{first['created_at'][:10]}: {ANSWER}" in provider.prompts[1]
 
 
-@pytest.mark.parametrize("embedder", [None, FakeEmbeddingProvider()], ids=["words", "vectors"])
-def test_an_answer_the_classifier_never_saw_is_not_shown(settings, repo, embedder):
+def test_without_an_embedder_no_earlier_answer_is_looked_up(make_client):
+    provider = RecordingProvider()
+    client = make_client(provider)
+    post_entry(client)
+    post_entry(client)
+    assert EARLIER_HEADER not in provider.prompts[1]
+
+
+def test_an_answer_the_classifier_never_saw_is_not_shown(settings, repo):
+    embedder = FakeEmbeddingProvider()
     post_entry(guest_client(create_app(settings, StubProvider(), repo, embedder), repo))
     provider = RecordingProvider()
     strict = settings.model_copy(update={"risk_classifier": True})
@@ -438,25 +445,18 @@ def test_an_answer_the_classifier_never_saw_is_not_shown(settings, repo, embedde
 
 
 def test_an_answer_from_before_the_risk_check_is_not_shown(make_client, repo):
-    repo.add(make_entry().model_copy(update={"response": ANSWER}))
+    embedder = FakeEmbeddingProvider()
+    old = make_entry().model_copy(update={"response": ANSWER})
+    repo.add(old, embedder.embed([ANSWER])[0], embedder.name)
     provider = RecordingProvider()
-    post_entry(make_client(provider))
+    post_entry(make_client(provider, embedder))
     assert EARLIER_HEADER not in provider.prompts[0]
-
-
-def test_word_lookup_reads_the_newest_answers_only(make_client, monkeypatch):
-    monkeypatch.setattr("depthmap.pipeline.WORD_LOOKUP_LIMIT", 1)
-    provider = RecordingProvider()
-    client = make_client(provider)
-    for text in (ANSWER, "We had soup.", ANSWER):
-        post_entry(client, response=text)
-    assert EARLIER_HEADER not in provider.prompts[2]
 
 
 def test_earlier_entries_come_from_the_same_person_only(make_client, repo):
     add_guests(repo, "someone-else")
     provider = RecordingProvider()
-    client = make_client(provider)
+    client = make_client(provider, FakeEmbeddingProvider())
     post_entry(client)
     post_entry(client, headers=bearer("someone-else"))
     assert EARLIER_HEADER not in provider.prompts[1]
@@ -464,7 +464,7 @@ def test_earlier_entries_come_from_the_same_person_only(make_client, repo):
 
 def test_flagged_answer_is_never_shown_as_an_earlier_entry(make_client):
     provider = RecordingProvider()
-    client = make_client(provider)
+    client = make_client(provider, FakeEmbeddingProvider())
     post_entry(client, response=RISKY)
     post_entry(client, response="I've been thinking about the lease again.")
     (prompt,) = provider.prompts
@@ -474,7 +474,7 @@ def test_flagged_answer_is_never_shown_as_an_earlier_entry(make_client):
 def test_retrieval_k_of_zero_shows_no_earlier_entry(repo):
     provider = RecordingProvider()
     settings = Settings(_env_file=None, provider="fake", retrieval_k=0)
-    client = guest_client(create_app(settings=settings, provider=provider, repo=repo), repo)
+    client = guest_client(create_app(settings, provider, repo, FakeEmbeddingProvider()), repo)
     post_entry(client)
     post_entry(client)
     assert EARLIER_HEADER not in provider.prompts[1]
