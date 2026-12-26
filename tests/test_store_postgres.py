@@ -84,3 +84,40 @@ def test_times_come_back_in_utc_whatever_the_session_zone(postgres_url, monkeypa
     entry = PostgresRepository(postgres_url).add(make_entry())
     stored = PostgresRepository(postgres_url).get(entry.id)
     assert stored.model_dump_json() == entry.model_dump_json()
+
+
+def test_a_database_as_main_left_it_is_brought_up_to_date(postgres_url):
+    analysis = make_entry().analysis
+    tables = ("questions", "entries", "analyses", "theme_actions", "feedback")
+    with psycopg.connect(postgres_url) as db:
+        # main has the first two files
+        db.execute(CREATE_LOG)
+        for name, sql in migration_files("postgres")[:2]:
+            db.execute(sql)
+            db.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (name,))
+        db.execute("INSERT INTO questions VALUES ('q', 'What?', 'avoidance')")
+        db.execute(
+            "INSERT INTO entries (id, client_id, question_id, question_text, response, created_at,"
+            " prompt_version, codebook_version, provider, embedding) VALUES"
+            " ('e', 'someone', 'q', 'What?', 'The call.', now(), 'v2', 'test', 'fake', %s)",
+            ([0.5] * 64,),
+        )
+        db.execute("INSERT INTO analyses VALUES ('e', %s)", (analysis.model_dump_json(),))
+        db.execute(
+            "INSERT INTO theme_actions (client_id, theme_id, action, payload, created_at)"
+            " VALUES ('someone', 'went-well', 'retire', '{}', now())"
+        )
+        db.execute(
+            "INSERT INTO feedback (client_id, text, created_at) VALUES ('someone', 'Hi.', now())"
+        )
+    repo = PostgresRepository(postgres_url)
+    (entry,) = repo.list("someone", limit=None)
+    assert (entry.response, entry.analysis, entry.follow_up_to) == ("The call.", analysis, None)
+    # 0004 names the model of a vector that came without one
+    assert repo.list_with_embeddings("someone", "fake:hash-64") == [(entry, [0.5] * 64)]
+    assert len(repo.list_actions("someone")) == len(repo.list_feedback("someone")) == 1
+    with psycopg.connect(postgres_url) as db:
+        counts = [db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in tables]
+        files = db.execute("SELECT count(*) FROM schema_migrations").fetchone()[0]
+    assert counts == [1] * 5
+    assert files == len(migration_files("postgres"))
