@@ -59,7 +59,8 @@ def test_analyze_returns_analysis():
     assert 1 <= len(analysis.themes) <= 4
     assert set(analysis.themes) <= set(CODEBOOK.active_ids())
     assert [item.theme for item in analysis.theme_confidence] == analysis.themes
-    assert "Word count of your answer: 11" in analysis.reflection
+    assert "nobody read your answer" in analysis.reflection
+    assert analysis.tone.labels == []
     assert analysis.follow_up_question.endswith("?")
     assert analysis.prompt_version == ANALYSIS_PROMPT_VERSION == "v2.4"
     assert analysis.codebook_version == CODEBOOK.version
@@ -74,6 +75,11 @@ def test_fake_output_is_deterministic():
 def test_the_keyword_program_does_not_guess():
     # it used to pick a theme by the length of the answer when no word matched
     assert analyze(QUESTION, "Toast again.", StubProvider(), CODEBOOK, RULES).themes == []
+
+
+def test_words_without_a_topic_pick_no_theme():
+    answer = "I went back home from the gym after lunch and slept well."
+    assert analyze(QUESTION, answer, StubProvider(), CODEBOOK, RULES).themes == []
 
 
 def test_bad_json_retries_once_then_raises():

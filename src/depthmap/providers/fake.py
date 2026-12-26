@@ -6,6 +6,12 @@ from pydantic import BaseModel
 from depthmap.codebook import load_codebook
 from depthmap.providers.base import Reply
 
+# words in theme ids that say nothing about a topic: with them "I went back" was two themes
+NO_TOPIC = {
+    *("after", "back", "from", "self", "well"),
+    *("dropped", "getting", "holding", "need", "putting", "stay", "went"),
+}
+
 
 class FakeProvider:
     """Offline stand-in that builds a reply from the answer text."""
@@ -38,24 +44,23 @@ class FakeProvider:
             return Reply(json.dumps(self._ask(user)))
 
         answer = user.rsplit("Answer:", 1)[-1].strip()
-        words = set(re.findall(r"[a-z']{4,}", answer.lower()))
+        words = set(re.findall(r"[a-z']{4,}", answer.lower())) - NO_TOPIC
         # a code is picked when one of the longer words in its id is in the answer
         themes = [code_id for code_id in self._code_ids if words & set(code_id.split("-"))][:4]
-        # the answer is not quoted back: the wording rules cannot tell a quote from the model's
-        # own words, so "I felt depressed" in an answer would get the whole entry refused
-        reflection = (
-            f"Word count of your answer: {len(answer.split())}. The offline provider matched "
-            "themes by keyword and wrote nothing about the answer itself."
-        )
         analysis = {
             "themes": themes,
             "candidate_themes": [],
             "theme_confidence": [{"theme": theme, "confidence": "low"} for theme in themes],
-            "tone": {"valence": 0.0, "arousal": 0.0, "labels": ["neutral"]},
+            "tone": {"valence": 0.0, "arousal": 0.0, "labels": []},
             "relational_episode": None,
             "change_talk": None,
             "sustain_talk": None,
-            "reflection": reflection,
+            # the answer is not quoted back: the wording rules cannot tell a quote from the
+            # model's own words, so "I felt depressed" in an answer would get the entry refused
+            "reflection": (
+                "This copy runs without a language model, so nobody read your answer. "
+                "The themes below, if any, are keyword matches."
+            ),
             "follow_up_question": "What happened right after that?",
         }
         return Reply(json.dumps(analysis))

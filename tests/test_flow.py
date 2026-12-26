@@ -21,9 +21,9 @@ RULES = load_rules()
 START = datetime(2026, 11, 1, tzinfo=UTC)
 
 ANSWERS = [
-    (0, "avoid-01", "I kept putting off the call to my landlord about the lease."),
-    (8, "func-02", "Work was fine. I am still putting off that landlord call."),
-    (16, "rel-ep-01", "My roommate asked about the lease and I said I was putting it off."),
+    (0, "avoid-01", "I kept putting off the task of calling my landlord about the lease."),
+    (8, "func-02", "Work was fine. I am still putting off that landlord task."),
+    (16, "rel-ep-01", "My roommate asked about the lease and I said I was putting that task off."),
 ]
 
 
