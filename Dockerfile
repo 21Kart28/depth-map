@@ -4,9 +4,10 @@ FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md constraints.txt ./
 COPY src ./src
-RUN pip install --no-cache-dir .
+# without the constraints a build would take the newest of everything, tested or not
+RUN pip install --no-cache-dir -c constraints.txt .
 
 # the app runs as a user that cannot change its own code; its home is where a SQLite file
 # would go when no DEPTHMAP_DATABASE_URL is set
