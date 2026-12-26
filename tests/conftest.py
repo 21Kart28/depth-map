@@ -11,7 +11,6 @@ from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.models import Person, Session
 from depthmap.providers import FakeProvider, ProviderError, ProviderRefusal, Reply
-from depthmap.store import InMemoryRepository
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -89,10 +88,8 @@ def postgres_url():
     return url
 
 
-@pytest.fixture(params=["memory", "sqlite", "postgres"])
+@pytest.fixture(params=["sqlite", "postgres"])
 def repo(request, tmp_path):
-    if request.param == "memory":
-        return InMemoryRepository()
     if request.param == "sqlite":
         return SQLiteRepository(str(tmp_path / "test.db"))
     return PostgresRepository(request.getfixturevalue("postgres_url"))

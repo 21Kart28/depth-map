@@ -8,7 +8,7 @@ from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.providers import FakeProvider
 from depthmap.questions import DOMAINS, MODES, check_targets, load_bank, parse_questions_v2
-from depthmap.store import InMemoryRepository
+from depthmap.store_sqlite import SQLiteRepository
 from depthmap.validator import load_rules
 
 
@@ -80,9 +80,9 @@ def test_api_shows_framing_and_domain(client):
     assert question["framing"]
 
 
-def test_api_still_serves_the_v1_bank():
+def test_api_still_serves_the_v1_bank(tmp_path):
     settings = Settings(_env_file=None, provider="fake", question_bank="v1")
-    repo = InMemoryRepository()
+    repo = SQLiteRepository(str(tmp_path / "test.db"))
     client = guest_client(create_app(settings, FakeProvider(), repo), repo)
     assert len(client.get("/questions").json()) == 14
     first = client.get("/questions/next").json()

@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
 from statistics import median
+from tempfile import mkdtemp
 
 import httpx
 from fastapi.testclient import TestClient
@@ -33,7 +34,7 @@ from depthmap.api import create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.providers import LLMProvider, Reply
-from depthmap.store import InMemoryRepository
+from depthmap.store_sqlite import SQLiteRepository
 from depthmap.trace import summarize
 
 CASES = Path(__file__).with_name("themes.json")
@@ -191,7 +192,7 @@ def main() -> None:
         client = httpx.Client(base_url=args.url, timeout=120)
     else:
         settings = real_settings() if args.real else Settings(_env_file=None, provider="fake")
-        repo = InMemoryRepository()
+        repo = SQLiteRepository(str(Path(mkdtemp()) / "themes.db"))
         model = real_provider(settings)
         asked = NoExamples(model, examples.values()) if args.no_examples else model
         client = TestClient(create_app(settings, asked, repo))

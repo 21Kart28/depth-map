@@ -17,7 +17,6 @@ from depthmap.config import Settings
 from depthmap.models import ThemeConfidence
 from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, Reply, UnusableReply
-from depthmap.store import InMemoryRepository
 from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
@@ -107,8 +106,8 @@ def test_a_body_without_a_length_is_refused_too(client):
     assert reply.status_code == 413
 
 
-def test_maps_are_drawn_one_at_a_time(settings):
-    class SlowRepository(InMemoryRepository):
+def test_maps_are_drawn_one_at_a_time(settings, tmp_path):
+    class SlowRepository(SQLiteRepository):
         reading = most = 0
 
         def list(self, *args, **options):
@@ -118,7 +117,7 @@ def test_maps_are_drawn_one_at_a_time(settings):
             self.reading -= 1
             return super().list(*args, **options)
 
-    repo = SlowRepository()
+    repo = SlowRepository(str(tmp_path / "test.db"))
     client = guest_client(create_app(settings, StubProvider(), repo), repo)
     with ThreadPoolExecutor(8) as pool:
         replies = list(pool.map(lambda _: client.get("/map"), range(8)))

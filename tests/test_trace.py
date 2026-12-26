@@ -7,13 +7,13 @@ from test_store import make_call
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.providers import ProviderRefusal
-from depthmap.store import InMemoryRepository
+from depthmap.store_sqlite import SQLiteRepository
 from depthmap.trace import LONG_PROMPT, cost, percentile, summarize
 
 
 @pytest.fixture
-def repo():
-    return InMemoryRepository()
+def repo(tmp_path):
+    return SQLiteRepository(str(tmp_path / "test.db"))
 
 
 @pytest.fixture
