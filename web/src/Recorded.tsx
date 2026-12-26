@@ -1,21 +1,23 @@
 import { useState } from "react";
 import { AnalysisView } from "./AnalysisView";
 
-// case t-05 of eval/themes.json and what the model wrote to it in the run of 2026-12-25 21:43.
+// case t-04 of eval/themes.json and what the model wrote to it in the run of 2026-12-25 21:43.
 // Recorded.test.tsx compares every word with the saved files. The run kept no tone words
 export const RECORDED = {
+  question:
+    "Think of a recent time you wanted something from someone close to you and did not ask. What was it, and what did you do instead?",
   answer:
-    "My brother called at eleven asking me to help with his cover letter. I stayed up with him until two even though I had an early shift, and I was wrecked the whole next day.",
+    "I wanted to ask my manager if I could move to the design team. I was sure she'd think I was ungrateful, so I never brought it up in our one-on-one.",
   analysis: {
-    themes: ["caretaking-at-cost"],
+    themes: ["anticipating-rejection", "holding-back"],
     tone: { labels: [] },
     reflection:
-      "You stayed up with him until two on his cover letter, even with an early shift, and the next day you were wrecked.",
-    follow_up_question: "What was going through your mind when he called at eleven?",
+      "You wanted to ask about the design team, but you were sure your manager would think you were ungrateful, so it stayed unsaid.",
+    follow_up_question: "When did you first feel sure she would think you were ungrateful?",
   },
 };
 
-export function Recorded({ question }: { question: string }) {
+export function Recorded() {
   const [open, setOpen] = useState(false);
   return (
     <div className="recorded">
@@ -28,7 +30,7 @@ export function Recorded({ question }: { question: string }) {
             Recorded on December 25, 2026. The answer is made up. The reply is what the AI model
             Claude Haiku 5.5 wrote to it in a test run, word for word.
           </p>
-          <h2>{question}</h2>
+          <h2>{RECORDED.question}</h2>
           <blockquote>{RECORDED.answer}</blockquote>
           <AnalysisView analysis={RECORDED.analysis} />
           <h2>The question it asked back</h2>

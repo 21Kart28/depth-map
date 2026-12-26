@@ -325,7 +325,7 @@ export function App() {
             </form>
           )}
           {reply && !question && nextButton}
-          <Recorded question={FIRST.text} />
+          <Recorded />
           {busy && <Waiting />}
           {(error || help) && (
             // one block, so a screen reader says all of it and a small phone scrolls to all of it

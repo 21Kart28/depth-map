@@ -25,13 +25,20 @@ test("an empty Map shows the example and says so before it", () => {
   const label = screen.getByText("Example with made-up answers");
   const theme = button(/^Holding something back, 6 answers:/);
   expect(label.compareDocumentPosition(theme)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  expect(screen.getByText(/^Your own Map has nothing in it yet/)).toBeTruthy();
+  expect(screen.getByText(/^Your own Map has no theme in it yet/)).toBeTruthy();
 });
 
 test("does not call the Map empty before it has loaded", () => {
   render(<MapView map={null} error={null} onAction={vi.fn()} />);
-  expect(screen.queryByText(/nothing in it yet/)).toBeNull();
+  expect(screen.queryByText(/no theme in it yet/)).toBeNull();
   expect(screen.getByText(/^Your own Map shows here once the server answers/)).toBeTruthy();
+});
+
+test("answers without a theme leave the example up, and the own Map is one click away", () => {
+  show({ ...sample, themes: [], emerging: [] });
+  expect(screen.getByText(/^Your own Map has no theme in it yet/)).toBeTruthy();
+  fireEvent.click(button("Back to my Map"));
+  expect(screen.queryByText("Example with made-up answers")).toBeNull();
 });
 
 test("the person's own Map is not called an example, and the example is one click away", () => {
