@@ -7,13 +7,18 @@ from depthmap.config import Settings
 from depthmap.providers import AnthropicProvider, FakeProvider, LocalProvider, get_provider
 
 
-def test_provider_is_fake_without_key(monkeypatch):
+def test_the_key_decides_when_no_provider_is_named(monkeypatch):
     monkeypatch.delenv("DEPTHMAP_PROVIDER")
     assert Settings(_env_file=None).provider == "fake"
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    assert Settings(_env_file=None).provider == "anthropic"
 
 
-def test_provider_is_anthropic_with_key(monkeypatch):
-    monkeypatch.delenv("DEPTHMAP_PROVIDER")
+def test_auto_looks_at_the_key_too(monkeypatch):
+    # what render.yaml sets; a variable that is there but empty is no key
+    monkeypatch.setenv("DEPTHMAP_PROVIDER", "auto")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    assert Settings(_env_file=None).provider == "fake"
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     assert Settings(_env_file=None).provider == "anthropic"
 

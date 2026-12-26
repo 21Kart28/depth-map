@@ -14,7 +14,8 @@ class Settings(BaseSettings):
     )
 
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
-    provider: Literal["fake", "anthropic", "local"] | None = None
+    # auto is anthropic when there is a key and the offline keyword program (fake) when not
+    provider: Literal["auto", "fake", "anthropic", "local"] = "auto"
     # where the server of the local model listens
     local_url: str = "http://127.0.0.1:8080"
     # local is a small sentence model on this machine; fake makes a crude vector, for tests
@@ -73,7 +74,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def default_provider(self):
-        if self.provider is None:
+        if self.provider == "auto":
             self.provider = "anthropic" if self.anthropic_api_key else "fake"
         if self.risk_classifier is None:
             self.risk_classifier = self.provider != "fake"

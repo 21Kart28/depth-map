@@ -363,6 +363,7 @@ export function App() {
             <YourData me={me} onDeleted={startOver} onLost={() => run(refresh)} />
             <Account
               me={me}
+              offline={(me ?? forGuests)?.provider === "fake"}
               onCodeTried={() => run(refresh)}
               onMade={() => run(refresh)}
               onSignedIn={signedIn}

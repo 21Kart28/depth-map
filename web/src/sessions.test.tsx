@@ -300,6 +300,14 @@ test("an invite code works without an account, and the page then says who reads 
   expect(server.body("POST /me/invite")).toEqual({ invite_code: "abc" });
 });
 
+test("where everyone gets the AI model, nobody is asked for a code", async () => {
+  fakeServer({ "GET /health": () => Response.json({ provider: "anthropic" }) });
+  render(<App />);
+  expect(await screen.findByText(/Your answer is sent to Anthropic/)).toBeTruthy();
+  expect(await screen.findByText("Make an account")).toBeTruthy();
+  expect(screen.queryByLabelText("Invite code")).toBeNull();
+});
+
 test("a guest who has answered stays the same guest with a code", async () => {
   const server = fakeServer();
   render(<App />);

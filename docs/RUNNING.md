@@ -67,7 +67,7 @@ A follow-up is refused with a 409 when its entry has no question of its own (a f
 
 ## Settings
 
-`.env.example` lists every setting with its default. Set them as environment variables or in a `.env` file in the folder the API runs from. Without a key, or with `DEPTHMAP_PROVIDER=fake`, everything runs offline on the keyword program.
+`.env.example` lists every setting with its default. Set them as environment variables or in a `.env` file in the folder the API runs from. Without a key, or with `DEPTHMAP_PROVIDER=fake`, everything runs offline on the keyword program. With a key and `DEPTHMAP_PROVIDER` left out or on `auto`, the Anthropic model answers.
 
 ## Questions about earlier answers
 

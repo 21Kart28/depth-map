@@ -5,7 +5,7 @@ The API runs on Render's free plan as one web service built from the `Dockerfile
 Know these before you start:
 
 - Everyone who answers gets a secret token, and the API shows a person's answers only to that token. You can still read every answer in the database, and the text is stored as it was written.
-- `render.yaml` sets `DEPTHMAP_PROVIDER=fake`, the offline keyword program. "Turn on the real model" below has the steps to change that for people you invite, without strangers being able to spend your key.
+- `render.yaml` sets `DEPTHMAP_PROVIDER=auto`. Without a key the offline keyword program answers. With one, every visitor gets the Anthropic model, up to $5 a month for all of them together. "Turn on the real model" below has the steps.
 - A free web service goes to sleep after 15 minutes without requests. The next request wakes it, which takes about a minute.
 - While the service is awake, Render calls `/health` every few seconds. That route does not open the database, so Neon can sleep in the meantime. The cost is that a deploy with a wrong database URL still shows as healthy: `/health/db` opens the database, and the smoke script calls it.
 - Neon's free plan gives a project 1 GB of space and 100 CU-hours of compute a month. The database stops when nothing uses it and starts again on the next connection, which adds a moment to that request. Neon does not pause or delete a free project for being inactive.
@@ -47,15 +47,21 @@ The `live` workflow on GitHub waits for the same commit, runs the smoke script a
 
 ## Turn on the real model
 
-People you give the invite code to get the Anthropic model. They do not need an account for it. Everyone else stays on the keyword program. If you choose so in step 4, the model also checks their answers for danger, and only that.
+These steps give every visitor the Anthropic model, for at most $5 a month.
 
-1. Set a limit at Anthropic first. This one is outside the app's code, so it holds even when the code has a bug: open [Spend limits](https://platform.claude.com/spending/spend-limits) in the Claude Console and set a **Monthly spend limit**, for example $5. [Anthropic's page on limits](https://platform.claude.com/docs/en/api/rate-limits) shows the steps.
-2. Make an API key in the Console. On Render open `depthmap-api`, then **Environment**, and add it as `ANTHROPIC_API_KEY`.
-3. On the same page, look at `DEPTHMAP_INVITE_CODE`. Render made it up from `render.yaml`. If it is missing or empty, stop and add one, because without a code everyone gets the real model. `python -c "import secrets; print(secrets.token_urlsafe(16))"` prints one.
-4. In `render.yaml` change the value of `DEPTHMAP_PROVIDER` to `anthropic` and, if you want another budget than $5, the value of `DEPTHMAP_MONTHLY_BUDGET`. If people you do not know can open the site, also change `DEPTHMAP_CHECK_EVERYONE` to `"true"`: the phrase lists alone missed 20 of 60 sentences that say danger plainly. The page then tells guests that Anthropic reads their answers for this. Commit and push. Do this in the file: [the next sync overwrites](https://render.com/docs/infrastructure-as-code) a change made only in the dashboard.
-5. When Render shows **Live**, run `python scripts/smoke.py` with your URL. The last line has to say `fake provider`, which is what a visitor without the code gets, and `risk check: anthropic` if you turned that on. If it says `anthropic provider`, set `DEPTHMAP_PROVIDER` back to `fake` and `DEPTHMAP_CHECK_EVERYONE` to `"false"`, and check step 3.
-6. On the page, open **I have an invite code** under Account, enter it and answer a question. The page then says that answers go to Anthropic. Check that "What is stored" is still true.
-7. Send the code to the people you invite. Send it as text, never in a link.
+1. In the Claude Console make a [workspace](https://platform.claude.com/settings/workspaces) for this site alone. On [Spend limits](https://platform.claude.com/spending/spend-limits), under **Workspace limits**, pick it and set a **Monthly spend limit** of $5. This limit is outside the app's code, so it holds even when the code has a bug. Set it on the workspace and not on the organization, or your other projects stop at $5 too.
+2. On [API keys](https://platform.claude.com/keys/api-keys) make a key with that workspace as its **Scope**.
+3. On Render open `depthmap-api`, then **Environment**. Add the key as `ANTHROPIC_API_KEY`. If `DEPTHMAP_INVITE_CODE` is in the list, delete it: while a code is set, only people who give it get the model. Save, and Render starts the app again.
+4. Run `python scripts/smoke.py` with your URL. The last line has to say `anthropic provider, risk check: anthropic`. This run, and the one after each push, costs about a tenth of a cent.
+5. Open the page. It has to say that your answer is sent to Anthropic. Answer a question and read "What is stored".
+
+To turn the model off, delete `ANTHROPIC_API_KEY` on Render.
+
+### Only for people you invite
+
+Set `DEPTHMAP_INVITE_CODE` on Render to a long random string before you add the key. `python -c "import secrets; print(secrets.token_urlsafe(16))"` prints one. People who open **I have an invite code** under Account and enter it get the model, without an account. Everyone else stays on the keyword program, and the smoke script says `fake provider`. Send the code as text, never in a link.
+
+The phrase lists alone missed 20 of 60 sentences that say danger plainly. With `DEPTHMAP_CHECK_EVERYONE` on `"true"` in `render.yaml` the model also reads the other visitors' answers, for danger and nothing else, and the page tells them so. Change it in the file: [the next sync overwrites](https://render.com/docs/infrastructure-as-code) a change made only in the dashboard.
 
 A new code locks nobody out: people who gave the old one keep the real model. To change one account, run this in Neon's **SQL Editor** with `true` or `false`. For all guests at once, end it with `WHERE username IS NULL`. Before you take the model away from someone, set a new code, or they can type in the old one again:
 

@@ -103,9 +103,10 @@ function InviteForm({ onTried }: { onTried: (joined: boolean) => void }) {
   );
 }
 
-type Props = { me: Me | null; onCodeTried: () => void; onMade: () => void; onSignedIn: () => void; onSignedOut: () => void };
+// offline: the keyword program answers this person, so an invite code would change something
+type Props = { me: Me | null; offline: boolean; onCodeTried: () => void; onMade: () => void; onSignedIn: () => void; onSignedOut: () => void };
 
-export function Account({ me, onCodeTried, onMade, onSignedIn, onSignedOut }: Props) {
+export function Account({ me, offline, onCodeTried, onMade, onSignedIn, onSignedOut }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const onModel = me !== null && me.provider !== "fake";
 
@@ -161,7 +162,7 @@ export function Account({ me, onCodeTried, onMade, onSignedIn, onSignedOut }: Pr
       )}
       {/* always on the page, or a screen reader would not read out what appears in it */}
       <p role="status">{onModel && "An AI model writes the replies to your answers."}</p>
-      {!onModel && (
+      {offline && (
         <details>
           <summary>I have an invite code</summary>
           <InviteForm onTried={(joined) => (joined ? done(onCodeTried) : onCodeTried())} />

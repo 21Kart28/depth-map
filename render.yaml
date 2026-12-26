@@ -13,19 +13,15 @@ services:
       # holds the database password, so Render asks for it instead of reading it from here
       - key: DEPTHMAP_DATABASE_URL
         sync: false
-      # the offline keyword program; DEPLOY.md has the steps to change this to anthropic. Change it
-      # here, because the next sync writes this value over one set in the dashboard
+      # Haiku once ANTHROPIC_API_KEY is set on the Environment page, the offline keyword program
+      # until then. The next sync writes this value over one set in the dashboard
       - key: DEPTHMAP_PROVIDER
-        value: fake
-      # only people who give this code reach the provider above. Render makes the code up, so
-      # there is no moment when everyone can spend the key; read it on the Environment page
-      - key: DEPTHMAP_INVITE_CODE
-        generateValue: true
-      # "true" also sends guests' answers to that provider, for the risk check and nothing more.
-      # It needs a real model above: with fake the app refuses to start
+        value: auto
+      # only matters with an invite code, see DEPLOY.md. It needs a key: without one the app
+      # refuses to start on "true"
       - key: DEPTHMAP_CHECK_EVERYONE
         value: "false"
-      # dollars a month the Anthropic model may cost
+      # dollars a month the Anthropic model may cost, for all visitors together
       - key: DEPTHMAP_MONTHLY_BUDGET
         value: "5"
       # Render's servers are behind Cloudflare, which sets this header itself; a visitor can add
