@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import StubProvider, add_guests, bearer, guest_client
 
-from depthmap.api import create_app
+from depthmap.api import create_app, warn_about_missing
 from depthmap.config import Settings
 from depthmap.limits import WINDOW_SECONDS, RateLimiter, client_key
 from depthmap.store_postgres import PostgresRepository
@@ -110,13 +110,45 @@ def test_the_total_holds_when_every_request_has_a_new_address(make_limited):
     assert codes == [201, 201, 201, 429, 429]
 
 
-def test_a_flagged_answer_gets_the_crisis_lines_over_every_limit(make_limited, repo):
-    provider = StubProvider()
-    client = make_limited(
-        provider, rate_limit_client=1, daily_model_answers=1, risk_classifier=True
-    )
+def test_a_flagged_answer_over_the_rate_limit_is_refused_with_the_crisis_lines(make_limited, repo):
+    client = make_limited(rate_limit_client=1)
     post(client)
-    assert post(client).status_code == 429
+    reply = post(client, RISKY)
+    assert reply.status_code == 429
+    assert "911" in reply.json()["emergency"]
+    assert any("988" in line["contact"] for line in reply.json()["resources"])
+    assert len(repo.list()) == 1
+
+
+def test_map_changes_and_feedback_have_a_limit_of_their_own(make_limited):
+    client = make_limited(rate_limit_client=2)
+    change = {"theme_id": "went-well", "action": "retire"}
+    codes = [client.post("/map/actions", json=change).status_code for _ in range(2)]
+    codes += [client.post("/feedback", json={"text": "Hello."}).status_code for _ in range(2)]
+    assert codes == [201, 201, 429, 429]
+    assert post(client).status_code == 201
+
+
+def test_a_map_takes_no_more_than_its_number_of_changes(make_limited, monkeypatch):
+    monkeypatch.setattr("depthmap.api.MAX_ACTIONS", 1)
+    client = make_limited()
+    change = {"theme_id": "went-well", "action": "retire"}
+    codes = [client.post("/map/actions", json=change).status_code for _ in range(2)]
+    assert codes == [201, 409]
+
+
+def test_a_request_without_the_address_header_is_logged_once(make_limited, caplog):
+    warn_about_missing.cache_clear()
+    client = make_limited(client_ip_header="CF-Connecting-IP")
+    for _ in range(2):
+        post(client)
+    assert caplog.text.count("came without CF-Connecting-IP") == 1
+
+
+def test_a_flagged_answer_gets_the_fixed_reply_over_the_daily_limit(make_limited, repo):
+    provider = StubProvider()
+    client = make_limited(provider, daily_model_answers=1, risk_classifier=True)
+    post(client)
     calls = provider.calls
     reply = post(client, RISKY)
     assert reply.status_code == 201

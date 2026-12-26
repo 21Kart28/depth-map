@@ -168,7 +168,7 @@ def test_the_limits_count_a_follow_up_like_any_answer(make_asking):
     calls = provider.calls
     errors = [answer_back(client, first).json()["error"] for _ in range(3)]
     assert errors == ["daily_limit_reached", "daily_limit_reached", "too_many_requests"]
-    assert "generated_by_model" in answer_back(client, first, RISKY).json()
+    assert "resources" in answer_back(client, first, RISKY).json()
     assert provider.calls == calls
 
 

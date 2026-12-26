@@ -5,6 +5,7 @@ import sqlite3
 import traceback
 from contextlib import asynccontextmanager, contextmanager, suppress
 from dataclasses import replace
+from functools import cache
 from http import HTTPStatus
 from threading import BoundedSemaphore, Lock
 from typing import Annotated
@@ -94,10 +95,18 @@ MAX_BODY_BYTES = 100_000
 MODEL_PLACES = 20
 # in a row. Every reply ends with a question, so without a limit it would never stop
 MAX_FOLLOW_UPS = 2
+# for one person. GET /map replays all of them, and 200,000 held everyone's Map up for seconds
+MAX_ACTIONS = 1000
 
 
 # reads the token from the Authorization header, and gives /docs its Authorize button
 Token = Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))]
+
+
+# once per process, or it would fill the log
+@cache
+def warn_about_missing(header: str) -> None:
+    logger.warning("a request came without %s, so it shares one limit with all like it", header)
 
 
 def checker_for_guests(settings: Settings, provider: LLMProvider) -> dict:
@@ -143,6 +152,8 @@ def create_app(
             guest_pipeline = replace(guest_pipeline, **checker_for_guests(settings, provider))
     accounts = Accounts(repo, settings.invite_code)
     limiter = RateLimiter(settings.rate_limit_client, settings.rate_limit_total)
+    # for Map changes and feedback, which reach no model and must not use up the answers
+    small_writes = RateLimiter(settings.rate_limit_client, settings.rate_limit_total)
     model_places = BoundedSemaphore(MODEL_PLACES)
     # one at a time: 40 large Maps at once took more memory than the small host has
     drawing_map = Lock()
@@ -245,8 +256,16 @@ def create_app(
     def address(request: Request) -> str:
         host = request.client.host
         if settings.client_ip_header:
+            if settings.client_ip_header not in request.headers:
+                warn_about_missing(settings.client_ip_header)
             host = request.headers.get(settings.client_ip_header, host)
         return client_key(host)
+
+    def count(limit: RateLimiter, request: Request, what: str) -> None:
+        """Take one place in a limit for the address a request came from, or answer 429."""
+        if not limit.allow(address(request)):
+            wait = {"Retry-After": str(WINDOW_SECONDS)}
+            raise HTTPException(429, f"too many {what}, try again in 10 minutes", wait)
 
     def own_entry(entry_id: str, person: Person) -> Entry:
         entry = repo.get(entry_id)
@@ -282,13 +301,9 @@ def create_app(
         if not flagged and not model_places.acquire(blocking=False):
             raise HTTPException(503, "too busy, try again in a minute", {"Retry-After": "60"})
         try:
-            # after the 503, so being told to come back does not use up a try
-            if not limiter.allow(address(request)) and not flagged:
-                raise HTTPException(
-                    429,
-                    "too many answers, try again in 10 minutes",
-                    {"Retry-After": str(WINDOW_SECONDS)},
-                )
+            # after the 503, so being told to come back does not use up a try. A flagged text
+            # is counted too: the 429 carries the crisis lines, and nothing is stored
+            count(limiter, request, "answers")
             yield person
         finally:
             if not flagged:
@@ -526,8 +541,13 @@ def create_app(
             entries = repo.list(person.id, limit=None, analyzed=True)
             return compute(entries, repo.list_actions(person.id), pipeline.codebook, bank)
 
-    @app.post("/map/actions", status_code=201, responses=NOT_SIGNED_IN)
-    def add_theme_action(body: ThemeActionRequest, person: SignedIn) -> ThemeAction:
+    @app.post("/map/actions", status_code=201, responses=NOT_SIGNED_IN | CONFLICT | OVER_A_LIMIT)
+    def add_theme_action(
+        body: ThemeActionRequest, request: Request, person: SignedIn
+    ) -> ThemeAction:
+        count(small_writes, request, "changes")
+        if len(repo.list_actions(person.id)) >= MAX_ACTIONS:
+            raise HTTPException(409, f"a Map takes {MAX_ACTIONS} changes and has them")
         payload = body.model_dump(exclude={"theme_id", "action"}, exclude_none=True)
         action = ThemeAction(
             client_id=person.id, theme_id=body.theme_id, action=body.action, payload=payload
@@ -535,8 +555,9 @@ def create_app(
         return repo.add_action(action)
 
     # works without a token, so that someone the page fails for can still say so
-    @app.post("/feedback", status_code=201)
-    def add_feedback(body: FeedbackRequest, visitor: Visitor) -> Feedback:
+    @app.post("/feedback", status_code=201, responses=OVER_A_LIMIT)
+    def add_feedback(body: FeedbackRequest, request: Request, visitor: Visitor) -> Feedback:
+        count(small_writes, request, "notes")
         return repo.add_feedback(
             Feedback(client_id=visitor.id if visitor else NOBODY, text=body.text)
         )
