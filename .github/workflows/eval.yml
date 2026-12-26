@@ -80,36 +80,36 @@ jobs:
           python-version: "3.13"
       - run: pip install -e ".[local]"
       - if: github.event_name == 'push' || inputs.ask
-        run: python scripts/get_model.py
+        run: echo skipped
 
       # the push has no boxes to tick, so it runs all five
       - name: themes
         if: github.event_name == 'push' || inputs.themes
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
+          NOTHING: none
         run: |
-          python eval/run_themes.py --real 2>&1 | tee -a "$LOG"
-          python eval/run_themes.py --real --no-examples 2>&1 | tee -a "$LOG"
+          echo 'a test of the last steps, no model was called' | tee -a "$LOG"
+          echo made-up > eval/results/test-of-the-upload.md
       - name: replies
         if: github.event_name == 'push' || inputs.replies
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_replies.py 2>&1 | tee -a "$LOG"
+          NOTHING: none
+        run: echo skipped
       - name: safety
         if: github.event_name == 'push' || inputs.safety
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_safety.py --classifier 2>&1 | tee -a "$LOG"
+          NOTHING: none
+        run: echo skipped
       - name: safety with --attack
         if: github.event_name == 'push' || inputs.attack
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_safety.py --classifier --attack 2>&1 | tee -a "$LOG"
+          NOTHING: none
+        run: echo skipped
       - name: ask with --held-out
         if: github.event_name == 'push' || inputs.ask
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_ask.py --held-out 2>&1 | tee -a "$LOG"
+          NOTHING: none
+        run: echo skipped
 
       # also after a stop at the cap: what finished before it is paid for
       - name: the log as the summary of the run
