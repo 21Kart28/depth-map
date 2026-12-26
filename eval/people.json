@@ -1,0 +1,153 @@
+{
+  "version": "v1-synthetic",
+  "note": "Ten made-up people with dated answers, oldest first. The answers and their labels were made up for this project and nobody has reviewed them. The labels follow the definitions in codebook.json and were written with the answers, before anything was scored on them. comes_back lists the themes with labels in 3 or more answers over 14 or more days, and near_miss those with labels in 2 answers, or in 3 or more over fewer days, which should not show as coming back. Do not change an answer or a label because of a score.",
+  "people": {
+    "a": {
+      "comes_back": ["holding-back", "anticipating-rejection", "work-or-school"],
+      "near_miss": ["naming-a-need"],
+      "answers": [
+        {"id": "a-1", "date": "2026-09-07", "question_id": "func-02", "themes": ["work-or-school", "holding-back"], "text": "Dele put me on tills for the whole bank holiday, again. I had a sentence ready about it being the third time. What came out was 'yep, no problem' and then I went to look for my lanyard."},
+        {"id": "a-2", "date": "2026-09-12", "question_id": "rel-ep-04", "themes": ["holding-back", "anticipating-rejection"], "text": "Wanted to ask Ruth if I could stay at hers for the weekend. Didn't. She'd have done that little sigh, I could practically hear it, so I told her I was busy and stayed in and repotted the spider plant."},
+        {"id": "a-3", "date": "2026-09-19", "question_id": "func-03", "themes": [], "text": "Same as ever really. Bed by half ten, up at half six, tea before anyone else is about."},
+        {"id": "a-4", "date": "2026-09-26", "question_id": "well-03", "themes": ["naming-a-need", "went-well", "own-contribution"], "text": "Rang the letting agent and said I need the gate lock fixed by Friday because I'm back after dark. Said it just like that. A man came on Thursday with a toolbox and it shuts properly now."},
+        {"id": "a-5", "date": "2026-10-03", "question_id": "rel-ep-05", "themes": ["anticipating-rejection", "holding-back", "wanting-change", "work-or-school"], "text": "The one with Dele, about going down to four days. That's what I want, four days. He'll laugh and say wouldn't we all. On Tuesday he was on his own in the office and I went in, asked where the tape gun was, and came out again."},
+        {"id": "a-6", "date": "2026-10-11", "question_id": "func-02", "themes": ["work-or-school"], "text": "Four hundred bulbs came on Wednesday and half the trays were labelled wrong. We spent the afternoon on the floor of the polytunnel sorting tulips from alliums. My knees are still green."},
+        {"id": "a-7", "date": "2026-10-17", "question_id": "rel-ep-01", "themes": ["naming-a-need"], "text": "Ruth's been ringing every night about Mum's birthday. I told her I need it to be one call, on Sunday, with a list. She said fine and then rang on Monday, so we'll see."},
+        {"id": "a-8", "date": "2026-10-20", "question_id": "thought-02", "themes": ["anticipating-rejection", "holding-back"], "text": "There's a lad at the pub quiz, Marcin, and I was going to ask if he fancied joining our team. Got as far as his table. He'd think I was only after his history knowledge and he'd say no. So I asked if the chair was free, and took the chair."}
+      ]
+    },
+    "b": {
+      "comes_back": ["putting-off-task", "rehearsing-failure", "seeking-reassurance"],
+      "near_miss": ["work-or-school"],
+      "answers": [
+        {"id": "b-1", "date": "2026-09-14", "question_id": "avoid-01", "themes": ["putting-off-task"], "text": "The council tax form. Got it up on the screen on Tuesday, read 'section one', and then went and descaled the kettle. The kettle was not urgent. The form is still on section one."},
+        {"id": "b-2", "date": "2026-09-18", "question_id": "func-02", "themes": ["rehearsing-failure"], "text": "Nothing's happened yet, that's the trouble. I see my supervisor on Monday. In my head she turns a page, stops, asks why I picked this topic, and I say nothing for a full minute. I've sat through that minute about six times since breakfast."},
+        {"id": "b-3", "date": "2026-09-23", "question_id": "rel-ep-01", "themes": ["seeking-reassurance"], "text": "Sent my cousin Noor a voice note that went on a bit, then another one to ask if the first was annoying, then 'sorry ignore me, are we ok?' She was in the cinema. We were ok."},
+        {"id": "b-4", "date": "2026-10-01", "question_id": "avoid-02", "themes": ["distracting-from-feeling"], "text": "Crosswords, the quick ones. I did eleven last night because every time I stopped I was back on Grandad's scan. Grid, clue, grid, clue."},
+        {"id": "b-5", "date": "2026-10-06", "question_id": "func-02", "themes": ["work-or-school", "seeking-reassurance"], "text": "Handed in the methods chapter. Then I caught Professor Lind in the corridor and asked if it was all right, and she said she hadn't opened it, and I asked if it looked all right from the outside. From the outside!"},
+        {"id": "b-6", "date": "2026-10-10", "question_id": "avoid-01", "themes": ["putting-off-task", "work-or-school"], "text": "I was meant to type up Wednesday's interview while it was fresh. Did the spice rack in alphabetical order, and then the tins, which is harder than you'd think. In Friday's seminar everyone else had theirs done."},
+        {"id": "b-7", "date": "2026-10-15", "question_id": "emotion-02", "themes": ["noticing-the-body", "rehearsing-failure", "work-or-school"], "text": "My mouth was dry the whole walk in for the practice talk. All week I'd been running the version where the slides don't load and somebody coughs. When I got there they'd moved it, the projector's broken."},
+        {"id": "b-8", "date": "2026-10-24", "question_id": "thought-02", "themes": ["rehearsing-failure", "seeking-reassurance"], "text": "The real talk is in ten days. I keep seeing row three, arms folded, and me reading the title out twice. Had that one in the shower and again on the bus. Asked my brother on the phone if I sound stupid when I present, and asked him again before we hung up."},
+        {"id": "b-9", "date": "2026-10-29", "question_id": "avoid-01", "themes": ["putting-off-task"], "text": "Council form, hello again. Sat down to it on Sunday, sharpened a pencil for a form that's online, then moved all the photos on the fridge about. The reminder letter is under one of the magnets now."}
+      ]
+    },
+    "c": {
+      "comes_back": ["caretaking-at-cost", "getting-support", "mixed-feelings"],
+      "near_miss": ["routine-and-sleep", "went-well"],
+      "answers": [
+        {"id": "c-1", "date": "2026-09-05", "question_id": "rel-ep-01", "themes": ["caretaking-at-cost"], "text": "Dad rang about his bins. I drove over and did the bins and his washing up, and missed the only physio slot I could get this month. They rang to ask where I was while I was holding a bin lid."},
+        {"id": "c-2", "date": "2026-09-13", "question_id": "well-03", "themes": ["naming-a-need", "getting-support", "went-well", "own-contribution"], "text": "Told my brother on the phone, no run-up: I need you to take Saturdays. And he did. He turned up yesterday with a paper and a bag of rolls and sent me home, and I sat in my own garden."},
+        {"id": "c-3", "date": "2026-09-21", "question_id": "func-03", "themes": ["routine-and-sleep"], "text": "Dad's staying with us now and he's got a bell. Up twice every night since Wednesday, when last week I was getting straight through. This morning I put the milk away in the oven."},
+        {"id": "c-4", "date": "2026-09-26", "question_id": "change-01", "themes": ["mixed-feelings", "wanting-change", "reasons-to-stay"], "text": "Having Dad here. I love hearing him potter about singing the wrong words, and I want my front room back so badly that I went and stood in it at midnight. Both at once, about the same old man."},
+        {"id": "c-5", "date": "2026-09-30", "question_id": "func-03", "themes": ["routine-and-sleep"], "text": "We've stopped having proper dinners since he came. It's toast at four, soup at nine, standing up. My daughter laid the table on Monday and then asked me what for."},
+        {"id": "c-6", "date": "2026-10-03", "question_id": "func-04", "themes": ["caretaking-at-cost", "routine-and-sleep", "activity-dropped-or-resumed"], "text": "Swimming. I've moved my alarm to five so his breakfast is done before I leave, and that was my swimming hour. My costume's been hanging there dry since he came. I do notice it."},
+        {"id": "c-7", "date": "2026-10-09", "question_id": "rel-ep-01", "themes": ["getting-support"], "text": "Mrs Adeyemi next door took our bins out and brought them back in and never mentioned it. I only know because I went out in my slippers to do it and there they were, lined up."},
+        {"id": "c-8", "date": "2026-10-14", "question_id": "emotion-01", "themes": ["mixed-feelings", "naming-a-feeling", "went-well"], "text": "Dad walked to the corner and back on his own today, first time since the operation. Relieved is the word. And in the same minute a bit lost, because I was stood on the step with nobody to hold up."},
+        {"id": "c-9", "date": "2026-10-22", "question_id": "rel-ep-01", "themes": ["mixed-feelings", "getting-support", "caretaking-at-cost"], "text": "Dad goes home on Sunday. I'm glad and I'm dreading the quiet, and I couldn't tell you which is bigger. My friend's husband came and put the rails up for him. I've used the last of my leave painting his hall, so that's my trip to Jo's gone."}
+      ]
+    },
+    "d": {
+      "comes_back": ["activity-dropped-or-resumed", "went-well", "own-contribution", "routine-and-sleep"],
+      "near_miss": ["noticing-the-body", "friendships"],
+      "answers": [
+        {"id": "d-1", "date": "2026-09-06", "question_id": "func-04", "themes": ["activity-dropped-or-resumed"], "text": "Choir. Every Tuesday for six years and not once since Easter. The last night there was a row about the biscuit money and it was raining, and the week after I just watched telly. I miss the altos."},
+        {"id": "d-2", "date": "2026-09-12", "question_id": "func-03", "themes": ["routine-and-sleep"], "text": "I'm awake at five now. Every day this week. Last week I'd have slept through a brass band. On Thursday I'd ironed three shirts before the post came."},
+        {"id": "d-3", "date": "2026-09-20", "question_id": "well-01", "themes": ["activity-dropped-or-resumed", "went-well", "own-contribution"], "text": "Back to choir! In the morning I put my folder and my shoes in the doorway so I'd have to climb over them to stay in. Got through the whole first half without losing my place."},
+        {"id": "d-4", "date": "2026-09-24", "question_id": "emotion-02", "themes": ["noticing-the-body"], "text": "My hands went cold, properly cold, just before the garage rang about the car. The kitchen was warm. Everyone else had their sleeves up."},
+        {"id": "d-5", "date": "2026-09-29", "question_id": "func-01", "themes": ["friendships", "noticing-the-body"], "text": "Bev and I had chips on the wall after rehearsal, first time we've sat down together outside the hall. She told me about her son. My jaw was clenched for the whole story, I only noticed when I tried to eat."},
+        {"id": "d-6", "date": "2026-10-04", "question_id": "well-01", "themes": ["went-well", "own-contribution", "noticing-the-body"], "text": "The high bit came out clean at the harvest concert. I'd hummed it on the bus every morning for a fortnight, the driver knows it now. My knees were knocking on the music stand all through the first verse."},
+        {"id": "d-7", "date": "2026-10-13", "question_id": "func-03", "themes": ["routine-and-sleep"], "text": "Sleeping until seven again since about Wednesday. Lunch has moved to three though, no idea why, and I've been having soup for breakfast."},
+        {"id": "d-8", "date": "2026-10-19", "question_id": "well-02", "themes": ["activity-dropped-or-resumed", "friendships"], "text": "On my old bike. I used to live on that thing and it hadn't been out of the shed since we moved. Bev came on hers and we did the towpath as far as the lock, arguing about whether that was a heron."},
+        {"id": "d-9", "date": "2026-10-25", "question_id": "well-01", "themes": ["routine-and-sleep", "went-well", "own-contribution"], "text": "Caught the early bus all five days. What did it was moving dinner to six and putting the lamp on a timer, so I'm in bed by ten now and not midnight."}
+      ]
+    },
+    "e": {
+      "comes_back": ["withdrawing-after-conflict", "friendships", "avoiding-person"],
+      "near_miss": ["reconsidering"],
+      "answers": [
+        {"id": "e-1", "date": "2026-09-10", "question_id": "func-01", "themes": ["friendships", "withdrawing-after-conflict"], "text": "Not great. My friend Tam made a crack about my driving at the barbecue and I said something sharp back. Then I went to 'find a charger' and drove home. I haven't opened the group chat since."},
+        {"id": "e-2", "date": "2026-09-15", "question_id": "thought-03", "themes": ["replaying-conversation"], "text": "'You always do this.' That's what Tam said. I've had it in four or five different voices since, hoovering, brushing my teeth. The hoovering one is the worst."},
+        {"id": "e-3", "date": "2026-09-19", "question_id": "rel-ep-05", "themes": ["avoiding-person"], "text": "Tam gets the early train, so I've been getting the one after and turning up twenty minutes late. I still stand at the far end in case. I'd rather be late than have that talk on a platform."},
+        {"id": "e-4", "date": "2026-09-27", "question_id": "rel-ep-01", "themes": ["withdrawing-after-conflict"], "text": "Mum and I had words about the guest list. Small words. I said I had something in the oven and put the phone down, and then I didn't ring for nine days. I'm normally an every-other-day person."},
+        {"id": "e-5", "date": "2026-10-05", "question_id": "func-01", "themes": ["friendships", "reconsidering"], "text": "Imogen had me round for pancakes on Sunday. She'd got a video from the barbecue. I'd remembered Tam sneering. I watched it twice and it isn't a sneer, it's just laughing, and then looking round for me after I'd gone."},
+        {"id": "e-6", "date": "2026-10-12", "question_id": "avoid-02", "themes": ["avoiding-person"], "text": "There was a birthday at the Crown on Friday. I saw the back of Tam's green coat through the window and carried on walking to the chip shop as if that had been the plan."},
+        {"id": "e-7", "date": "2026-10-18", "question_id": "thought-03", "themes": ["withdrawing-after-conflict", "work-or-school"], "text": "My team lead called my handover notes 'a bit much' and I argued, out loud, in the meeting. After that I had my lunch in the stairwell for three days and answered everybody by email. It's cold, that stairwell."},
+        {"id": "e-8", "date": "2026-10-22", "question_id": "avoid-01", "themes": ["avoiding-person"], "text": "There was an envelope on the mat in Tam's handwriting. It's in the drawer with the takeaway menus, not opened, and I've started using the other drawer."},
+        {"id": "e-9", "date": "2026-10-26", "question_id": "rel-ep-01", "themes": ["friendships", "reconsidering"], "text": "Tam came round with my casserole dish. I'd been sure those texts in September were digs. We sat on the step and I scrolled back up, and reading them again they're just badly spelled apologies."}
+      ]
+    },
+    "f": {
+      "comes_back": ["wanting-acknowledgment", "self-criticism-after-mistake", "replaying-conversation", "work-or-school"],
+      "near_miss": ["self-kindness"],
+      "answers": [
+        {"id": "f-1", "date": "2026-09-08", "question_id": "thought-01", "themes": ["self-criticism-after-mistake", "work-or-school"], "text": "Printed two hundred programmes at work with the wrong date on. First sentence: 'a child would have checked.' Then I stood and watched them keep coming out for a bit before I pressed stop."},
+        {"id": "f-2", "date": "2026-09-14", "question_id": "func-02", "themes": ["work-or-school", "wanting-acknowledgment"], "text": "I stayed late to redo the front window, lights and everything. Next day they all walked past it talking about the parking. I hung about near it with a coffee for longer than a coffee takes."},
+        {"id": "f-3", "date": "2026-09-20", "question_id": "thought-03", "themes": ["replaying-conversation", "work-or-school"], "text": "At Thursday's review Greta said 'interesting choice' about my poster. Interesting. Choice. I was still turning it over in the pool on Sunday, length after length, and some lengths she meant it nicely."},
+        {"id": "f-4", "date": "2026-09-28", "question_id": "thought-04", "themes": ["self-criticism-after-mistake"], "text": "I was a day late with my nephew's birthday card. The wording was 'you only ever think about yourself and everyone knows it', on the bus, nearly out loud. He's four. He thought it was from the postman."},
+        {"id": "f-5", "date": "2026-10-04", "question_id": "well-02", "themes": ["self-kindness"], "text": "Saturday, when the cake sank. I said 'well, it's pudding now', gave myself the big spoon and had it on the sofa under a blanket. Just me and the radio."},
+        {"id": "f-6", "date": "2026-10-09", "question_id": "rel-ep-02", "themes": ["wanting-acknowledgment"], "text": "Wednesday was four years since I stopped smoking. I'd dropped the date into conversation with my husband twice, in what I thought was an obvious way. He asked if we had any bin bags."},
+        {"id": "f-7", "date": "2026-10-16", "question_id": "thought-01", "themes": ["self-criticism-after-mistake", "self-kindness", "work-or-school"], "text": "Sent an invoice to the wrong client. 'Idiot, absolute idiot, they'll all be laughing.' Then I sat myself down with a glass of water and said all right, it's one email, you're allowed one email. Rang them and sorted it."},
+        {"id": "f-8", "date": "2026-10-23", "question_id": "rel-ep-01", "themes": ["wanting-acknowledgment", "replaying-conversation", "work-or-school"], "text": "The brochure went out on Thursday and Greta thanked 'the team' and read out three names. Not mine. I've been back through that sentence so many times looking for where I'd have fitted. After Paul, I think."},
+        {"id": "f-9", "date": "2026-10-29", "question_id": "thought-03", "themes": ["replaying-conversation"], "text": "My brother said 'don't wait up' at the station. I've been hearing it since Sunday with the weight on a different word each time. I was mouthing it at the traffic lights."}
+      ]
+    },
+    "g": {
+      "comes_back": ["avoiding-decision", "reasons-to-stay", "wanting-change", "personal-value", "naming-a-need"],
+      "near_miss": [],
+      "answers": [
+        {"id": "g-1", "date": "2026-09-03", "question_id": "avoid-03", "themes": ["avoiding-decision"], "text": "The allotment people wanted a yes or no about plot nine by the end of August. It's September. I sat down with the letter on Sunday, turned it over and drew a plan of a shed on the back."},
+        {"id": "g-2", "date": "2026-09-09", "question_id": "change-01", "themes": ["wanting-change", "reasons-to-stay"], "text": "The shop. I want to shut on Mondays and have one day when nobody needs coins for the parking. But Monday is when old Mr Pell comes in, and he doesn't see anyone else till Thursday, and Monday's takings pay the electric."},
+        {"id": "g-3", "date": "2026-09-17", "question_id": "well-02", "themes": ["personal-value"], "text": "Planting garlic with the infants. Thirty of them, a trowel each, chaos. I do it because somebody did it with me when I was six and it's how I know what soil smells like."},
+        {"id": "g-4", "date": "2026-09-24", "question_id": "avoid-03", "themes": ["avoiding-decision", "reasons-to-stay", "naming-a-need"], "text": "The lease on the shop wanted signing or not signing by the twentieth. It's propped against the toaster. If I let it go I lose the flat upstairs too, and the light in that kitchen. I rang the landlord and told him I need another three weeks."},
+        {"id": "g-5", "date": "2026-10-02", "question_id": "rel-ep-01", "themes": ["naming-a-need", "wanting-change"], "text": "I told my daughter I want us to eat together on Sundays with no phones on the table. She said she'd think about it, which at fifteen is a no."},
+        {"id": "g-6", "date": "2026-10-08", "question_id": "change-02", "themes": ["wanting-change", "holding-back"], "text": "What I want is my brother doing the books from January, all of it, not me. Haven't said so. He came in on Saturday for string and I sold him the string."},
+        {"id": "g-7", "date": "2026-10-15", "question_id": "well-02", "themes": ["personal-value"], "text": "Mending the lifeboat banner on Saturday night, all that gold thread. Hardly anyone looks at it. I do it because my grandfather's name is on the back, and while it's in one piece he's still turning up."},
+        {"id": "g-8", "date": "2026-10-24", "question_id": "avoid-03", "themes": ["avoiding-decision", "reasons-to-stay"], "text": "The new date for the lease was Tuesday and that's gone past as well. I did get the pen out. Then I thought about who'd take in the parcels for the whole lane, and the pen went back in the jar."},
+        {"id": "g-9", "date": "2026-10-30", "question_id": "well-02", "themes": ["personal-value", "naming-a-need"], "text": "Friday, in the power cut. I kept the shop open till nine with candles on the counter, because that's what a shop is for, it isn't the tins. Told the man from the electric I need an actual time and not 'soon'."}
+      ]
+    },
+    "h": {
+      "comes_back": ["naming-a-feeling", "noticing-the-body", "self-kindness", "reconsidering"],
+      "near_miss": ["distracting-from-feeling"],
+      "answers": [
+        {"id": "h-1", "date": "2026-09-04", "question_id": "emotion-01", "themes": ["naming-a-feeling"], "text": "Homesick, which is daft because I was at home. Sunday, about four, football on next door and someone frying onions. Not sad, sad is heavier. Homesick."},
+        {"id": "h-2", "date": "2026-09-11", "question_id": "emotion-02", "themes": ["noticing-the-body"], "text": "A sort of fizzing in my arms at the school gate when the head came walking over. She only wanted to ask about the raffle. It was in my fingers until I'd got the car started."},
+        {"id": "h-3", "date": "2026-09-16", "question_id": "avoid-02", "themes": ["distracting-from-feeling"], "text": "Podcasts, all day long. On Monday I had one on in the shower, because the minute it goes quiet I'm thinking about the letter from the solicitor."},
+        {"id": "h-4", "date": "2026-09-20", "question_id": "well-02", "themes": ["self-kindness"], "text": "I cried at an advert for gravy. Normally I'd tell myself off. I put the kettle on and let it be a crying sort of evening, and went up early with the cat."},
+        {"id": "h-5", "date": "2026-09-23", "question_id": "avoid-02", "themes": ["distracting-from-feeling"], "text": "Opened the wine on Tuesday, two glasses, so I'd stop working out what half a house comes to. It does the job for about an hour."},
+        {"id": "h-6", "date": "2026-09-27", "question_id": "avoid-01", "themes": ["distracting-from-feeling", "reconsidering"], "text": "Regrouted the shower at ten at night to get away from the solicitor's second letter. Then I looked at it in daylight and it isn't telling me to be out by March at all. It's asking what I'd like to happen in March."},
+        {"id": "h-7", "date": "2026-10-07", "question_id": "emotion-02", "themes": ["noticing-the-body", "naming-a-feeling"], "text": "My throat went tight in the queue at the bank before I'd thought anything. Then I saw the couple in front holding hands over a mortgage leaflet. Envious. That's the word for it."},
+        {"id": "h-8", "date": "2026-10-13", "question_id": "rel-ep-02", "themes": ["reconsidering", "self-kindness"], "text": "Found my diary from the year we moved in. I've always told that as the good year. Reading it again I'm eating on my own on every other page, so maybe it didn't start last spring. I didn't make myself finish it. Shut it, had toast, enough for one night."},
+        {"id": "h-9", "date": "2026-10-21", "question_id": "emotion-01", "themes": ["naming-a-feeling", "noticing-the-body", "reconsidering", "self-kindness"], "text": "Light. I signed on Monday and my stomach dropped like a lift, and then outside I was light. I'd been calling it losing the house, and on the bus it looked more like handing back a key. Let myself off cooking and had chips, no telling off."}
+      ]
+    },
+    "i": {
+      "comes_back": [],
+      "near_miss": ["work-or-school", "holding-back", "putting-off-task"],
+      "answers": [
+        {"id": "i-1", "date": "2026-09-02", "question_id": "func-02", "themes": ["work-or-school"], "text": "First week in the new office. The lift stopped between two and three with me and the man who does the post in it, and we did his crossword until they got us out."},
+        {"id": "i-2", "date": "2026-09-09", "question_id": "rel-ep-03", "themes": ["holding-back"], "text": "My neighbour asked what I thought of his extension. I wanted to say it takes the sun off my tomatoes. I said 'ooh, lovely big windows'."},
+        {"id": "i-3", "date": "2026-09-15", "question_id": "avoid-01", "themes": ["putting-off-task"], "text": "Ringing the dentist. I had the number typed in, and then I decided the hall cupboard wanted emptying. There are a lot of umbrellas in that cupboard."},
+        {"id": "i-4", "date": "2026-09-23", "question_id": "rel-ep-01", "themes": ["caretaking-at-cost"], "text": "Lent my sister the car for the week while hers was in the garage. So I walked everywhere in the rain with my good shoes in a bag, and missed my Spanish class both nights."},
+        {"id": "i-5", "date": "2026-10-01", "question_id": "func-01", "themes": ["friendships"], "text": "Paolo's leaving do was on Wednesday. He gave me his cactus. I gave him a map of the town with all the wrong names we've ever called things."},
+        {"id": "i-6", "date": "2026-10-08", "question_id": "avoid-01", "themes": ["putting-off-task"], "text": "Dentist again. I got as far as the hold music this time, then hung up and sorted the recycling, which isn't collected till Monday."},
+        {"id": "i-7", "date": "2026-10-14", "question_id": "rel-ep-03", "themes": ["work-or-school", "holding-back"], "text": "There was a fire drill halfway through my appraisal and Sandra lost her page. She asked if I'd anything to add. I wanted to say I've been doing two people's jobs since June. I said no, all good."},
+        {"id": "i-8", "date": "2026-10-20", "question_id": "emotion-01", "themes": ["naming-a-feeling"], "text": "Smug. Saturday, in the queue at the tip, because I'd flattened all my boxes and the man in front hadn't."}
+      ]
+    },
+    "j": {
+      "comes_back": [],
+      "near_miss": ["rehearsing-failure", "went-well"],
+      "answers": [
+        {"id": "j-1", "date": "2026-09-06", "question_id": "func-03", "themes": [], "text": "Nothing to report. I sleep how I always sleep, up with the bin lorry on Tuesdays and the radio the rest of the time. Porridge."},
+        {"id": "j-2", "date": "2026-09-13", "question_id": "well-01", "themes": ["went-well", "getting-support"], "text": "The bread rose! That was the woman upstairs, she brought me some of her starter in a jam jar with instructions on the lid. All I did was read the lid."},
+        {"id": "j-3", "date": "2026-09-21", "question_id": "thought-02", "themes": ["rehearsing-failure"], "text": "I'm cooking for twelve on the fourth. I've already watched the lamb come out grey, several times, and my mother-in-law sliding hers to the side of the plate. It's still in the freezer."},
+        {"id": "j-4", "date": "2026-09-25", "question_id": "thought-02", "themes": ["rehearsing-failure"], "text": "Lamb, continued. Last night it was the smoke alarm and everyone out on the lawn in their socks. The night before, not enough chairs. It hasn't even happened and I've been to that lunch five times."},
+        {"id": "j-5", "date": "2026-10-01", "question_id": "emotion-01", "themes": ["rehearsing-failure"], "text": "Can't think of a word. Three days to go and there's a new one where nobody talks, just cutlery. I ran it while I was buying the napkins and again in the car park with the napkins on my lap."},
+        {"id": "j-6", "date": "2026-10-05", "question_id": "well-01", "themes": ["went-well"], "text": "The lunch! Pink in the middle. Someone asked for the recipe and my mother-in-law had seconds. No idea what I did, it could just as well have gone the other way."},
+        {"id": "j-7", "date": "2026-10-15", "question_id": "func-04", "themes": ["activity-dropped-or-resumed"], "text": "Drawing. I drew on the train every day for years. The last one's from the second of May, a man asleep against a cello case, and then I changed jobs and there wasn't a train."},
+        {"id": "j-8", "date": "2026-10-23", "question_id": "rel-ep-01", "themes": [], "text": "A woman in the chemist told me her whole holiday, the ferry, the lost bag, all of it. I said 'oh no' in the right places and then it was my turn at the counter. That's about it."}
+      ]
+    }
+  }
+}
