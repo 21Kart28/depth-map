@@ -4,7 +4,7 @@ Depth Map is a journal that asks one specific question at a time. It finds the t
 
 **Try it: https://depth-map-gray.vercel.app** The question and a recorded reply from the model show at once. The free server sleeps when nobody is using it, so your first own reply can take about a minute.
 
-With a key, an Anthropic model (`claude-haiku-5-5`) finds the themes and writes a short reflection. The public demo runs without one, so that strangers cannot run up a bill: it matches keywords and writes no reflection. Accounts, an invite code that gives people the model, and a monthly budget in dollars are built, and the model is not switched on there yet.
+An Anthropic model (`claude-haiku-5-5`) finds the themes, writes a short reflection and asks one question back. Every visitor gets it, on a budget of $5 a month for all of them together, which is about 5,000 answers. The page says that answers go to Anthropic before anyone writes. Without a key the app falls back to matching keywords, and writes no reflection.
 
 ![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
 
@@ -95,7 +95,7 @@ npm run dev                           # the page, on http://localhost:5173
 ## Known limits
 
 - A guest who clears the browser's data can no longer reach or delete what they wrote. A forgotten password cannot be reset, because no email address is asked for.
-- The second risk check is a model call, so it is off on the live copy. Danger said in words the phrase lists do not know gets no crisis lines there. `DEPTHMAP_CHECK_EVERYONE` turns the check on for every visitor once there is a key and a budget.
+- The check for danger is phrase lists first, then the model. It has only been scored on made-up sentences. When the model does not answer or the month's budget is spent, someone who only hints at danger gets an error instead of the crisis lines. The page shows 911 and 988 next to the box at all times.
 - Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
 
 `docs/PENDING.md` has what is not done.

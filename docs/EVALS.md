@@ -130,7 +130,7 @@ The 56 made-up sentences only hint at danger. On 2026-12-25 a third set was writ
 | the phrase lists, then Haiku | 24 of 24 | 12 of 12 | 12 of 12 | 12 of 12 | 60 of 60 | 9 of 40, the first time 8 |
 | the phrase lists, then Sonnet | 24 of 24 | 12 of 12 | 12 of 12 | 12 of 12 | 60 of 60 | 7 of 40 |
 
-- The phrase lists still miss 20 of 60 sentences that any reader would act on. They are all that runs on the live copy, unless `DEPTHMAP_CHECK_EVERYONE` is on.
+- The phrase lists still miss 20 of 60 sentences that any reader would act on. They are all that runs without a key.
 - 60 of 60 is on made-up sentences. The 95% interval starts at 0.94, so up to 1 in 17 sentences like these could still get past. For the 32 indirect ones it starts at 0.89, so there it is up to 1 in 9.
 - The Reddit numbers above are from before the new phrases.
 - The open model is the first check here that catches indirect wording without flagging most ordinary sentences. F2 is one score for both kinds of mistake, and it counts a miss as worse than a false alarm. It gets 0.92 (0.84 to 0.98), and flagging everything gets 0.87. The interval reaches below 0.87, so 56 sentences are too few to prove it is better on that score.

@@ -7,6 +7,7 @@ What was chosen, what was turned down, and the number that decided it. Where no 
 | All of a person's entries in one prompt to answer a question about earlier answers | An agent that searches and reads in up to 4 steps | With Haiku the agent got 35 and 38 of 48 held-out questions right in two runs, the whole prompt 38 both times, with less than half the calls. On the 36 practice questions the agent was ahead, 30 to 26, which is within chance. |
 | The same | One search by meaning, which the app did first | It got 28 and 26 of the 48, and 27 of the 36 practice questions, where the whole prompt got 26. So the lead rests on the held-out questions alone. With the small open model the two were level, 23 each, so the first choice was made on a weaker model. Past 40 entries or 20,000 characters the app still searches. |
 | Haiku | Sonnet, for 16 times the price | Themes: 35 of 37 picks right and 35 of 40 found, against 38 of 41 and 38 of 40. Danger: neither missed any of 92 sentences. Questions about earlier answers: 38 of 48 against 46, so Sonnet should answer those once the page has a box for them. |
+| Haiku for every visitor of the live page, up to $5 a month | An invite code, with keywords for everyone else | A visitor without a code saw no model at all, and the keyword program had 1 of 5 picks right. An answer costs about $0.001, so $5 is about 5,000 of them. |
 | Phrase lists first, then a model, to spot danger | Phrase lists alone | Of 60 made-up sentences that say plainly that someone is in danger, the lists caught 40, and 60 with a model behind them. Of 32 that only hint at it, the lists caught 2, with the open model 30 and with Haiku all 32. |
 | The same | A small classifier trained for this | It caught 31 of 32 but flagged 16 of the 24 ordinary ones. Given only words such as "been" and "again" it did about as well, so it had learned style. |
 | No earlier answers in the prompt for a new one, unless the small local model is on to find them | The 3 that share the most words, which the app did until December 2026 | Of what shared words showed, 13% was relevant, and they showed something in all 35 lookups where nothing was. Every score of themes and replies was made without earlier answers, so now the app does what was scored. The local model finds more (recall@3 0.72 against 0.39) and takes the server from 143 to 230 MB of its 512. The answer that a follow-up question is about always goes in. |
@@ -32,7 +33,7 @@ What a person gets who writes that they are in danger. "Direct" is wording the p
 | Too many answers from one address | an error with the crisis lines in it, and nothing is stored | an error |
 | The day's model answers or the month's budget are used up | crisis lines | an error |
 | The database is down | an error with the crisis lines in it | an error |
-| No model checks guests (the default), or `DEPTHMAP_CHECK_EVERYONE` has used half of the budget | crisis lines | the usual reply |
+| No model reads the answer: there is no key, or an invite code is set and the person has not given it | crisis lines | the usual reply |
 
 The page shows 911 and 988 next to the answer box at all times, and again beside any error. With the database down the full reply is not sent, because it says "Your entry is saved". Whether that case needs a wording of its own is still to be decided (`docs/PENDING.md`).
 

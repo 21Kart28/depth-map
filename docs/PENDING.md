@@ -5,7 +5,7 @@ The gaps that matter most come first. `docs/EVALS.md` has the numbers behind the
 ## Before anyone relies on it
 
 - **No clinician has read any of it:** the fixed reply for danger (`safe_response.json`), the phrase lists, the 23 questions, the 29 themes. The crisis lines were checked against their sources on the dates in `crisis_resources.json` and need a new look before every release.
-- **The live copy has only the phrase lists.** They miss 20 of 60 made-up sentences that say danger plainly, and 30 of 32 that hint at it. The second check is a model call, so it is off there. It has only been scored on made-up sentences.
+- **The check for danger has only been scored on made-up sentences.** Of 92 the phrase lists with Haiku behind them missed none, in one run. The lists alone, which is all there is without a key, miss 20 of 60 that say danger plainly and 30 of 32 that hint at it.
 - **On real posts the lists do no better than flagging everyone** (`eval/cssrs.py`, the Reddit C-SSRS dataset).
 - **Entry text is not encrypted by the app.** The host of the database can read it, and so can whoever runs the site. Reads are not logged, and the privacy notice on the page has not been read by a lawyer.
 - **Someone whose danger shows only between the lines can get an error instead of the crisis lines:** over a limit, over the month's budget, or when the model does not answer. The page shows 911 and 988 beside the box at all times.
