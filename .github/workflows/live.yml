@@ -1,0 +1,47 @@
+# After a push to main: waits until the live API runs that commit, then checks the API and that
+# the page is built from the same commit. Started by hand, it checks what is live now.
+name: live
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a newer push takes over: the older commit will never be the live one
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+env:
+  API: https://depthmap-api.onrender.com
+  PAGE: https://depth-map-gray.vercel.app
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      # the script Vercel runs before its build, with the names Vercel gives these values
+      - name: wait until the API runs this commit
+        if: github.event_name == 'push'
+        env:
+          VERCEL_ENV: production
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          VITE_API_URL: ${{ env.API }}
+          WAIT_MINUTES: 25
+        run: node web/scripts/wait-for-api.mjs
+      - run: python3 scripts/smoke.py "$API"
+      - name: the page is built from the commit the API runs
+        run: |
+          commit=$(curl -fsS "$API/health" | python3 -c "import json, sys; print(json.load(sys.stdin)['commit'])")
+          # Vercel starts to build once the API runs the commit, and needs about a minute
+          for _ in $(seq 30); do
+            curl -fsS "$PAGE" | grep -q "content=\"$commit\"" && exit 0
+            sleep 10
+          done
+          echo "::error::the API runs $commit and $PAGE is not built from it"
+          exit 1
