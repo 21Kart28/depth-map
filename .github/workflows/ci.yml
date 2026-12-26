@@ -1,8 +1,14 @@
 name: ci
 
+# a branch with a pull request would run everything twice, so a push counts on main only
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
