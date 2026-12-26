@@ -75,7 +75,8 @@ a {
 }
 
 a,
-summary {
+summary,
+.text {
   text-decoration-thickness: 1px;
   text-underline-offset: 0.25em;
 }
@@ -222,10 +223,8 @@ header {
   border: 0;
   border-radius: 0.125rem;
   text-align: left;
-  text-decoration: underline;
+  text-decoration-line: underline;
   text-decoration-color: var(--edge);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.25em;
   background: none;
 }
 
