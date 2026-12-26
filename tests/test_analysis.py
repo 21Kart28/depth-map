@@ -250,3 +250,18 @@ def test_earlier_entry_named_without_its_date_is_rejected():
         reply = fake_reply(reflection=f"{words} the lease, and now about the call.")
         with pytest.raises(AnalysisValidationError):
             analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES, earlier=shown)
+
+
+def test_a_quote_that_is_not_in_the_answer_is_dropped():
+    reply = fake_reply(change_talk="i kept  avoiding the call", sustain_talk="I like it this way.")
+    analysis = analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES)
+    assert (analysis.change_talk, analysis.sustain_talk) == ("i kept  avoiding the call", None)
+    assert analysis.reflection
+
+
+def test_an_episode_that_breaks_the_wording_rules_is_dropped():
+    episode = {"wish": "To be heard.", "response_of_other": "He hung up."}
+    for mine, kept in (("You should call them today.", False), ("I went quiet.", True)):
+        reply = fake_reply(relational_episode=episode | {"response_of_self": mine})
+        analysis = analyze(QUESTION, ANSWER, StubProvider(raw=reply), CODEBOOK, RULES)
+        assert (analysis.relational_episode is not None) == kept

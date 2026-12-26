@@ -11,7 +11,8 @@ from depthmap.prompts.analysis import (
     build_user_prompt,
 )
 from depthmap.providers.base import LLMProvider
-from depthmap.validator import Rule, Violation, find_violations
+from depthmap.safety.classifier import squeeze
+from depthmap.validator import Rule, Violation, find_violations, find_wording
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,14 @@ def analyze(
             user = f"Your last reply was rejected. This time: {reasons}.\n\n{user}"
             continue
 
+        # the page shows these as the person's own words, so one that is not in the answer goes;
+        # the rest of the reply is still good
+        for quote in ("change_talk", "sustain_talk"):
+            if squeeze(getattr(output, quote) or "") not in squeeze(response):
+                setattr(output, quote, None)
+        episode = output.relational_episode
+        if episode and find_wording("\n".join(episode.model_dump().values()), rules, context):
+            output.relational_episode = None
         return Analysis(
             **output.model_dump(),
             prompt_version=ANALYSIS_PROMPT_VERSION,
