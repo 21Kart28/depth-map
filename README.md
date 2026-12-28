@@ -30,7 +30,7 @@ What I decided, and why:
 
 - **The Map counts and does not interpret.** Every theme opens to the answers behind it, so anyone can check it. Whether something helped or got in the way is for the person to say.
 - **The model picks from a fixed list of themes.** If it could make up names, the same thing would be "avoidance" one day and "putting things off" the next, and nothing would add up over weeks.
-- **A model never answers someone in danger.** They get a fixed text with crisis lines, because I cannot check in advance what a model would say.
+- **An answer that shows danger gets fixed text, not a reply from a model.** I cannot check in advance what a model would say. The check in front of it can miss some.
 - **I planned an agent and left it out.** It searched earlier answers in up to four steps, and one plain prompt did about as well with less than half the calls.
 - **Every visitor gets the real model.** Matching keywords got 1 of 5 themes right, which shows nobody what the app does. A budget of $5 a month keeps that affordable.
 

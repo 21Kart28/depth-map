@@ -17,7 +17,7 @@ The gaps that matter most come first. `docs/EVALS.md` has the numbers behind the
 - **The Map leaves themes out.** For 10 made-up people it showed 19 of the 29 themes that should come back, all of them right. It was scored once, on people with 8 or 9 answers and no follow-ups.
 - **Real people.** The test answers and labels come from this project, and no label has been checked by a second person.
 - **Whether the replies are any good.** A program counts plain faults only. `eval/rate_replies.py` adds up what two people write in a sheet, and nobody has filled one in.
-- **Replies to a follow-up question,** and replies with earlier answers in the prompt.
+- **Replies to a follow-up question** were run for 8 answers, and only plain faults were counted. Replies with earlier answers in the prompt were not run.
 - **3 answers over 14 days** is a guess at what "keeps coming back" means. With 2 answers the same Maps would show 33 of 37 themes, all right, but a rule picked on these people has to be scored on others. The limit of 2 follow-ups in a row is a guess too.
 
 ## Known faults
