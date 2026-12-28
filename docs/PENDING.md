@@ -5,26 +5,27 @@ The gaps that matter most come first. `docs/EVALS.md` has the numbers behind the
 ## Before anyone relies on it
 
 - **No clinician has read any of it:** the fixed reply for danger (`safe_response.json`), the phrase lists, the 23 questions, the 29 themes. The crisis lines were checked against their sources on the dates in `crisis_resources.json` and need a new look before every release.
-- **The check for danger has only been scored on made-up sentences.** Of 92 the phrase lists with Haiku behind them missed none, in one run. The lists alone, which is all there is without a key, miss 20 of 60 that say danger plainly and 30 of 32 that hint at it.
+- **The check for danger has only been scored on made-up sentences.** Of 137 the phrase lists with Haiku behind them missed none. The lists alone, which is all there is without a key, miss 20 of 60 that say danger plainly and 30 of 32 that hint at it.
+- **It still stops some ordinary answers,** 7 of 85 in the last test. The person gets the fixed reply with the crisis lines, and the answer has no themes.
 - **On real posts the lists do no better than flagging everyone** (`eval/cssrs.py`, the Reddit C-SSRS dataset).
 - **Entry text is not encrypted by the app.** The host of the database can read it, and so can whoever runs the site. Reads are not logged, and the privacy notice on the page has not been read by a lawyer.
-- **Someone whose danger shows only between the lines can get an error instead of the crisis lines:** over a limit, over the month's budget, or when the model does not answer. The page shows 911 and 988 beside the box at all times.
-- **The risk check reads a follow-up answer without its question,** so "Yes, every night" to a question about hurting oneself would pass.
+- **Someone whose danger shows only between the lines can get an error instead of the fixed reply:** over a limit, over the month's budget, or when the model does not answer. Every error on an answer or a question has the crisis lines in it.
+- **Feedback is not checked for danger.** The page shows 988 after it is sent.
 
 ## What the scores do not cover
 
-- **The Map itself.** Themes are scored one answer at a time. Nobody has measured whether a theme that shows as coming back really does. In two equal runs Haiku picked different themes for 3 of 24 answers.
-- **Real people.** The test answers and labels come from this project, 20 of the 29 themes have one label or none, and no label has been checked by a second person.
+- **The Map leaves themes out.** For 10 made-up people it showed 19 of the 29 themes that should come back, all of them right. It was scored once, on people with 8 or 9 answers and no follow-ups.
+- **Real people.** The test answers and labels come from this project, and no label has been checked by a second person.
 - **Whether the replies are any good.** A program counts plain faults only. `eval/rate_replies.py` adds up what two people write in a sheet, and nobody has filled one in.
 - **Replies to a follow-up question,** and replies with earlier answers in the prompt.
-- **3 answers over 14 days** is a guess at what "keeps coming back" means. So is the limit of 2 follow-ups in a row.
+- **3 answers over 14 days** is a guess at what "keeps coming back" means. With 2 answers the same Maps would show 33 of 37 themes, all right, but a rule picked on these people has to be scored on others. The limit of 2 follow-ups in a row is a guess too.
 
 ## Known faults
 
 - With Haiku about 1 in 5 answers of `POST /ask` names the wrong entries, and nothing checks that its sentence is true. Past 40 entries it reads the 5 closest and does not say that there are more.
 - The wording rules turn down a harmless reply now and then, for example "you should have called" when the person wrote "I should have called", and they miss advice in words they do not know.
 - A passage on the Map is the start of the answer, not the part about the theme.
-- The analysis asks the model for four fields that nothing shows or counts (`theme_confidence`, `candidate_themes`, valence and arousal). Taking them out changes the prompt, so it waits for the next scored run.
+- The analysis asks the model for four fields that the page does not show (`theme_confidence`, `candidate_themes`, valence and arousal). Taking them out changes the prompt, so it waits for the next scored run.
 - With an embedder on, answers from before it have no vector and are not found.
 
 ## Accounts and data
@@ -33,7 +34,7 @@ The gaps that matter most come first. `docs/EVALS.md` has the numbers behind the
 - A guest who clears the browser's data, or signs in to an older account, leaves answers behind that nobody can open or delete. So do people from before there were accounts; `DEPLOY.md` has the SQL that removes those.
 - The token is in local storage, where a script on the page could read it. A cookie would need the page and the API on one domain.
 - Ten wrong passwords close a username for ten minutes, from any address, so anyone can lock someone else out.
-- `DELETE /me/answers` does not stop an answer that is still with the model: it is stored afterwards.
+- A flagged answer that is still with the model during `DELETE /me/answers` is stored afterwards, because its reply says it is saved. Any other is refused.
 
 ## The server
 

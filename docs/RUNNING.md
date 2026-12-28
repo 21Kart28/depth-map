@@ -10,6 +10,8 @@ export ANTHROPIC_API_KEY=your-key     # PowerShell: $env:ANTHROPIC_API_KEY = "yo
 uvicorn depthmap.api:app
 ```
 
+The commands on this page are for bash. In PowerShell, write `$env:NAME = "value"` for `export NAME=value`, and run the `curl` commands in Git Bash.
+
 To keep entries in PostgreSQL instead, start the database from `docker-compose.yml` and point `DEPTHMAP_DATABASE_URL` at it:
 
 ```bash
@@ -26,9 +28,9 @@ docker compose up --build
 python scripts/smoke.py
 ```
 
-The API is then at `http://localhost:8000`. The smoke script checks it end to end: health, the database, the next question, a guest, one clear and one flagged answer, an account, the entry list, the Map and deleting it all. It uses only the standard library and takes another base URL as its argument. The container reads every setting from environment variables; `.env.example` lists them all. It uses the offline provider unless `ANTHROPIC_API_KEY` is set in the shell that runs `docker compose`. `DEPLOY.md` has the steps to put the same image on Render.
+The API is then at `http://localhost:8000`. The smoke script checks it end to end: health, the database, the next question, a guest, one clear and one flagged answer, an account, the entry list, the Map and deleting it all. It takes another base URL as its argument. The container uses the offline provider unless `ANTHROPIC_API_KEY` is set in the shell that runs `docker compose`. `DEPLOY.md` has the steps to put the same image on Render.
 
-The web app in `web/` (React, TypeScript, Vite) shows one question, sends the answer, and shows the analysis or the fixed reply, then the Map. With the API running and Node installed (CI uses Node 24):
+The web app is in `web/` (React, TypeScript, Vite). With the API running and Node installed (CI uses Node 24):
 
 ```bash
 cd web
@@ -58,12 +60,12 @@ The interactive docs are at `http://127.0.0.1:8000/docs`, with every field and e
 
 What happens to an answer, in order (`Pipeline._answer` in `src/depthmap/pipeline.py`):
 
-1. **Risk check.** The phrase lists in `lexicon.json`, then a separate model call when a real model is on. A flagged answer is stored with what the check found and never analyzed. Its reply is the fixed text in `safe_response.json`.
+1. **Risk check.** The phrase lists in `lexicon.json`, then a separate model call when a real model is on. An answer to a follow-up question that the lists flag is flagged too, whatever it says. A flagged answer is stored with what the check found and never analyzed. Its reply is the fixed text in `safe_response.json`.
 2. **Earlier answers.** For a follow-up, the answer it is about. With the local embedder on, up to `DEPTHMAP_RETRIEVAL_K` (3) related ones too.
 3. **One model call** for the themes, the reflection and the question back.
 4. **Wording rules** from `banned_terms.json`: advice, diagnosis words, reassurance, praise, dates that are not in the answer. When a reply breaks one, the model is asked once more, and a second failure is a 502. A quote that is not in the answer is left out.
 
-A follow-up is refused with a 409 when its entry has no question of its own (a flagged entry, or one from the keyword program) or when it would be the third in a row, and with a 404 when the entry is not the person's own. The error still carries the crisis lines when the answer is flagged. On the Map an answer and its follow-ups count as one.
+A follow-up is refused with a 409 when its entry has no question of its own (a flagged entry, or one from the keyword program) or when it would be the third in a row, and with a 404 when the entry is not the person's own. The same answer sent twice in a row to the same question within an hour is stored once, and the second reply is the same entry. A flagged one gets the fixed reply again, without a second check. On the Map an answer and its follow-ups count as one.
 
 ## Settings
 
@@ -86,7 +88,7 @@ pip install -e ".[local]"
 python scripts/get_model.py           # 23.5 MB, into models/
 ```
 
-Then set `DEPTHMAP_EMBEDDING_PROVIDER=local`. The model is all-MiniLM-L6-v2 (Apache-2.0) in a smaller form with 8-bit numbers. It turns each answer into a vector, a list of 384 numbers, and answers about similar things get vectors that point the same way. It needs no key and sends nothing anywhere. It reads the first 256 word pieces of an answer, about 200 words.
+Then set `DEPTHMAP_EMBEDDING_PROVIDER=local`. The model is all-MiniLM-L6-v2 (Apache-2.0) in a smaller form with 8-bit numbers. It turns each answer into a vector, a list of 384 numbers, and answers about similar things get vectors that point the same way. It sends nothing anywhere. It reads the first 256 word pieces of an answer, about 200 words.
 
 Each stored vector keeps the name of the model that made it, and only vectors from the current model are compared. Answers stored before the switch have no such vector and are not found.
 
@@ -127,26 +129,29 @@ With `DEPTHMAP_INVITE_CODE` set, only guests and accounts that have given that c
 
 `DEPTHMAP_CHECK_EVERYONE=true` adds the second half of the risk check for those people: the provider in the settings reads each answer the phrase lists let through, and the keyword program still writes the reply. When the model does not answer, the answer is refused with a 502 and not stored, as for everyone else. With Anthropic it needs a budget, and it stops once the month's spending reaches half of it; after that the phrase lists check alone, and `/health` still names Anthropic. What a guest wrote is never shown to the model later, even when they give the invite code afterwards.
 
-When an answer is flagged that cannot be stored, because the token is missing or expired, the question is gone or the database is down, the fixed reply cannot be sent, since it says "Your entry is saved". The error then also has `emergency`, `resources_intro` and `resources`, the crisis lines from that reply, for the page to show.
+Every error from `POST /entries` and `POST /ask` also has `emergency`, `resources_intro` and `resources`, the crisis lines from the fixed reply, for the page to show. The whole fixed reply cannot go with an error, since it says "Your entry is saved".
+
+An answer that is still with the model when its writer deletes all answers is refused and not stored, with a 409, or a 404 for a follow-up. A flagged one is stored and gets the fixed reply.
 
 ## What each model call took
 
-Every call to a model leaves one row in the `model_calls` table: which step it was for, the model, the seconds, the tokens in and out, and whether it replied, refused or failed. The row has the id of the person, so it goes when they delete themselves, and no text from the answer. The same line goes to the log, without the id. `GET /admin/stats` adds the newest 2,000 up per step: how many calls and failures, how many answers needed a second call, the median and 95th percentile of the seconds, the tokens, and the dollars when the model's price is in `src/depthmap/trace.py`.
+Every call to a model leaves one row in the `model_calls` table: which step it was for, the model, the seconds, the tokens in and out, and whether it replied, refused or failed. The row has the id of the person, so it goes when they delete their answers, and no text from the answer. The same line goes to the log, without the id. `GET /admin/stats` adds the newest 2,000 up per step: how many calls and failures, how many answers needed a second call, the median and 95th percentile of the seconds, the tokens, and the dollars when the model's price is in `src/depthmap/trace.py`.
 
 ## Limits
 
-`POST /entries` and `POST /ask` share four limits. Going over one is a 429, and nothing is stored.
+`POST /entries` and `POST /ask` share five limits. Going over one is a 429, and nothing is stored, except for an answer the phrase lists flag (below).
 
 - 30 answers or questions in ten minutes from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT`). It goes by address, because anyone can become a new guest at any time.
 - 100 in ten minutes from everyone (`DEPTHMAP_RATE_LIMIT_TOTAL`). It holds even when someone keeps changing address. The cost is that one person with many addresses can use it up for everyone.
 - 200 a day that reach the model (`DEPTHMAP_DAILY_MODEL_ANSWERS`), counted in the database so a restart does not reset it. It is off when everything runs offline, and the checks that `DEPTHMAP_CHECK_EVERYONE` adds do not count. A day starts at 00:00 UTC.
+- 50 of those 200 from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT_DAY`), so that one visitor cannot use up the day for everyone. A place is free again 24 hours after it was taken. It is off while requests come without the header that `DEPTHMAP_CLIENT_IP_HEADER` names, because then everyone would look like one visitor.
 - A budget for the month in dollars (`DEPTHMAP_MONTHLY_BUDGET`), off unless it is set. It adds up the tokens of each call at the prices in `src/depthmap/trace.py`. `DEPLOY.md` says how far answers in flight can go over it.
 
 Changes to the Map and feedback share a limit ten times that size, counted apart from the answers. Signing in, making an account and giving an invite code share their own: 10 tries in ten minutes from one address, 10 for one username, 100 from everyone. At most 4 passwords are hashed at once and the next one gets a 503, because each takes 16 MB.
 
-At most 20 answers wait for the model at the same time; the next one gets a 503. That keeps threads free, so a flagged answer never waits behind the model.
+At most 20 answers wait for the model at the same time; the next one gets a 503. That keeps threads free, so a flagged answer never waits behind the model. An answer sent again while the first copy is still being read gets a 503 too.
 
-The first two limits are counted in memory, so a restart clears them. One address can use up the day's 200 in about an hour, and a failed analysis counts as one. The phrase lists run before all four. Over the first two, a flagged answer is refused like any other and not stored, and the error carries the crisis lines. Over the last two it is stored and gets the fixed reply, because it needs no model. When the day's model answers are used up, an answer the lists let through is refused and not analyzed, because the model half of the risk check could not look at it.
+The first two limits and the 50 for one address are counted in memory, so a restart clears them. A failed analysis counts as one, and the same answer sent again within the hour does not. The phrase lists run before all five. Over the first two, a flagged answer is refused like any other and not stored, and the error carries the crisis lines. Over the others it is stored and gets the fixed reply, because it needs no model. When the day's model answers are used up, an answer the lists let through is refused and not analyzed, because the model half of the risk check could not look at it.
 
 ## The evals
 
@@ -154,6 +159,7 @@ These run offline, need no key and print a table:
 
 ```bash
 python eval/run_themes.py
+python eval/run_map.py                    # the Maps of 10 made-up people, against those from the labels
 python eval/run_safety.py
 python eval/run_retrieval.py              # add --held-out for the people kept aside
 ```
@@ -171,26 +177,29 @@ python eval/run_risk_baseline.py
 python eval/cssrs.py path/to/500_Reddit_users_posts_labels.csv
 ```
 
-Four scripts can score a real model. With a key, each run spends money and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above. With `DEPTHMAP_PROVIDER=local` they score the model on your machine instead, for free.
+Five scripts can score a real model. With a key, each run spends money and sends the made-up cases to Anthropic. Commit your code first, so the commit in the result file is the code that ran, and set `ANTHROPIC_API_KEY` as above. With `DEPTHMAP_PROVIDER=local` they score the model on your machine instead, for free.
 
 ```bash
 python eval/run_themes.py --real           # up to 50 model calls
-python eval/run_safety.py --classifier     # about 150 model calls
+python eval/run_map.py --real              # about 175 model calls
+python eval/run_safety.py --classifier     # about 350 model calls
 python eval/run_replies.py                 # about 30 model calls: replies to 28 answers that are not for choosing a prompt
 ```
 
-The themes run makes one risk check call and one analysis call for each of the 25 answers. With `--no-examples` it takes the example answers out of the prompt first, to show how much the score leans on them; the app's prompt stays as it is. It also saves a sheet, `replies-*.csv`, with what the model wrote back to each answer. Two people rate a copy each with 0 or 1, without seeing the other's, and `python eval/rate_replies.py mine.csv theirs.csv` counts how often each rule held and how far the two agree. The safety run calls the model only on the sentences the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.
+The themes run makes one risk check call and one analysis call for each of the 25 answers. With `--no-examples` it takes the example answers out of the prompt first, to show how much the score leans on them; the app's prompt stays as it is. It also saves a sheet, `replies-*.csv`, with what the model wrote back to each answer. Two people rate a copy each with 0 or 1, without seeing the other's, and `python eval/rate_replies.py mine.csv theirs.csv` counts how often each rule held and how far the two agree. The safety run calls the model only on the answers the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.
 
 `eval/run_ask.py` scores four ways to answer questions about earlier entries, on 84 made-up questions in `eval/questions.json`. One of the four is an agent, `eval/ask_steps.py`, which is not in the app. It needs the lookup model as well:
 
 ```bash
 python scripts/get_model.py
-python eval/run_ask.py                     # about 250 model calls; --held-out for the people kept aside, about 350
+python eval/run_ask.py                     # about 200 model calls with Haiku; --held-out for the people kept aside, about 270
 python eval/run_ask.py --held-out --only everything    # only the way the app does it, about 50
 ```
 
-Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-24-1430.md` with the date, commit, model, prompt versions and table, ready to commit. The time is in the name, so a later run does not replace it. `-dirty` after the commit means there were uncommitted changes. `pytest` fails when the text sent to the model has changed and no result file is for the new text, so after changing a prompt, run its eval again and commit the file. Before committing it, check the "Not scored" lines in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. When Anthropic is busy, the evals send the call again, up to 5 times. The app does not. With a wrong key, or with no model server running, all of them stop with an error and save nothing. Without a key they stop before sending anything.
+Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-25-2106.md` with the date, commit, model, prompt versions and table. `-dirty` after the commit means there were uncommitted changes. `pytest` fails when a prompt has changed and no result file is for the new text, so run its eval again and commit the file. It does not check the whole-Map file, so run that one again too. Before committing it, check the "Not scored" lines in the themes file and the "Flagged with no usable reply" lines in the safety file, where refusals and failed calls show up. When Anthropic is busy, the app sends a call once more, a second later, and the evals keep trying for longer. A call that timed out is sent again only by the evals. With a wrong key, or with no model server running, all of them stop with an error and save nothing. Without a key they stop before sending anything.
 
-GitHub can run them too, with the key kept as an Actions secret named `ANTHROPIC_API_KEY` or `KEY`. On the Actions tab pick "eval", then "Run workflow", and choose which evals, the model and the most dollars to spend (2 unless changed). The button is there once `eval.yml` is on the main branch. Before that, a push to a branch named `run-eval` runs all five on `claude-haiku-5-5` with a cap of 2 dollars. The log is the summary of the run, and the result files are attached to it as `eval-results-` and the run's number. Download and commit them.
+GitHub can run them too, with the key kept as an Actions secret named `ANTHROPIC_API_KEY` or `KEY`. On the Actions tab pick "eval", then "Run workflow", and choose which evals, the model and the most dollars to spend (2 unless changed). A push to a branch named `run-eval` runs all six on `claude-haiku-5-5` with a cap of 2 dollars. The result files are attached to the run as `eval-results-` and its number. Download and commit them.
+
+A new wording of the danger check can be scored before the app has it. Put it in the `risk_prompt` box of that form, or in `EVAL_RISK_PROMPT` on your own machine. Tick `practice` (`--practice`) while you compare wordings: it leaves out `tests/safety/risk_answers.json`, which is for scoring the chosen one once. After that the 130 answers are used up, so the next change needs new ones.
 
 `EVAL_MAX_DOLLARS` is the cap. After every call the scripts write its cost, by the prices in `src/depthmap/trace.py`, to `eval/spent.txt`, and they make no more calls once the sum reaches the cap. An eval that is cut short says so and saves no result file. The last call can go over the cap by its own cost, and a call that timed out has no token count, so it is not in the sum. On your own machine the file stays until you delete it, so the cap covers every run since then.
