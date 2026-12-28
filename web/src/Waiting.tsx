@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
+import { Linked } from "./Linked";
+import { IN_DANGER } from "./Notice";
 
-export function Waiting() {
+type Props = { what: "load" | "answer" | "question"; awake: boolean };
+
+// awake: the server has answered once since the page was opened
+export function Waiting({ what, awake }: Props) {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -8,11 +13,19 @@ export function Waiting() {
     return () => clearTimeout(timer);
   }, []);
 
+  if (!slow) return <p>{what === "answer" ? "Reading your answer..." : "One moment..."}</p>;
+  if (what === "question") return <p>Still waiting for the next question.</p>;
+  if (what === "load") {
+    return <p>The server is waking up, which can take a minute. You can already write and send.</p>;
+  }
   return (
-    <p role="status">
-      {slow
-        ? "Still waiting. The server goes to sleep after 15 quiet minutes and can take a minute to start again."
-        : "One moment..."}
-    </p>
+    <>
+      <p>
+        {awake ? "Still working on the reply." : "The server is waking up, which can take a minute."}
+      </p>
+      <p>
+        <Linked text={IN_DANGER} />
+      </p>
+    </>
   );
 }

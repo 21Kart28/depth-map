@@ -1,4 +1,5 @@
-"""Build web/src/sample.json, the example Map on the web page, from scripts/sample_entries.json.
+"""Build two files for the web page: sample.json, the example Map, from scripts/sample_entries.json,
+and labels.json, the name of each theme in the codebook.
 
     python scripts/make_sample_map.py
 
@@ -16,6 +17,7 @@ from depthmap.questions import load_bank
 
 SOURCE = Path(__file__).with_name("sample_entries.json")
 TARGET = Path(__file__).parents[1] / "web" / "src" / "sample.json"
+LABELS = TARGET.with_name("labels.json")
 
 
 def build() -> MapResponse:
@@ -45,6 +47,10 @@ def build() -> MapResponse:
         for source, target, label in data["links"]
     ]
     return compute(entries, actions, codebook, bank, now=end)
+
+
+def labels() -> dict[str, str]:
+    return {code.id: code.label for code in load_codebook().codes}
 
 
 def make_entry(item: dict, bank, codebook_version: str) -> Entry:
@@ -80,4 +86,5 @@ def make_entry(item: dict, bank, codebook_version: str) -> Entry:
 
 if __name__ == "__main__":
     TARGET.write_text(build().model_dump_json(indent=1) + "\n", encoding="utf-8")
-    print(f"wrote {TARGET}")
+    LABELS.write_text(json.dumps(labels(), indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {TARGET} and {LABELS}")

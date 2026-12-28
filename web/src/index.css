@@ -158,10 +158,12 @@ header {
 /* the Map: names and dots are laid out by the browser, and MindMap.tsx draws the lines */
 
 .map {
+  padding-top: 1.5rem;
   border-top: 1px solid var(--line);
 }
 
 .map h2 {
+  scroll-margin-top: 1rem;
   font-size: 1.75rem;
   font-weight: 400;
   line-height: 1.2;
@@ -176,7 +178,7 @@ header {
 
 .map-intro,
 .example-label,
-.controls {
+.views {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -185,7 +187,7 @@ header {
 
 .map-intro {
   gap: 1.25rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 
 .map-intro p {
@@ -236,7 +238,6 @@ header {
   display: flex;
   gap: 1.5rem;
   overflow-x: auto;
-  border-bottom: 1px solid var(--line);
   scrollbar-width: none;
 }
 
@@ -265,8 +266,22 @@ header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  padding-block: 0.75rem;
+  gap: 0 1rem;
+  padding-top: 0.5rem;
+}
+
+/* as wide as its longest name, so the slider stays where it is */
+.until .chip {
+  justify-content: center;
+  min-width: 10.5rem;
+}
+
+/* the line keeps its place when it is empty */
+.until p {
+  width: 100%;
+  min-height: 1.5rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
 }
 
 .until input {
@@ -316,16 +331,17 @@ header {
   color: var(--muted);
 }
 
-.controls {
-  gap: 0.25rem 1.5rem;
+.views {
+  column-gap: 1.5rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.controls .text {
+.views .text {
   min-height: 2.75rem;
   font-size: 0.9375rem;
 }
 
-.controls .text + .text {
+.views .text + .text {
   margin-left: 1.25rem;
 }
 
@@ -360,6 +376,15 @@ header {
 .chip.hindered[aria-pressed="true"] {
   border-color: var(--rose-edge);
   background: var(--rose);
+}
+
+/* in the button's own color it would look like the empty dot of "Not marked" */
+.chip.helped[aria-pressed="true"] .bead {
+  fill: var(--sage-edge);
+}
+
+.chip.hindered[aria-pressed="true"] .bead {
+  fill: var(--rose-edge);
 }
 
 .removed {
@@ -397,12 +422,16 @@ header {
 .board {
   display: grid;
   gap: 1.5rem;
-  margin-top: 1rem;
+  margin-top: 0.75rem;
 }
 
 .canvas {
   container-type: inline-size;
   min-width: 0;
+}
+
+.canvas > .chips {
+  margin-top: 1.25rem;
 }
 
 .tree {
@@ -558,6 +587,12 @@ header {
   transition: opacity 150ms ease-out;
 }
 
+/* a thin ring around the visitor's own answer on the example */
+.yours .bead {
+  border-radius: 50%;
+  outline: 1px solid var(--muted);
+}
+
 .theme.faded {
   color: var(--muted);
 }
@@ -581,6 +616,11 @@ header {
 
 .detail h3 {
   scroll-margin-block: 0.75rem;
+}
+
+/* the panel scrolls and would cut an outline off */
+.detail :focus-visible {
+  outline-offset: -2px;
 }
 
 .detail h3:focus {
@@ -869,15 +909,19 @@ header {
     display: none;
   }
 
+  .has-pick {
+    --sheet: min(55svh, 30rem);
+  }
+
   .has-pick .detail {
     position: sticky;
     bottom: 0;
     z-index: 2;
     box-sizing: border-box;
-    max-height: min(55svh, 30rem);
+    max-height: var(--sheet);
     /* over the padding of the section, out to the edges of the screen */
     margin: 0 -1.25rem -2.5rem;
-    padding: 0.5rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+    padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom));
     border-top: 1px solid var(--edge);
     border-radius: 1rem 1rem 0 0;
     background: var(--ground);
@@ -885,16 +929,25 @@ header {
     overscroll-behavior: contain;
   }
 
+  /* padding on the panel itself would show the text that scrolls by above the heading */
+  .has-pick .panel-head {
+    padding-top: 0.5rem;
+  }
+
   .has-pick .detail > :not(.panel-head) {
     max-width: 40rem;
   }
 
   .has-pick .canvas button {
-    scroll-margin-block: 1rem calc(min(55svh, 30rem) + 1rem);
+    scroll-margin-block: 1rem calc(var(--sheet) + 1rem);
   }
 }
 
 @media (min-width: 40rem) {
+  .has-pick {
+    --sheet: 40svh;
+  }
+
   .map-intro {
     flex-wrap: nowrap;
   }
@@ -905,19 +958,8 @@ header {
 }
 
 @media (max-width: 39.99rem) {
-  .controls .chips {
-    flex-wrap: nowrap;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .controls .chip {
-    flex: none;
-  }
-
-  .controls .chip:focus-visible {
-    outline-offset: -2px;
+  .until p {
+    min-height: 3.2rem;
   }
 }
 
@@ -927,6 +969,23 @@ header {
   .as-list .text,
   .detail li .text {
     min-height: 2.75rem;
+  }
+
+  .recorded > .text,
+  .saved .text,
+  .map-intro .text,
+  footer > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  footer summary {
+    padding-block: 0.625rem;
+  }
+
+  .crisis-lines a {
+    padding-block: 0.625rem;
   }
 }
 
@@ -990,15 +1049,33 @@ summary:hover {
 .ask {
   display: grid;
   gap: 1.75rem;
-  padding-top: 1.25rem;
+  padding-block: 1.25rem 1.5rem;
 }
 
-.lead {
-  margin-bottom: 1.25rem;
+header div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.25rem;
+}
+
+header button {
+  flex: none;
+}
+
+header p {
+  font-size: 0.9375rem;
   color: var(--muted);
 }
 
-.ask:focus {
+.lead {
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+}
+
+.ask:focus,
+.ask .panel:focus,
+.map h2:focus {
   outline: none;
 }
 
@@ -1011,9 +1088,26 @@ summary:hover {
   text-wrap: pretty;
 }
 
-.ask [role="status"],
 .ask [role="alert"] {
-  margin-block: 1rem;
+  margin-block: 0.5rem 1rem;
+}
+
+/* room for its first line, so that nothing below moves when a wait starts */
+.waiting {
+  min-height: 1.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+/* an error takes the place of the wait */
+.waiting:has(+ [role="alert"]) {
+  min-height: 0;
+}
+
+a[href^="tel:"],
+a[href^="sms:"] {
+  white-space: nowrap;
 }
 
 .ask p[role="alert"],
@@ -1037,6 +1131,7 @@ summary:hover {
 
 .panel {
   margin-bottom: 1.75rem;
+  scroll-margin-top: 1.25rem;
 }
 
 .panel h2 {
@@ -1094,7 +1189,7 @@ summary:hover {
 }
 
 .recorded {
-  margin-top: 1.5rem;
+  margin-top: 0.5rem;
 }
 
 .recorded > :not(button) {
@@ -1141,6 +1236,10 @@ footer [role="status"]:empty {
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 1rem;
+}
+
+.choices .text {
+  min-height: 2.75rem;
 }
 
 .sure {
@@ -1230,5 +1329,12 @@ footer [role="status"]:empty {
   .ask button,
   footer button {
     width: 100%;
+  }
+
+  /* grows with the answer, so all of it can be read before it is sent */
+  .ask textarea {
+    min-height: 8.75rem;
+    max-height: 60svh;
+    field-sizing: content;
   }
 }

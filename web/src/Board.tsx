@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Branch, MapAction, MapResponse, MapTheme } from "./api";
 import { Bead } from "./Bead";
-import { KINDS, type Kind, answers, day, kindOf, marked, togetherWith } from "./kinds";
+import { KINDS, type Kind, answers, cameBack, day, kindOf, marked, togetherWith } from "./kinds";
 import { PeopleLens, PullsLens } from "./Lenses";
 import { MindMap, type Row, type Tie, branchButton, themeButton } from "./MindMap";
 import { PanelHead, ThemePanel } from "./ThemePanel";
@@ -14,9 +14,18 @@ const ADDED: Branch = {
   covers: "Themes a person added that the codebook does not have.",
 };
 
+const NOBODY: Set<string> = new Set();
+
 type Selection = { type: "theme" | "branch"; id: string };
 
-export function Board({ map, onAction }: { map: MapResponse; onAction: (action: MapAction) => void }) {
+type Props = {
+  map: MapResponse;
+  // on the example, the entries that are the visitor's own
+  yours?: Set<string>;
+  onAction: (action: MapAction) => void;
+};
+
+export function Board({ map, yours = NOBODY, onAction }: Props) {
   const [lens, setLens] = useState<(typeof LENSES)[number]>(LENSES[0]);
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -39,16 +48,25 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
   const branchOf = (theme: MapTheme) => theme.branch ?? ADDED.id;
   const isOnMap = (theme: MapTheme) => theme.entry_ids.some((id) => shown.has(id));
   const themes = [...map.themes, ...map.emerging];
+  // the last answer up to this date that made a theme one that keeps coming back
+  const turn = moments
+    .filter((moment) => themes.some((theme) => theme.recurring_since === moment.created_at))
+    .at(-1);
+  const hold = turn !== undefined && turn === moments.at(-1);
   const branches = themes.some((theme) => !theme.branch) ? [...map.branches, ADDED] : map.branches;
 
-  // folded, a branch shows what keeps coming back, what a person added or connected, and what is
-  // picked or filtered for. Before anything has come back there is little to show, so every
-  // branch starts open
+  // folded, a branch shows what keeps coming back, what a person added or connected, the
+  // visitor's own answers on the example, and what is picked or filtered for. Before anything
+  // has come back there is little to show, so every branch starts open
   const linked = new Set(map.links.flatMap((link) => [link.source, link.target]));
   const stays = (theme: MapTheme) =>
-    theme.recurring_since !== null || theme.source === "clinician" || linked.has(theme.id);
+    theme.recurring_since !== null ||
+    theme.source === "clinician" ||
+    linked.has(theme.id) ||
+    theme.entry_ids.some((id) => yours.has(id));
   const matches = (theme: MapTheme) => theme.entry_ids.some((id) => kindOf(theme, id) === only);
-  const open = opened ?? new Set(themes.some(stays) ? [] : branches.map((branch) => branch.id));
+  const noneBack = themes.every((theme) => theme.recurring_since === null);
+  const open = opened ?? new Set(noneBack ? branches.map((branch) => branch.id) : []);
   const rows: Row[] = branches.map((branch) => {
     const here = themes.filter((theme) => branchOf(theme) === branch.id);
     const drawn = here.filter(
@@ -92,9 +110,9 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
     const timer = setTimeout(() => {
       if (count >= map.moments.length) setPlaying(false);
       else showFirst(count + 1);
-    }, 450);
+    }, hold ? 1500 : 450);
     return () => clearTimeout(timer);
-  }, [playing, count, map.moments.length]);
+  }, [playing, count, map.moments.length, hold]);
 
   function pickTheme(id: string) {
     // the panel has to be there before it can take the focus
@@ -141,12 +159,30 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
 
   return (
     <div onKeyDown={onEscape}>
-      <div className="tabs" role="group" aria-label="View">
-        {LENSES.map((name) => (
-          <button key={name} type="button" aria-pressed={lens === name} onClick={() => setLens(name)}>
-            {name}
-          </button>
-        ))}
+      <div className="views">
+        <div className="tabs" role="group" aria-label="View">
+          {LENSES.map((name) => (
+            <button key={name} type="button" aria-pressed={lens === name} onClick={() => setLens(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        {lens === "Map" && (
+          <div>
+            {!asList && rows.some((row) => row.foldable) && (
+              <button
+                type="button"
+                className="text"
+                onClick={() => setOpened(new Set(open.size ? [] : branches.map((item) => item.id)))}
+              >
+                {open.size ? "Fold" : "Open all"}
+              </button>
+            )}
+            <button type="button" className="text" onClick={() => setAsList(!asList)}>
+              {asList ? "Show as a map" : "Show as a list"}
+            </button>
+          </div>
+        )}
       </div>
 
       {map.moments.length > 1 && (
@@ -159,7 +195,7 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
               setPlaying(!playing);
             }}
           >
-            {playing ? "Pause" : "Replay"}
+            {playing ? "Pause" : count < map.moments.length ? "Play from here" : "Play from the start"}
           </button>
           <input
             type="range"
@@ -180,43 +216,14 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
             {day(asOf)}
             <span>, {answers(count)}</span>
           </span>
+          <p aria-live="polite">{turn && cameBack(themes, turn, shown)}</p>
         </div>
       )}
 
-      {lens === "With people" && <PeopleLens moments={moments} />}
-      {lens === "Stay or change" && <PullsLens moments={moments} />}
+      {lens === "With people" && <PeopleLens moments={moments} yours={yours} />}
+      {lens === "Stay or change" && <PullsLens moments={moments} yours={yours} />}
       {lens === "Map" && (
         <>
-          <div className="controls">
-            <div className="chips" role="group" aria-label="Show only">
-              {KINDS.map(({ kind, label }) => (
-                <button
-                  key={kind}
-                  type="button"
-                  className={`chip ${kind}`}
-                  aria-pressed={only === kind}
-                  onClick={() => setOnly(only === kind ? null : kind)}
-                >
-                  <Bead kind={kind} />
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div>
-              {!asList && rows.some((row) => row.foldable) && (
-                <button
-                  type="button"
-                  className="text"
-                  onClick={() => setOpened(new Set(open.size ? [] : branches.map((item) => item.id)))}
-                >
-                  {open.size ? "Fold" : "Open all"}
-                </button>
-              )}
-              <button type="button" className="text" onClick={() => setAsList(!asList)}>
-                {asList ? "Show as a map" : "Show as a list"}
-              </button>
-            </div>
-          </div>
           {removed && !themes.some((item) => item.id === removed.id) && (
             <p role="status" className="removed">
               {removed.label} is off the Map.{" "}
@@ -234,10 +241,6 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
               </button>
             </p>
           )}
-          <details className="how">
-            <summary>How to read this map</summary>
-            <HowToRead />
-          </details>
           <div className={theme || emptyBranch ? "board has-pick" : "board"}>
             <div className="canvas" ref={canvas} tabIndex={-1}>
               {asList ? (
@@ -246,6 +249,7 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
                   themes={themes.filter((item) => isOnMap(item) && (only === null || !isDim(item)))}
                   branchOf={branchOf}
                   isShown={(id) => shown.has(id)}
+                  yours={yours}
                   onTheme={pickTheme}
                 />
               ) : (
@@ -253,6 +257,7 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
                   rows={rows}
                   ties={ties}
                   shown={shown}
+                  yours={yours}
                   asOf={asOf}
                   picked={theme?.id ?? null}
                   only={only}
@@ -261,6 +266,25 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
                   onBranch={pickBranch}
                 />
               )}
+              <div className="chips" role="group" aria-label="Show only">
+                {KINDS.map(({ kind, label }) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={`chip ${kind}`}
+                    aria-pressed={only === kind}
+                    onClick={() => setOnly(only === kind ? null : kind)}
+                  >
+                    <Bead kind={kind} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <details className="how">
+                <summary>How to read this map</summary>
+                <Basics />
+                <Rest />
+              </details>
             </div>
             {/* the key makes it a new panel, scrolled to its top, for each theme */}
             <aside key={selected?.id} className="detail" aria-label="Details">
@@ -269,6 +293,7 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
                   map={map}
                   theme={theme}
                   shown={shown}
+                  yours={yours}
                   asOf={asOf}
                   heading={heading}
                   onSelect={pickTheme}
@@ -288,7 +313,11 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
               {!theme && !branch && (
                 <>
                   <h3>How to read it</h3>
-                  <HowToRead />
+                  <Basics />
+                  <details>
+                    <summary>More about the lines and dots</summary>
+                    <Rest />
+                  </details>
                 </>
               )}
             </aside>
@@ -299,7 +328,7 @@ export function Board({ map, onAction }: { map: MapResponse; onAction: (action: 
   );
 }
 
-function HowToRead() {
+function Basics() {
   return (
     <>
       <p>Each dot is one answer, oldest on the left. Pick a theme to read its answers.</p>
@@ -307,6 +336,13 @@ function HowToRead() {
         Solid line: it keeps coming back, in at least 3 answers over at least 14 days, where an
         answer and its follow-ups count as one. Dashed line: not yet.
       </p>
+    </>
+  );
+}
+
+function Rest() {
+  return (
+    <>
       <p>+2 on a branch: two more themes that have not come back yet. Pick the branch to see them.</p>
       <p>
         Empty dot: you have not said what the theme did for you that time. The same thing can help
@@ -322,6 +358,7 @@ function ThemeList(props: {
   themes: MapTheme[];
   branchOf: (theme: MapTheme) => string;
   isShown: (entryId: string) => boolean;
+  yours: Set<string>;
   onTheme: (id: string) => void;
 }) {
   return (
@@ -334,6 +371,7 @@ function ThemeList(props: {
               .filter((theme) => props.branchOf(theme) === branch.id)
               .map((theme) => {
                 const ids = theme.entry_ids.filter(props.isShown);
+                const own = ids.filter((id) => props.yours.has(id)).length;
                 return (
                   <li key={theme.id}>
                     <button
@@ -344,7 +382,7 @@ function ThemeList(props: {
                     >
                       {theme.label}
                     </button>
-                    : {answers(ids.length)} ({marked(theme, ids)})
+                    : {answers(ids.length)} ({marked(theme, ids)}){own > 0 && `, ${own} of them yours`}
                   </li>
                 );
               })}

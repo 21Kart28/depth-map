@@ -5,25 +5,47 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
-      content="Answer one question at a time and see which themes keep coming back."
+      content="A journal that asks one question at a time and maps the themes that keep coming back."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://depth-map-gray.vercel.app/" />
     <meta property="og:title" content="Depth Map" />
     <meta
       property="og:description"
-      content="Answer one question at a time and see which themes keep coming back."
+      content="A journal that asks one question at a time and maps the themes that keep coming back."
     />
+    <meta property="og:image" content="https://depth-map-gray.vercel.app/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A piece of the Map of a made-up person: three themes on a branch from the word You, each with a dot per answer"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="commit" content="%VERCEL_GIT_COMMIT_SHA%" />
+    <meta name="theme-color" content="#fafbfa" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Depth Map</title>
     <script>
       // runs before the page is drawn, so a dark page never flashes white first
-      document.documentElement.dataset.theme =
+      const theme =
         localStorage.getItem("depthmap-theme") ??
         (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = theme;
+      if (theme === "dark") document.querySelector('meta[name="theme-color"]').content = "#212523";
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- what shows until the script has loaded; React replaces it -->
+    <div id="root">
+      <header><h1>Depth Map</h1></header>
+      <section class="ask">
+        <p>A journal that asks one question at a time and maps the themes that keep coming back.</p>
+        <p>In the US, call 911 if you are in danger right now, or call or text 988 at any hour.</p>
+        <noscript><p>This page needs JavaScript.</p></noscript>
+      </section>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

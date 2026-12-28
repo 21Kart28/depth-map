@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arc, wordsAt } from "./lines";
+import { arc, covers, wordsAt } from "./lines";
 
 const YOU = { left: 180, right: 220, top: 80, bottom: 120 };
 // a branch button on each side of "You"
@@ -45,4 +45,11 @@ test("on a narrow map they go beside a branch the line goes past", () => {
   const you = { left: 0, right: 50, top: 0, bottom: 50 };
   const spot = wordsAt({ x: 280, y: 260 }, stem(160), stem(340), you, [branch, between], 320);
   expect(spot).toEqual({ x: 280, y: 220 });
+});
+
+test("words that would lie on a name are found, also when they are pushed in from the edge", () => {
+  const name = { left: 100, right: 250, top: 40, bottom: 90 };
+  expect(covers({ x: 6, y: 70 }, [name], 400)).toBe(true);
+  expect(covers({ x: 40, y: 120 }, [name], 400)).toBe(false);
+  expect(covers({ x: 310, y: 70 }, [name], 400)).toBe(false);
 });

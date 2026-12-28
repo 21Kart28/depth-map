@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
+import crisis from "../../src/depthmap/data/crisis_resources.json";
 import { About } from "./About";
-import { Notice } from "./Notice";
+import { reads } from "./fakeServer";
+import { IN_DANGER, Notice } from "./Notice";
 
 test("says when no AI model is behind the replies", () => {
   render(<Notice readers={{ provider: "fake", risk_check: null }} />);
@@ -29,7 +31,9 @@ test("says when a model writes the replies", () => {
 
 test("the emergency numbers do not wait for the server", () => {
   render(<Notice />);
-  expect(screen.getByText(/call 911/)).toBeTruthy();
+  expect(screen.getByText(reads(IN_DANGER))).toBeTruthy();
+  const outside = crisis.locales["en-US"].resources.find((line) => line.id === "outside-us")!;
+  expect(screen.getByText(reads(`${outside.name}: ${outside.contact}`))).toBeTruthy();
 });
 
 test("deleting is not said to reach what Anthropic got, whatever it was sent for", () => {

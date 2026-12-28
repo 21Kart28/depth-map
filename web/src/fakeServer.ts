@@ -46,6 +46,9 @@ const NO_MAP = { themes: [], emerging: [], branches: [], moments: [], links: [] 
 export const refuse = (status: number, error: string, rest: object = {}) =>
   Response.json({ error, detail: "", ...rest }, { status });
 
+// for a text with links in it: matches the element whose whole text is this
+export const reads = (text: string) => (_: string, node: Element | null) => node?.textContent === text;
+
 type Override = () => Response | Promise<Response>;
 type Known = { username: string | null; answers: number; provider?: string };
 

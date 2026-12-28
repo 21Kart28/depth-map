@@ -89,7 +89,7 @@ export type Credentials = { username: string; password: string };
 
 export class ApiError extends Error {
   status: number;
-  // sent with any error when the answer had words that may mean danger
+  // sent with every error on an answer
   help?: CrisisHelp;
 
   constructor(status: number, message: string, help?: CrisisHelp) {
@@ -108,7 +108,8 @@ const NOT_SAVED = "so your answer was not saved. It is still in the box";
 const MESSAGES: Record<string, string> = {
   too_many_requests: `Too many answers came in, ${NOT_SAVED}, and you can send it again in 10 minutes.`,
   daily_limit_reached: `Too many answers came in, ${NOT_SAVED}, and you can send it again tomorrow.`,
-  budget_reached: `This month's money for the AI model is used up, ${NOT_SAVED}, but the model is off until next month.`,
+  budget_reached: `This month's money for the AI model is used up, ${NOT_SAVED}, but the model is off until next month. Until then the recorded reply below shows what it writes, and the example Map shows how themes add up.`,
+  answers_deleted: `Your answers were deleted while this one was being read, ${NOT_SAVED}, and you can send it again.`,
   not_stored: "Your answer could not be saved. It is still in the box.",
   service_unavailable: "The server is busy. Try again in a minute.",
   not_signed_in: "The server no longer knows this browser.",
@@ -125,7 +126,10 @@ function explain(path: string, status: number, error: string, detail: string): s
     return "Too many tries. Wait 10 minutes and try again.";
   }
   // most likely the earlier answer it is about was deleted in another tab
-  if (path === "/entries" && (status === 404 || status === 409)) return TOO_LATE;
+  if (path === "/entries" && ["not_found", "conflict"].includes(error)) return TOO_LATE;
+  if (path === "/entries" && status === 503) {
+    return "The server is busy, and your answer is still in the box. Try again in a minute.";
+  }
   if (status === 422) return `The server did not take that: ${detail}.`;
   if (status === 502) return `The analysis failed, ${NOT_SAVED}, and you can send it again.`;
   return MESSAGES[error] ?? BROKEN;

@@ -8,6 +8,7 @@ type Props = {
   map: MapResponse;
   theme: MapTheme;
   shown: Map<string, Moment>;
+  yours: Set<string>;
   asOf: string;
   heading: Ref<HTMLHeadingElement>;
   onSelect: (themeId: string) => void;
@@ -30,13 +31,16 @@ export function PanelHead(props: { title: string; heading?: Ref<HTMLHeadingEleme
   );
 }
 
-export function ThemePanel({ map, theme, shown, asOf, heading, onSelect, onAction, onClose }: Props) {
+export function ThemePanel({ map, theme, shown, yours, asOf, heading, onSelect, onAction, onClose }: Props) {
   const all = [...map.themes, ...map.emerging];
   const labels = new Map(all.map((other) => [other.id, other.label]));
   const moments = theme.entry_ids.flatMap((id) => shown.get(id) ?? []);
   // a theme that was taken off can still be named by the ones that stayed
   const together = togetherWith(theme, shown).filter((other) => labels.has(other.id));
   const against = theme.contradicting_entry_ids.flatMap((id) => shown.get(id) ?? []);
+  const days = moments.map((moment) => day(moment.created_at));
+  const [first, last] = [days[0], days[days.length - 1]];
+  const own = moments.filter((moment) => yours.has(moment.entry_id)).length;
   const links = map.links.filter(
     ({ source, target }) =>
       (source === theme.id || target === theme.id) && labels.has(source) && labels.has(target),
@@ -47,14 +51,14 @@ export function ThemePanel({ map, theme, shown, asOf, heading, onSelect, onActio
       <PanelHead title={theme.label} heading={heading} onClose={onClose} />
       <p className="note">
         {answers(moments.length)}
-        {moments.length > 1 &&
-          `, ${day(moments[0].created_at)} to ${day(moments[moments.length - 1].created_at)}`}
+        {moments.length > 1 && (first === last ? ` on ${first}` : `, ${first} to ${last}`)}
         .{" "}
+        {own > 0 && (own < moments.length ? `${own} of them yours, the rest made up. ` : "All yours. ")}
         {isRecurring(theme, asOf)
           ? "It keeps coming back."
           : theme.source === "clinician"
             ? "Added by hand."
-            : "Not a pattern yet: that takes 3 answers over at least 14 days, and an answer and its follow-ups count as one."}
+            : `Not a pattern yet: that takes 3 answers over at least 14 days, and ${own ? "in this example all of yours" : "an answer and its follow-ups"} count as one.`}
         {theme.prompted_count > 0 &&
           moments.length === theme.entry_ids.length &&
           ` In ${theme.prompted_count} of them, the question may have brought it up.`}
@@ -65,6 +69,7 @@ export function ThemePanel({ map, theme, shown, asOf, heading, onSelect, onActio
           <li key={moment.entry_id}>
             <p className="note">
               {day(moment.created_at)}
+              {yours.has(moment.entry_id) && ", your answer"}
               {moment.client_emotion && `, felt ${moment.client_emotion}`}
             </p>
             <blockquote>{moment.text}</blockquote>
@@ -94,7 +99,10 @@ export function ThemePanel({ map, theme, shown, asOf, heading, onSelect, onActio
           <ul className="moments">
             {against.map((moment) => (
               <li key={moment.entry_id}>
-                <p className="note">{day(moment.created_at)}</p>
+                <p className="note">
+                  {day(moment.created_at)}
+                  {yours.has(moment.entry_id) && ", your answer"}
+                </p>
                 <blockquote>{moment.text}</blockquote>
               </li>
             ))}

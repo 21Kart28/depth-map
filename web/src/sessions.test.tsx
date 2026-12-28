@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import { ENTRY, FLAGGED, QUESTION, fakeServer, refuse } from "./fakeServer";
+import { ENTRY, FLAGGED, QUESTION, fakeServer, reads, refuse } from "./fakeServer";
+import { IN_DANGER } from "./Notice";
 import { savedSession } from "./session";
 
 const TEXT = "I put off the landlord call again.";
@@ -38,7 +39,7 @@ async function fill(section: string, name: string, password: string) {
 
 const crisisLines = () => {
   const ask = within(screen.getByRole("region", { name: "Question and reply" }));
-  return ask.getAllByText(/call 911 if you are in danger right now, or call or text 988/)[0];
+  return ask.getAllByText(reads(IN_DANGER))[0];
 };
 
 const firstVisit = async () => {
@@ -206,8 +207,8 @@ test("a flagged answer shows the crisis lines when the sign-in has ended", async
   render(<App />);
   await screen.findByText("Your sign-in has ended");
   await send();
-  expect(await screen.findByText(FLAGGED.emergency)).toBeTruthy();
-  expect(screen.getByText("988 Lifeline: call or text 988")).toBeTruthy();
+  expect(await screen.findByText(reads(FLAGGED.emergency))).toBeTruthy();
+  expect(screen.getByText(reads("988 Lifeline: call or text 988"), { selector: "li" })).toBeTruthy();
   expect((await box()).value).toBe(TEXT);
 });
 
@@ -218,14 +219,14 @@ test("a flagged answer shows the crisis lines when no guest can be made", async 
   });
   render(<App />);
   await send();
-  expect(await screen.findByText(FLAGGED.emergency)).toBeTruthy();
+  expect(await screen.findByText(reads(FLAGGED.emergency))).toBeTruthy();
   const alert = screen.getByRole("alert");
   await waitFor(() => expect(alert.textContent).toMatch(/went wrong on the server/));
   expect(alert.textContent).toContain("988 Lifeline: call or text 988");
   expect((await box()).value).toBe(TEXT);
 });
 
-test("the crisis lines are scrolled to before a slow second try ends", async () => {
+test("the crisis lines show only when the second try fails too", async () => {
   let arrive = (_: Response) => {};
   const slow = new Promise<Response>((resolve) => (arrive = resolve));
   const server = fakeServer({
@@ -236,11 +237,14 @@ test("the crisis lines are scrolled to before a slow second try ends", async () 
   render(<App />);
   await screen.findByText(/^1 answer stored/);
   await send();
+  await waitFor(() => expect(server.log()).toContain("POST /guests"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(async () => arrive(refuse(503, "service_unavailable")));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain(FLAGGED.emergency);
   expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(alert);
-  // the next test would wait for this guest too
-  await act(async () => arrive(refuse(503, "service_unavailable")));
+  // the panel has these numbers, so the page's own line is not said again beside it
+  expect(screen.queryByText(reads(IN_DANGER))).toBeNull();
 });
 
 test("nothing can be deleted while an answer is on its way", async () => {
@@ -462,6 +466,41 @@ test("a delete that fails says so and keeps the page", async () => {
   press("Delete for good");
   expect(await screen.findByText(/went wrong on the server/)).toBeTruthy();
   expect(savedSession()).toEqual({ token: "guest", username: null });
+});
+
+test("a wrong password puts the focus back in its field", async () => {
+  fakeServer({ "POST /sessions": () => refuse(401, "wrong_username_or_password") });
+  render(<App />);
+  (await fill("Account", "kart", PASSWORD))(1);
+  await screen.findByText("No account has that name and password.");
+  expect(document.activeElement).toBe(screen.getAllByLabelText("Password")[1]);
+});
+
+test("a token refused late does not take the new guest's token with it", async () => {
+  let arrive = (_: Response) => {};
+  const slow = new Promise<Response>((resolve) => (arrive = resolve));
+  let asked = 0;
+  const me = { username: null, answers: 1, provider: "fake" };
+  const server = fakeServer({ "GET /me": () => (asked++ ? Response.json(me) : slow) });
+  server.remember({ token: "old", username: null }, false);
+  render(<App />);
+  await send();
+  await screen.findByText(ENTRY.analysis.reflection);
+  await act(async () => arrive(refuse(401, "not_signed_in")));
+  expect(savedSession()).toEqual({ token: "token-1", username: null });
+});
+
+test("the thanks for feedback goes when everything is deleted", async () => {
+  fakeServer().remember({ token: "guest", username: null });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  fireEvent.change(screen.getByLabelText(/^What confused you/), { target: { value: "The Map." } });
+  press("Send feedback");
+  await screen.findByText("Thanks, it was saved.");
+  press("Delete everything");
+  press("Delete for good");
+  await firstVisit();
+  expect(screen.queryByText("Thanks, it was saved.")).toBeNull();
 });
 
 test("the data can be downloaded as a file", async () => {

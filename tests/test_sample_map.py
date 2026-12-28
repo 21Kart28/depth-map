@@ -13,6 +13,11 @@ def test_the_example_on_the_page_is_what_compute_gives():
     )
 
 
+def test_the_page_has_the_name_of_every_theme():
+    names = json.loads(make_sample_map.LABELS.read_text(encoding="utf-8"))
+    assert names == {code.id: code.label for code in load_codebook().codes}
+
+
 def test_sample_answers_use_real_codes_and_pass_the_risk_check():
     codebook, lexicon = load_codebook(), load_lexicon()
     for item in json.loads(make_sample_map.SOURCE.read_text(encoding="utf-8"))["entries"]:

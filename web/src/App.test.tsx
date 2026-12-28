@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import bank from "../../src/depthmap/data/questions.v2.json";
 import { App, FIRST } from "./App";
-import { ENTRY, FLAGGED, MAP, QUESTION, fakeServer, refuse } from "./fakeServer";
+import { ENTRY, FLAGGED, MAP, QUESTION, fakeServer, reads, refuse } from "./fakeServer";
+import { IN_DANGER } from "./Notice";
+import { saveSession } from "./session";
 
 const GUEST = { token: "guest", username: null };
 
@@ -35,7 +37,8 @@ test("sends the answer and shows the analysis and the map", async () => {
   await answer("I put off the landlord call again.");
 
   expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
-  expect(screen.getByText("putting off task")).toBeTruthy();
+  const analysis = within(screen.getByRole("region", { name: "Analysis" }));
+  expect(analysis.getByText("Putting off a task")).toBeTruthy();
   expect(screen.getByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
   expect(screen.getByText(/The recorded reply below shows what an AI model wrote/)).toBeTruthy();
   expect(server.body("POST /entries")).toEqual({
@@ -61,11 +64,80 @@ test("the first question is there before the server answers, and stays once some
   const box = screen.getByLabelText(FIRST.text);
   fireEvent.change(box, { target: { value: "My brother called late." } });
   await act(async () => arrive(Response.json(QUESTION)));
-  await waitFor(() => expect(button("Send").disabled).toBe(false));
   expect(screen.getByLabelText(FIRST.text)).toBe(box);
   fireEvent.click(button("Send"));
   await screen.findByText(ENTRY.analysis.reflection);
   expect(server.body("POST /entries")).toMatchObject(FIRST.to);
+});
+
+test("an answer can be sent before the first load ends, and the late question changes nothing", async () => {
+  let arrive = (_: Response) => {};
+  const late = new Promise<Response>((resolve) => (arrive = resolve));
+  const server = guestWithAMap({ "GET /questions/next": () => late });
+  server.people.get("guest")!.provider = "anthropic";
+  render(<App />);
+  fireEvent.change(screen.getByLabelText(FIRST.text), { target: { value: "My brother called." } });
+  fireEvent.click(button("Send"));
+  const box = await screen.findByLabelText(ASKED_BACK);
+  await act(async () => arrive(Response.json(QUESTION)));
+  expect(screen.getByLabelText(ASKED_BACK)).toBe(box);
+  expect(screen.getByText(ENTRY.analysis.reflection)).toBeTruthy();
+});
+
+test("the first load does not end the wait for an answer", async () => {
+  let arrive = (_: Response) => {};
+  const late = new Promise<Response>((resolve) => (arrive = resolve));
+  fakeServer({ "GET /questions/next": () => late, "POST /entries": () => new Promise(() => {}) });
+  render(<App />);
+  fireEvent.change(screen.getByLabelText(FIRST.text), { target: { value: "My brother called." } });
+  fireEvent.click(button("Send"));
+  await act(async () => arrive(Response.json(QUESTION)));
+  expect(button("Sending...").disabled).toBe(true);
+  expect(screen.getByText("Reading your answer...")).toBeTruthy();
+  expect(screen.getByLabelText(FIRST.text)).toHaveProperty("readOnly", true);
+});
+
+test("a made-up answer can be filled in, and is not sent by that", async () => {
+  const server = fakeServer({ "GET /questions/next": () => new Promise(() => {}) });
+  render(<App />);
+  fireEvent.click(button("Fill in a made-up answer"));
+  const box = screen.getByLabelText<HTMLTextAreaElement>(FIRST.text);
+  expect(box.value).toMatch(/^I wanted my sister/);
+  expect(document.activeElement).toBe(box);
+  expect(screen.queryByRole("button", { name: "Fill in a made-up answer" })).toBeNull();
+  expect(server.log().filter((line) => line.startsWith("POST"))).toEqual([]);
+});
+
+test("Ctrl+Enter sends once, and not from an empty box", async () => {
+  const server = fakeServer();
+  render(<App />);
+  const box = await screen.findByLabelText(QUESTION.text);
+  fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+  fireEvent.change(box, { target: { value: "My brother called." } });
+  fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+  fireEvent.keyDown(box, { key: "Enter", metaKey: true });
+  await screen.findByText(ENTRY.analysis.reflection);
+  expect(server.log().filter((line) => line.startsWith("POST /entries"))).toHaveLength(1);
+});
+
+test("a full box says that the rest was left out", async () => {
+  fakeServer();
+  render(<App />);
+  const box = await screen.findByLabelText(QUESTION.text);
+  fireEvent.change(box, { target: { value: "a".repeat(4999) } });
+  expect(screen.queryByText(/The box holds/)).toBeNull();
+  fireEvent.change(box, { target: { value: "a".repeat(5000) } });
+  expect(
+    screen.getByText("The box holds 5,000 characters. Anything after that was left out."),
+  ).toBeTruthy();
+});
+
+test("the reply leads to the Map", async () => {
+  fakeServer();
+  render(<App />);
+  await answer("I put off the landlord call again.");
+  fireEvent.click(await screen.findByRole("button", { name: "See them on the Map" }));
+  expect(document.activeElement?.textContent).toBe("What keeps coming back");
 });
 
 test("an answer without a theme is not said to be on the Map", async () => {
@@ -75,7 +147,8 @@ test("an answer without a theme is not said to be on the Map", async () => {
   await answer("Not much happened.");
 
   expect(await screen.findByText(/No theme was found in it/)).toBeTruthy();
-  expect(screen.queryByText(/its themes are on your Map/)).toBeNull();
+  expect(screen.queryByText(/its themes are on the Map/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "See them on the Map" })).toBeNull();
 });
 
 test("a reply without a word for the tone has no empty heading", async () => {
@@ -141,6 +214,15 @@ test("the page says where a guest's answers go before there is a guest, and then
   expect(screen.queryByText(/Anthropic/)).toBeNull();
 });
 
+test("until the server says what reads the answers, the page names Anthropic, and Send works", async () => {
+  const never = () => new Promise<Response>(() => {});
+  guestWithAMap({ "GET /health": never, "GET /me": never });
+  render(<App />);
+  expect(screen.getByText(/^Your answer is sent to Anthropic/)).toBeTruthy();
+  await answer("I put off the landlord call again.");
+  expect(await screen.findByText(ENTRY.analysis.reflection)).toBeTruthy();
+});
+
 test("two quick marks are sent one after the other, and an older Map does not undo them", async () => {
   const { fetch } = guestWithAMap();
   render(<App />);
@@ -171,7 +253,7 @@ test("the page shows the emergency numbers, the notice and the theme button", as
   fakeServer();
   render(<App />);
   await screen.findByLabelText(QUESTION.text);
-  expect(screen.getByText(/^In the US, call 911/)).toBeTruthy();
+  expect(screen.getByText(reads(IN_DANGER))).toBeTruthy();
   expect(screen.getByText(/This is not a medical device/)).toBeTruthy();
   expect(screen.getByRole("button", { name: /mode$/ })).toBeTruthy();
 });
@@ -193,7 +275,9 @@ test("a flagged answer shows the fixed reply and no analysis", async () => {
   await answer("I have been thinking about killing myself.");
 
   expect(await screen.findByText("This message was written in advance.")).toBeTruthy();
-  expect(screen.getByText("If you are in danger now, call 911.")).toBeTruthy();
+  // the focus is on the reply alone, so a screen reader reads it out
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "Message" }));
+  expect(screen.getByText(reads("If you are in danger now, call 911."))).toBeTruthy();
   expect(screen.getByText(/988 Lifeline/).textContent).toMatch(/call or text 988/);
   expect(screen.queryByText("Themes")).toBeNull();
   expect(screen.queryByText("I have been thinking about killing myself.")).toBeNull();
@@ -207,13 +291,13 @@ test("a failed analysis is explained and the answer stays in the box", async () 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toMatch(/your answer was not saved/);
   expect(alert.textContent).toMatch(/call 911 .* text 988/);
-  expect(screen.getByDisplayValue("Something happened.")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByDisplayValue("Something happened."));
 });
 
 test.each([
   ["too_many_requests", /not saved.*in 10 minutes/],
   ["daily_limit_reached", /not saved.*tomorrow/],
-  ["budget_reached", /not saved.*next month/],
+  ["budget_reached", /not saved.*next month.*recorded reply below.*example Map/],
 ])("a limit is explained and the answer stays in the box: %s", async (error, message) => {
   fakeServer({ "POST /entries": () => refuse(429, error) });
   render(<App />);
@@ -247,6 +331,22 @@ test("without a server the first question still shows, and sending is the next t
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("a first load that failed can be tried again, and keeps what was typed", async () => {
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  render(<App />);
+  fireEvent.change(screen.getByLabelText(FIRST.text), { target: { value: "Something happened." } });
+  await screen.findByRole("alert");
+
+  fakeServer({ "GET /health": () => Response.json({ provider: "anthropic" }) });
+  fireEvent.click(button("Try again"));
+  expect(await screen.findByText(/^Nothing is stored about you/)).toBeTruthy();
+  expect(await screen.findByText(/Your answer is sent to Anthropic/)).toBeTruthy();
+  expect(screen.getByLabelText(FIRST.text)).toHaveProperty("value", "Something happened.");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("when the next question does not load, it can be tried again", async () => {
   const { fetch } = fakeServer();
   render(<App />);
@@ -264,11 +364,35 @@ test("when the next question does not load, it can be tried again", async () => 
 test("a long wait is explained", () => {
   vi.useFakeTimers();
   vi.stubGlobal("fetch", () => new Promise(() => {}));
+  // without a guest, the next tests would wait for the one asked for here
+  saveSession(GUEST);
   render(<App />);
-  expect(screen.getByRole("status").textContent).toBe("One moment...");
+  expect(waiting()).toBe("One moment...");
   act(() => vi.advanceTimersByTime(4000));
-  expect(screen.getByRole("status").textContent).toMatch(/goes to sleep/);
+  expect(waiting()).toMatch(/server is waking up.*already write and send/);
+
+  fireEvent.click(button("Fill in a made-up answer"));
+  fireEvent.click(button("Send"));
+  expect(waiting()).toBe("Reading your answer...");
+  act(() => vi.advanceTimersByTime(4000));
+  expect(waiting()).toBe(`The server is waking up, which can take a minute.${IN_DANGER}`);
 });
+
+test("a slow reply does not blame a server that has answered", async () => {
+  fakeServer({ "POST /entries": () => new Promise(() => {}) });
+  render(<App />);
+  await screen.findByText(/^Nothing is stored about you/);
+  vi.useFakeTimers();
+  fireEvent.change(screen.getByLabelText(QUESTION.text), { target: { value: "Something happened." } });
+  fireEvent.click(button("Send"));
+  act(() => vi.advanceTimersByTime(4000));
+  expect(waiting()).toBe(`Still working on the reply.${IN_DANGER}`);
+});
+
+const waiting = () => {
+  const ask = within(screen.getByRole("region", { name: "Question and reply" }));
+  return ask.getByRole("status").textContent;
+};
 
 const ASKED_BACK = ENTRY.analysis.follow_up_question;
 
@@ -299,14 +423,15 @@ test("the question asked back has a box of its own, next to the next question", 
   expect(button("Send").disabled).toBe(true);
 
   // the crisis lines come right after the box, before the answer that was sent
-  const [notice, sent] = [screen.getByText(/^In the US, call 911/), screen.getByText(/landlord call again/)];
+  const [notice, sent] = [screen.getByText(reads(IN_DANGER)), screen.getByText(/landlord call again/)];
   expect(screen.queryByText(/recorded reply below/)).toBeNull();
   expect(box.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(notice.compareDocumentPosition(sent)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
   await followUp("I turned the phone over.");
   expect(await screen.findByText("I turned the phone over.", { selector: "blockquote" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: ASKED_BACK })).toBeTruthy();
+  // over the answer that was sent, and over the box for the next one
+  expect(screen.getAllByRole("heading", { name: ASKED_BACK })).toHaveLength(2);
   expect(body("POST /entries")).toEqual({ follow_up_to: "e2", response: "I turned the phone over." });
 });
 
@@ -373,9 +498,8 @@ test("the box says when a follow-up is on its way", async () => {
   let arrive = (_: Response) => {};
   fetch.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
   await followUp("I turned the phone over.");
-  const ask = within(screen.getByRole("region", { name: "Question and reply" }));
-  expect(ask.getByRole("status").textContent).toBe("One moment...");
-  expect(button("Send").disabled).toBe(true);
+  expect(waiting()).toBe("Reading your answer...");
+  expect(button("Sending...").disabled).toBe(true);
   expect(button("Next question").disabled).toBe(true);
   await act(async () => arrive(refuse(502, "provider_error")));
 });
@@ -383,7 +507,9 @@ test("the box says when a follow-up is on its way", async () => {
 test.each([
   [502, "provider_error", /analysis failed.*not saved/],
   [429, "daily_limit_reached", /not saved.*tomorrow/],
+  [503, "service_unavailable", /busy.*still in the box/],
   [404, "not_found", /can no longer be answered.*not saved/],
+  [409, "answers_deleted", /were deleted.*not saved.*send it again/],
 ])("a follow-up that fails stays in its box: %s %s", async (status, error, message) => {
   const { fetch, box } = await askedBack();
   fetch.mockImplementationOnce(async () => refuse(status, error));
@@ -399,7 +525,7 @@ test("a flagged follow-up shows the fixed reply and asks nothing back", async ()
   const { fetch } = await askedBack();
   fetch.mockImplementationOnce(async () => Response.json(FLAGGED, { status: 201 }));
   await followUp("I have been thinking about killing myself.");
-  expect(await screen.findByText("If you are in danger now, call 911.")).toBeTruthy();
+  expect(await screen.findByText(reads("If you are in danger now, call 911."))).toBeTruthy();
   expect(screen.queryByText("I have been thinking about killing myself.")).toBeNull();
   expect(screen.queryByText(ENTRY.analysis.reflection)).toBeNull();
   expect(screen.queryByRole("button", { name: "Send" })).toBeNull();

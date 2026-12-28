@@ -1,7 +1,9 @@
 import type { Moment } from "./api";
 import { day } from "./kinds";
 
-export function PeopleLens({ moments }: { moments: Moment[] }) {
+type Props = { moments: Moment[]; yours: Set<string> };
+
+export function PeopleLens({ moments, yours }: Props) {
   const episodes = moments.filter((moment) => moment.relational_episode);
   if (episodes.length === 0) {
     return <p>Nothing here yet. Answers about a moment with another person land here.</p>;
@@ -15,7 +17,10 @@ export function PeopleLens({ moments }: { moments: Moment[] }) {
       </li>
       {episodes.map(({ entry_id, created_at, relational_episode: episode }) => (
         <li key={entry_id}>
-          <time dateTime={created_at}>{day(created_at)}</time>
+          <time dateTime={created_at}>
+            {day(created_at)}
+            {yours.has(entry_id) && ", your answer"}
+          </time>
           <p data-head="What you wanted">{episode!.wish}</p>
           <p data-head="What they did">{episode!.response_of_other}</p>
           <p data-head="What you did next">{episode!.response_of_self}</p>
@@ -25,7 +30,7 @@ export function PeopleLens({ moments }: { moments: Moment[] }) {
   );
 }
 
-export function PullsLens({ moments }: { moments: Moment[] }) {
+export function PullsLens({ moments, yours }: Props) {
   const sides = [
     { title: "Reasons to stay the same", quote: (moment: Moment) => moment.sustain_talk },
     { title: "Reasons to change", quote: (moment: Moment) => moment.change_talk },
@@ -41,7 +46,10 @@ export function PullsLens({ moments }: { moments: Moment[] }) {
           <ul>
             {moments.filter(quote).map((moment) => (
               <li key={moment.entry_id}>
-                <time dateTime={moment.created_at}>{day(moment.created_at)}</time>
+                <time dateTime={moment.created_at}>
+                  {day(moment.created_at)}
+                  {yours.has(moment.entry_id) && ", your answer"}
+                </time>
                 <blockquote>{quote(moment)}</blockquote>
               </li>
             ))}

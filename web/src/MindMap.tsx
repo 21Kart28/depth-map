@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import type { Branch, MapLink, MapTheme, Moment } from "./api";
 import { Bead } from "./Bead";
 import { type Kind, answers, day, isRecurring, kindOf, marked } from "./kinds";
-import { type Box, type Stem, arc, trunk, twig, wordsAt } from "./lines";
+import { type Box, type Stem, arc, covers, trunk, twig, wordsAt } from "./lines";
 
 export type Row = { branch: Branch; themes: MapTheme[]; folded: number; foldable: boolean; open: boolean };
 
@@ -14,6 +14,7 @@ type Props = {
   ties: Tie[];
   // the answers up to the chosen date, by entry id
   shown: Map<string, Moment>;
+  yours: Set<string>;
   asOf: string;
   picked: string | null;
   only: Kind | null;
@@ -63,14 +64,14 @@ function BranchButton(props: { row: Row; shown: Map<string, Moment>; quiet: bool
   const { row, shown, quiet, onPress } = props;
   const { branch, folded, foldable, open } = row;
   const count = row.themes.filter((theme) => theme.entry_ids.some((id) => shown.has(id))).length + folded;
-  const parts = [branch.label, count === 1 ? "1 theme" : `${count} themes`];
-  if (folded) parts.push(`${folded} folded`);
+  // starts with the words on the button, for someone who says them to press it
+  const name = folded ? `${branch.label} +${folded} folded` : branch.label;
   return (
     <button
       type="button"
       id={branchButton(branch.id)}
       className={quiet || !count ? "pill quiet" : "pill"}
-      aria-label={parts.join(", ")}
+      aria-label={`${name}, ${count === 1 ? "1 theme" : `${count} themes`}`}
       aria-expanded={foldable ? open : undefined}
       onClick={onPress}
     >
@@ -85,8 +86,9 @@ function BranchButton(props: { row: Row; shown: Map<string, Moment>; quiet: bool
   );
 }
 
-function ThemeNode({ theme, shown, asOf, picked, only, dim, onTheme }: { theme: MapTheme } & Props) {
+function ThemeNode({ theme, shown, yours, asOf, picked, only, dim, onTheme }: { theme: MapTheme } & Props) {
   const ids = theme.entry_ids.filter((id) => shown.has(id));
+  const own = ids.filter((id) => yours.has(id)).length;
   return (
     // a theme that has not come up yet keeps its place, so nothing moves when the date does
     <li style={{ visibility: ids.length ? undefined : "hidden" }}>
@@ -94,7 +96,7 @@ function ThemeNode({ theme, shown, asOf, picked, only, dim, onTheme }: { theme: 
         type="button"
         id={themeButton(theme.id)}
         className={`theme${dim.has(theme.id) ? " faded" : ""}${isRecurring(theme, asOf) ? " recurring" : ""}`}
-        aria-label={`${theme.label}, ${answers(ids.length)}: ${marked(theme, ids)}`}
+        aria-label={`${theme.label}, ${answers(ids.length)}${own ? `, ${own} of them yours` : ""}: ${marked(theme, ids)}`}
         aria-pressed={picked === theme.id}
         onClick={() => onTheme(theme.id)}
       >
@@ -102,8 +104,13 @@ function ThemeNode({ theme, shown, asOf, picked, only, dim, onTheme }: { theme: 
         <span className="beads">
           {ids.map((id) => {
             const kind = kindOf(theme, id);
+            const date = day(shown.get(id)!.created_at);
             return (
-              <span key={id} title={day(shown.get(id)!.created_at)} className={only && kind !== only ? "faded" : ""}>
+              <span
+                key={id}
+                title={yours.has(id) ? `${date}, your answer` : date}
+                className={`${yours.has(id) ? "yours" : ""}${only && kind !== only ? " faded" : ""}`}
+              >
                 <Bead kind={kind} />
               </span>
             );
@@ -117,7 +124,8 @@ function ThemeNode({ theme, shown, asOf, picked, only, dim, onTheme }: { theme: 
 type Drawing = {
   trunks: string[];
   twigs: { id: string; path: string; className: string }[];
-  arcs: { tie: Tie; path: string; words: { x: number; y: number } }[];
+  // no words where they would cover a name; the panel has them too
+  arcs: { tie: Tie; path: string; words: { x: number; y: number } | null }[];
 };
 
 // The browser lays out the names and the dots; the lines are drawn between where they ended up
@@ -141,13 +149,16 @@ function Lines({ rows, ties, shown, asOf, dim, picked }: Props) {
     const twoSided = box(tree.querySelector(".left")!).right <= you.left;
     const stems = new Map<string, Stem>();
     const pills: Box[] = [];
+    const names: Box[] = [];
     const next: Drawing = { trunks: [], twigs: [], arcs: [] };
     for (const { branch, themes } of rows) {
       const pill = box(document.getElementById(branchButton(branch.id))!);
       pills.push(pill);
       next.trunks.push(trunk(you, pill, twoSided));
       for (const theme of themes.filter((item) => item.entry_ids.some((id) => shown.has(id)))) {
-        const beads = box(document.getElementById(themeButton(theme.id))!.querySelector(".beads")!);
+        const button = document.getElementById(themeButton(theme.id))!;
+        names.push(box(button));
+        const beads = box(button.querySelector(".beads")!);
         const y = (beads.top + beads.bottom) / 2;
         const outward = !twoSided || pill.left > you.left;
         const [start, end] = outward ? [beads.left, beads.right] : [beads.right, beads.left];
@@ -164,7 +175,8 @@ function Lines({ rows, ties, shown, asOf, dim, picked }: Props) {
       const [from, to] = [stems.get(tie.source), stems.get(tie.target)];
       if (!from || !to) continue;
       const { path, top } = arc(from, to, [...stems.values()], you, frame.width);
-      next.arcs.push({ tie, path, words: wordsAt(top, from, to, you, pills, frame.width) });
+      const words = wordsAt(top, from, to, you, pills, frame.width);
+      next.arcs.push({ tie, path, words: covers(words, names, frame.width) ? null : words });
     }
     return next;
   }
@@ -211,16 +223,19 @@ function Lines({ rows, ties, shown, asOf, dim, picked }: Props) {
       </svg>
       {drawing.arcs
         .filter(({ tie }) => picked && tie.kept && !tie.faded)
-        .map(({ tie, words }) => (
-          <span
-            key={tieKey(tie)}
-            className="words"
-            aria-hidden="true"
-            style={{ top: words.y, left: `clamp(3.25rem, ${words.x}px, calc(100% - 3.25rem))` }}
-          >
-            {tie.label}
-          </span>
-        ))}
+        .map(
+          ({ tie, words }) =>
+            words && (
+              <span
+                key={tieKey(tie)}
+                className="words"
+                aria-hidden="true"
+                style={{ top: words.y, left: `clamp(3.25rem, ${words.x}px, calc(100% - 3.25rem))` }}
+              >
+                {tie.label}
+              </span>
+            ),
+        )}
     </>
   );
 }

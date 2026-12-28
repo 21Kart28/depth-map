@@ -13,7 +13,9 @@ export function saveSession(session: Session | null) {
   else localStorage.removeItem(KEY);
 }
 
-export function dropToken() {
-  const username = savedSession()?.username;
-  saveSession(username ? { token: null, username } : null);
+// only the token that was refused: another request may have got a new one in the meantime
+export function dropToken(token?: string | null) {
+  const session = savedSession();
+  if (!session || session.token !== token) return;
+  saveSession(session.username ? { token: null, username: session.username } : null);
 }

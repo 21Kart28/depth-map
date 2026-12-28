@@ -7,6 +7,10 @@ export function ThemeButton() {
 
   function change() {
     document.documentElement.dataset.theme = other;
+    // the bar of a phone's browser gets the color of the page
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", other === "dark" ? "#212523" : "#fafbfa");
     localStorage.setItem("depthmap-theme", other);
     setTheme(other);
   }

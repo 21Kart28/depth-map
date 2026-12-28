@@ -12,8 +12,9 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     // read from the form itself, because a password manager can fill it in without a key press
-    const typed = Object.fromEntries(new FormData(event.currentTarget)) as Credentials;
+    const typed = Object.fromEntries(new FormData(form)) as Credentials;
     setBusy(true);
     setError("");
     try {
@@ -22,6 +23,7 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
     } catch (failure) {
       setError((failure as Error).message);
       setBusy(false);
+      form.querySelector<HTMLElement>("[name=password]")!.focus({ preventScroll: true });
     }
   }
 

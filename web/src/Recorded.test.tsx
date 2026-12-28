@@ -25,6 +25,6 @@ test("the recorded reply shows on a click, with its date and that the answer is 
   fireEvent.click(screen.getByRole("button", { name: /recorded reply/ }));
   expect(screen.getByText(/Recorded on December 25, 2026. The answer is made up/)).toBeTruthy();
   expect(screen.getByText(RECORDED.analysis.reflection)).toBeTruthy();
-  expect(screen.getByText("holding back")).toBeTruthy();
+  expect(screen.getByText("Holding something back")).toBeTruthy();
   expect(screen.getByText(RECORDED.analysis.follow_up_question)).toBeTruthy();
 });

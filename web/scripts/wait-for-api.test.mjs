@@ -38,9 +38,7 @@ test("a production build waits until the API runs its commit", async () => {
 });
 
 test("the build fails when the API does not get there in time", async () => {
-  const { code, asked } = await wait(["old"], { WAIT_MINUTES: "0.002" });
-  expect(code).toBe(1);
-  expect(asked).toBeGreaterThan(1);
+  expect(await wait(["old"], { WAIT_MINUTES: "0" })).toEqual({ code: 1, asked: 1 });
 });
 
 test("a preview build does not wait", async () => {

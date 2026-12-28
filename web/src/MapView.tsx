@@ -10,7 +10,10 @@ export function MapView({ map, error, onAction }: Props) {
   const [wantsExample, setWantsExample] = useState<boolean | null>(null);
   const own = map && map.moments.length > 0 ? map : null;
   const noTheme = !own?.themes.length && !own?.emerging.length;
-  const example = !own || (wantsExample ?? noTheme);
+  const noneBack = !own?.themes.length;
+  const example = !own || (wantsExample ?? noneBack);
+  // the example takes in the person's own answers until one of their themes has come back
+  const joined = noneBack && !noTheme ? own : null;
 
   function act(action: MapAction) {
     // removing the last theme does not swap the Map away from the button that brings it back
@@ -21,19 +24,20 @@ export function MapView({ map, error, onAction }: Props) {
     <section aria-label="Map" className="map">
       <div className="map-intro">
         <div>
-          <h2>What keeps coming back</h2>
+          <h2 id="map" tabIndex={-1}>What keeps coming back</h2>
           <p>This map collects the themes in your answers and shows which ones keep coming back.</p>
         </div>
         {own && (
           <button type="button" className="text" onClick={() => setWantsExample(!example)}>
-            {example ? "Back to my Map" : "See an example Map"}
+            {example ? "See my own Map" : "See an example Map"}
           </button>
         )}
       </div>
       {example && (
         <div className="example-label">
-          <h3>Example with made-up answers</h3>
+          <h3>{joined ? "Made-up answers, plus yours" : "Example with made-up answers"}</h3>
           <p>
+            {joined && "A dot with a ring is your answer. Every other dot is made up. "}
             {!map && "Your own Map shows here once the server answers. "}
             {map && noTheme && "Your own Map has no theme in it yet. "}
             Changes you make to this map are not saved.
@@ -41,7 +45,7 @@ export function MapView({ map, error, onAction }: Props) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {example ? <ExampleMap /> : <Board map={own} onAction={act} />}
+      {example ? <ExampleMap own={joined} /> : <Board map={own} onAction={act} />}
     </section>
   );
 }

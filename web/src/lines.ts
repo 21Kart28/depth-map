@@ -93,7 +93,7 @@ export function arc(from: Stem, to: Stem, stems: Stem[], you: Box, width: number
   };
 }
 
-// The words on a connection go where they cover no name: clear of "You" with branches on both
+// The words on a connection go where they cover no button: clear of "You" with branches on both
 // sides, and otherwise in the free space beside a branch the line goes past
 export function wordsAt(top: Point, from: Stem, to: Stem, you: Box, branches: Box[], width: number): Point {
   const twoSided = branches.some((box) => box.right < you.left);
@@ -106,4 +106,13 @@ export function wordsAt(top: Point, from: Stem, to: Stem, you: Box, branches: Bo
   const free = branches.filter((box) => box.top > first && box.bottom < last && box.right < width - 110);
   const near = free.map(middle).sort((a, b) => Math.abs(a - top.y) - Math.abs(b - top.y))[0];
   return { x: top.x, y: near ?? top.y };
+}
+
+// whether words there would lie on the name of a theme. They take up to 104 by 36 pixels
+export function covers({ x, y }: Point, names: Box[], width: number): boolean {
+  const middleX = Math.min(Math.max(x, 52), width - 52);
+  return names.some(
+    ({ left, right, top, bottom }) =>
+      left < middleX + 52 && right > middleX - 52 && top < y + 18 && bottom > y - 18,
+  );
 }

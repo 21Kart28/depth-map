@@ -1,16 +1,19 @@
 import type { Analysis } from "./api";
+import labels from "./labels.json";
+
+// the names the Map uses; scripts/make_sample_map.py writes them from the codebook
+const nameOf = (theme: string) => (labels as Record<string, string>)[theme] ?? theme;
 
 export function AnalysisView({ analysis }: { analysis: Analysis }) {
-  const themes = analysis.themes.map((theme) => theme.replaceAll("-", " "));
   return (
     <section aria-label="Analysis" className="panel">
       <h2>Reflection</h2>
       <p>{analysis.reflection}</p>
       <h2>Themes</h2>
-      {themes.length ? (
+      {analysis.themes.length ? (
         <ul className="tags">
-          {themes.map((theme) => (
-            <li key={theme}>{theme}</li>
+          {analysis.themes.map((theme) => (
+            <li key={theme}>{nameOf(theme)}</li>
           ))}
         </ul>
       ) : (
