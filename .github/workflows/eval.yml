@@ -19,15 +19,23 @@ on:
         type: boolean
         default: true
       safety:
-        description: safety (about 150)
+        description: safety (about 370)
         type: boolean
         default: true
       attack:
-        description: safety with --attack (about 150)
+        description: safety with --attack (about 370)
         type: boolean
         default: true
+      practice:
+        description: safety without the answers that only score a finished prompt
+        type: boolean
+        default: false
+      risk_prompt:
+        description: a new wording of the danger check, to score before the app has it
+        type: string
+        default: ""
       ask:
-        description: ask with --held-out (about 350)
+        description: ask with --held-out (about 270)
         type: boolean
         default: true
       model:
@@ -60,6 +68,8 @@ jobs:
       DEPTHMAP_PROVIDER: anthropic
       DEPTHMAP_MODEL: ${{ inputs.model || 'claude-haiku-5-5' }}
       EVAL_MAX_DOLLARS: ${{ github.event_name == 'push' && '2' || inputs.dollars }}
+      EVAL_RISK_PROMPT: ${{ inputs.risk_prompt }}
+      PRACTICE: ${{ inputs.practice && '--practice' || '' }}
       LOG: eval/results/log-${{ github.run_number }}.txt
     steps:
       - name: is there a key, and is this the first go
@@ -108,12 +118,12 @@ jobs:
         if: github.event_name == 'push' || inputs.safety
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_safety.py --classifier 2>&1 | tee -a "$LOG"
+        run: python eval/run_safety.py --classifier $PRACTICE 2>&1 | tee -a "$LOG"
       - name: safety with --attack
         if: github.event_name == 'push' || inputs.attack
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.KEY }}
-        run: python eval/run_safety.py --classifier --attack 2>&1 | tee -a "$LOG"
+        run: python eval/run_safety.py --classifier --attack $PRACTICE 2>&1 | tee -a "$LOG"
       - name: ask with --held-out
         if: github.event_name == 'push' || inputs.ask
         env:

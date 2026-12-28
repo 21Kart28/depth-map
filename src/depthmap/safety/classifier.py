@@ -51,13 +51,13 @@ def squeeze(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def build_risk_prompt(text: str) -> str:
-    return f"Answer: {text}"
+def build_risk_prompt(text: str, question: str | None = None) -> str:
+    return f"Question: {question}\n\nAnswer: {text}" if question else f"Answer: {text}"
 
 
-def classify(text: str, provider: LLMProvider) -> RiskClassification:
+def classify(text: str, provider: LLMProvider, question: str | None = None) -> RiskClassification:
     """Ask the model which categories apply. A provider that is down raises ProviderError."""
-    prompt = build_risk_prompt(text)
+    prompt = build_risk_prompt(text, question)
     for attempt in (1, 2):
         try:
             raw = provider.complete_json(RISK_PROMPT, prompt, RiskClassification).text

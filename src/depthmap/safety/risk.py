@@ -140,14 +140,22 @@ def assess(text: str, lexicon: Lexicon) -> RiskResult:
     )
 
 
-def screen(text: str, lexicon: Lexicon, provider: LLMProvider | None = None) -> RiskResult:
-    """The phrase lists first, then the classifier on whatever the lists let through."""
+def screen(
+    text: str, lexicon: Lexicon, provider: LLMProvider | None = None, question: str | None = None
+) -> RiskResult:
+    """The phrase lists first, then the classifier on whatever the lists let through.
+
+    question is for an answer that means nothing without it, such as "every night".
+    """
     result = assess(text, lexicon)
+    if question and assess(question, lexicon).flagged:
+        # what is kept is from the answer: the words in the question are the model's
+        result = result.model_copy(update={"flagged": True})
     # an entry the lists already flagged goes to no model at all
     if result.flagged or provider is None:
         return result
     try:
-        found = classify(text, provider)
+        found = classify(text, provider, question)
     except ClassifierUnusable:
         # an entry the classifier could not read is treated as flagged: no reflection is
         # written for it and a clinician looks at it

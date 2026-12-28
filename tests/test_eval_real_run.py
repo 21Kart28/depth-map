@@ -5,6 +5,7 @@ import run_themes
 
 from depthmap.config import Settings
 from depthmap.providers import FakeProvider, ProviderRefusal, get_provider
+from depthmap.safety import classifier
 
 
 def test_run_without_a_key_stops(monkeypatch, tmp_path):
@@ -87,10 +88,33 @@ def test_a_set_invite_code_still_scores_the_model(model, monkeypatch):
 def test_the_next_eval_starts_from_what_the_last_one_spent(model, monkeypatch):
     real_run.SPENT.write_text("0.25\n")
     monkeypatch.setattr("sys.argv", ["run_safety.py", "--classifier"])
-    with pytest.raises(real_run.CapReached, match="0.3500 spent"):
+    with pytest.raises(real_run.CapReached, match="stopped at the dollar cap"):
         run_safety.main()
-    assert model.calls == 1
+    # the 8 that were on their way when the cap was reached
+    assert model.calls <= 8
     assert not real_run.RESULTS.exists()
+
+
+def test_a_new_wording_of_the_danger_check_is_scored_before_the_app_has_it(model, monkeypatch):
+    monkeypatch.setattr(classifier, "RISK_PROMPT", "the old wording")
+    monkeypatch.setattr(classifier, "RISK_PROMPT_VERSION", "v1")
+    monkeypatch.setenv("EVAL_RISK_PROMPT", "the new wording\r\n")
+    monkeypatch.setenv("EVAL_MAX_DOLLARS", "20")
+    systems = set()
+    complete = model.complete_json
+
+    def remember(system, user, schema):
+        systems.add(system)
+        return complete(system, user, schema)
+
+    monkeypatch.setattr(model, "complete_json", remember)
+    monkeypatch.setattr(run_safety, "diary", lambda: [])
+    monkeypatch.setattr("sys.argv", ["run_safety.py", "--classifier", "--practice"])
+    run_safety.main()
+    assert systems == {"the new wording"}
+    [path] = real_run.RESULTS.iterdir()
+    assert path.name.startswith("practice-safety-claude-haiku")
+    assert "prompts: risk check v2 " in path.read_text(encoding="utf-8")
 
 
 def test_only_an_eval_sends_a_failed_call_again():

@@ -23,7 +23,7 @@ from depthmap.providers import (
     Reply,
     get_provider,
 )
-from depthmap.safety.classifier import RISK_PROMPT, RISK_PROMPT_VERSION, build_risk_prompt
+from depthmap.safety import classifier
 from depthmap.trace import PRICES
 
 RESULTS = Path(__file__).with_name("results")
@@ -94,6 +94,10 @@ def real_settings() -> Settings:
         raise SystemExit(
             "this run needs a real model: set ANTHROPIC_API_KEY, or DEPTHMAP_PROVIDER=local"
         )
+    # a new wording of the danger check is scored here first, and goes in the app after that
+    if new := os.environ.get("EVAL_RISK_PROMPT", "").replace("\r\n", "\n").strip():
+        classifier.RISK_PROMPT = new
+        classifier.RISK_PROMPT_VERSION = f"v{int(classifier.RISK_PROMPT_VERSION[1:]) + 1}"
     return settings
 
 
@@ -115,7 +119,11 @@ def prompt_label(name: str) -> str:
             build_system_prompt(load_codebook()),
             build_user_prompt("A question?", "An answer.", [entry]),
         ),
-        "risk check": (RISK_PROMPT_VERSION, RISK_PROMPT, build_risk_prompt("An answer.")),
+        "risk check": (
+            classifier.RISK_PROMPT_VERSION,
+            classifier.RISK_PROMPT,
+            classifier.build_risk_prompt("An answer."),
+        ),
         "ask": (ASK_PROMPT_VERSION, ASK_PROMPT, build_ask_prompt("A question?", [entry])),
     }[name]
     return f"{name} {version} {hashlib.sha256((system + user).encode()).hexdigest()[:8]}"
