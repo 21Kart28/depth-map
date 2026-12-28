@@ -39,7 +39,7 @@ npm run dev        # http://localhost:5173
 npm test
 ```
 
-It calls the API at `VITE_API_URL`, `http://localhost:8000` unless `web/.env.local` says otherwise. The first answer someone sends, or an invite code, makes a guest, and the browser keeps that guest's secret token in local storage. Opening the page stores nothing. A guest can become an account with a name and a password, and "Your data" at the bottom of the page downloads or deletes what is stored.
+It calls the API at `VITE_API_URL`, `http://localhost:8000` unless `web/.env.local` says otherwise. The first answer someone sends, or an invite code, makes a guest, and the browser keeps that guest's secret token in local storage. Opening the page stores nothing. A guest can become an account with a name and a password through "Sign in" at the top. "Your answers" under the Map lists the newest 100 and deletes one at a time, and "Your data" at the bottom downloads or deletes all of it. "One-page summary" by the Map makes a page to print from the counts on the Map, without a model.
 
 ## The routes
 
@@ -47,10 +47,11 @@ The interactive docs are at `http://127.0.0.1:8000/docs`, with every field and e
 
 | route | what it does |
 | --- | --- |
-| `GET /questions/next` | the next question from `questions.v2.json`: the one answered least, never two of the same kind or subject in a row |
+| `GET /questions/next` | the next question from `questions.v2.json`: the one answered least, never two about the same subject in a row, with the three kinds (what happened, what is hard to say, what went well) spread out. `?skip=` with a question's id leaves that one out and can be repeated, up to 50 times |
 | `POST /entries` | takes `question_id` and `response`, returns the entry with its analysis, or the fixed reply when the answer is flagged |
 | `POST /entries` with `follow_up_to` | the same for the question at the end of a reply: the entry's id instead of `question_id` |
-| `GET /entries` | the person's entries, newest first |
+| `GET /entries` | the person's entries, newest first. A flagged one has no `analysis`, and what the risk check found is in no reply |
+| `DELETE /entries/{id}` | delete one entry, with the answers to its follow-up questions |
 | `GET /map`, `POST /map/actions` | the themes with their answers; what the person did to a theme (`mark`, `link`, `unlink`, `rename`, `retire`, `add`), up to 1,000 changes |
 | `POST /ask` | answers a question from the person's own entries |
 | `POST /feedback` | a note about the app itself |
@@ -120,7 +121,7 @@ curl localhost:8000/entries -H "Authorization: Bearer the-token-from-the-reply"
 | `POST /me/invite` | `invite_code`, for a guest or an account that has none yet; the answers stay |
 | `POST /sessions` | sign in with `username` and `password`, for a token that lasts 30 days |
 | `DELETE /sessions` | end this token |
-| `GET /me`, `GET /me/export` | who the token belongs to; everything they wrote and did, with each analysis |
+| `GET /me`, `GET /me/export` | who the token belongs to; everything they wrote and did, with each analysis, but not what the risk check found |
 | `DELETE /me/answers`, `DELETE /me` | delete all answers, feedback and theme actions; the same and the person too |
 
 A username is 3 to 30 letters, digits, `_` or `-`, and capitals make no difference. A password has 15 to 200 characters, because [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) calls anything shorter weak without a second factor. It is stored as a scrypt hash with one of the [settings OWASP lists](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). There is no email address, so a forgotten password cannot be reset. Of a token only the SHA-256 is stored.
@@ -131,7 +132,7 @@ With `DEPTHMAP_INVITE_CODE` set, only guests and accounts that have given that c
 
 Every error from `POST /entries` and `POST /ask` also has `emergency`, `resources_intro` and `resources`, the crisis lines from the fixed reply, for the page to show. The whole fixed reply cannot go with an error, since it says "Your entry is saved".
 
-An answer that is still with the model when its writer deletes all answers is refused and not stored, with a 409, or a 404 for a follow-up. A flagged one is stored and gets the fixed reply.
+An answer that is still with the model when its writer deletes all answers is refused and not stored, with a 409. So is a follow-up when only the entry it is about is deleted, with a 404. A flagged one is stored and gets the fixed reply.
 
 ## What each model call took
 
@@ -147,7 +148,7 @@ Every call to a model leaves one row in the `model_calls` table: which step it w
 - 50 of those 200 from one client address (`DEPTHMAP_RATE_LIMIT_CLIENT_DAY`), so that one visitor cannot use up the day for everyone. A place is free again 24 hours after it was taken. It is off while requests come without the header that `DEPTHMAP_CLIENT_IP_HEADER` names, because then everyone would look like one visitor.
 - A budget for the month in dollars (`DEPTHMAP_MONTHLY_BUDGET`), off unless it is set. It adds up the tokens of each call at the prices in `src/depthmap/trace.py`. `DEPLOY.md` says how far answers in flight can go over it.
 
-Changes to the Map and feedback share a limit ten times that size, counted apart from the answers. Signing in, making an account and giving an invite code share their own: 10 tries in ten minutes from one address, 10 for one username, 100 from everyone. At most 4 passwords are hashed at once and the next one gets a 503, because each takes 16 MB.
+Changes to the Map and feedback share a limit ten times that size, counted apart from the answers. Signing in, making an account and giving an invite code share their own: 30 tries in ten minutes from one address and 100 from everyone. Ten wrong passwords for one username close it for ten minutes, for the address they came from only. At most 4 passwords are hashed at once and the next one gets a 503, because each takes 16 MB.
 
 At most 20 answers wait for the model at the same time; the next one gets a 503. That keeps threads free, so a flagged answer never waits behind the model. An answer sent again while the first copy is still being read gets a 503 too.
 
@@ -183,7 +184,7 @@ Five scripts can score a real model. With a key, each run spends money and sends
 python eval/run_themes.py --real           # up to 50 model calls
 python eval/run_map.py --real              # about 175 model calls
 python eval/run_safety.py --classifier     # about 350 model calls
-python eval/run_replies.py                 # about 30 model calls: replies to 28 answers that are not for choosing a prompt
+python eval/run_replies.py                 # about 45 model calls: replies to 42 answers that are not for choosing a prompt
 ```
 
 The themes run makes one risk check call and one analysis call for each of the 25 answers. With `--no-examples` it takes the example answers out of the prompt first, to show how much the score leans on them; the app's prompt stays as it is. It also saves a sheet, `replies-*.csv`, with what the model wrote back to each answer. Two people rate a copy each with 0 or 1, without seeing the other's, and `python eval/rate_replies.py mine.csv theirs.csv` counts how often each rule held and how far the two agree. The safety run calls the model only on the answers the phrase lists let through. A reply that fails its checks is asked for once more, so the most either can make is double. `DEPTHMAP_MODEL` picks the model.
@@ -201,5 +202,7 @@ Each writes a file such as `eval/results/themes-claude-haiku-5-5-2026-12-25-2106
 GitHub can run them too, with the key kept as an Actions secret named `ANTHROPIC_API_KEY` or `KEY`. On the Actions tab pick "eval", then "Run workflow", and choose which evals, the model and the most dollars to spend (2 unless changed). A push to a branch named `run-eval` runs all six on `claude-haiku-5-5` with a cap of 2 dollars. The result files are attached to the run as `eval-results-` and its number. Download and commit them.
 
 A new wording of the danger check can be scored before the app has it. Put it in the `risk_prompt` box of that form, or in `EVAL_RISK_PROMPT` on your own machine. Tick `practice` (`--practice`) while you compare wordings: it leaves out `tests/safety/risk_answers.json`, which is for scoring the chosen one once. After that the 130 answers are used up, so the next change needs new ones.
+
+The prompt for themes and replies works the same way, with the `analysis_prompt` box or `EVAL_ANALYSIS_PROMPT`. Give it the text of `SYSTEM_PROMPT` in `src/depthmap/prompts/analysis.py` with your changes. The list of themes is added after it. The runs of themes, replies and whole Maps use it, and the result files name it one version higher than the app's. The box keeps no line breaks, so send a longer text from a file: `gh workflow run eval.yml -F analysis_prompt=@new.txt`, with `-f safety=false -f attack=false -f ask=false` to leave out the rest. To compare, run the replies once more without it.
 
 `EVAL_MAX_DOLLARS` is the cap. After every call the scripts write its cost, by the prices in `src/depthmap/trace.py`, to `eval/spent.txt`, and they make no more calls once the sum reaches the cap. An eval that is cut short says so and saves no result file. The last call can go over the cap by its own cost, and a call that timed out has no token count, so it is not in the sum. On your own machine the file stays until you delete it, so the cap covers every run since then.

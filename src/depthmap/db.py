@@ -38,6 +38,10 @@ class AnswersDeleted(Exception):
     """An answer was about to be stored that its writer sent before deleting all of theirs."""
 
 
+class QuestionGone(Exception):
+    """The answer a follow-up question was about was deleted while the new answer was read."""
+
+
 def connect(path: str) -> sqlite3.Connection:
     """Open the database file and bring its tables up to date."""
     # seconds a write waits for another one to finish before it fails

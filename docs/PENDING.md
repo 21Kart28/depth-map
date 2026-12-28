@@ -23,7 +23,7 @@ The gaps that matter most come first. `docs/EVALS.md` has the numbers behind the
 ## Known faults
 
 - With Haiku about 1 in 5 answers of `POST /ask` names the wrong entries, and nothing checks that its sentence is true. Past 40 entries it reads the 5 closest and does not say that there are more.
-- The wording rules turn down a harmless reply now and then, for example "you should have called" when the person wrote "I should have called", and they miss advice in words they do not know.
+- The wording rules turn down a harmless reply now and then. "You have to be up at five" passes when the person wrote "I have to be up at five", and not when they wrote "I had to get up at five". The rules also miss advice in words they do not know.
 - A passage on the Map is the start of the answer, not the part about the theme.
 - The analysis asks the model for four fields that the page does not show (`theme_confidence`, `candidate_themes`, valence and arousal). Taking them out changes the prompt, so it waits for the next scored run.
 - With an embedder on, answers from before it have no vector and are not found.
@@ -33,8 +33,8 @@ The gaps that matter most come first. `docs/EVALS.md` has the numbers behind the
 - A forgotten password cannot be reset, because no email address is asked for.
 - A guest who clears the browser's data, or signs in to an older account, leaves answers behind that nobody can open or delete. So do people from before there were accounts; `DEPLOY.md` has the SQL that removes those.
 - The token is in local storage, where a script on the page could read it. A cookie would need the page and the API on one domain.
-- Ten wrong passwords close a username for ten minutes, from any address, so anyone can lock someone else out.
-- A flagged answer that is still with the model during `DELETE /me/answers` is stored afterwards, because its reply says it is saved. Any other is refused.
+- Sign-ins share a limit of 100 in ten minutes, so someone with four addresses can hold them up for everyone.
+- A flagged answer that is still with the model during `DELETE /me/answers`, or while the entry it follows up is deleted, is stored afterwards, because its reply says it is saved. Any other is refused.
 
 ## The server
 

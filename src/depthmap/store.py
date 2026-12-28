@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Protocol
 
 from depthmap.config import Settings
-from depthmap.db import AnswersDeleted, NameTaken, OldSchemaError, PersonGone
+from depthmap.db import AnswersDeleted, NameTaken, OldSchemaError, PersonGone, QuestionGone
 from depthmap.map import ThemeAction
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
@@ -27,6 +27,7 @@ __all__ = [
     "NameTaken",
     "OldSchemaError",
     "PersonGone",
+    "QuestionGone",
     "Repository",
     "get_repository",
 ]
@@ -48,11 +49,12 @@ class Repository(Protocol):
     list_model_calls() is newest first.
     Adding anything for a person who has been deleted raises PersonGone and stores nothing, so an
     answer the model was still reading does not come back after a delete. add() raises
-    AnswersDeleted when only the answers were deleted. A flagged entry is stored even then, because
-    the fixed reply says it is saved.
+    AnswersDeleted when only the answers were deleted, and QuestionGone when a follow-up's entry is
+    gone. A flagged entry is stored even then, because the fixed reply says it is saved.
     add_person() and upgrade_guest() raise NameTaken. upgrade_guest() ends the guest's tokens, and
     returns False when the person is no longer a guest.
     find_person() goes by the hash of a token and skips one that has expired.
+    delete_entry() takes the entry's follow-ups too, and does nothing for someone else's entry.
     delete_person() is delete_answers() plus the tokens and the person, in one transaction.
     spending() is what the model calls of a month cost, in dollars, and deleting never lowers it.
     ping() raises if the database cannot be reached.
@@ -113,6 +115,8 @@ class Repository(Protocol):
     def add_session(self, session: Session) -> None: ...
 
     def delete_session(self, token_hash: str) -> None: ...
+
+    def delete_entry(self, client_id: str, entry_id: str) -> None: ...
 
     def delete_answers(self, client_id: str) -> None: ...
 

@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import math
 import secrets
 import unicodedata
 from datetime import UTC, datetime, timedelta
@@ -18,9 +19,13 @@ from depthmap.store import Repository
 N, R, P = 2**14, 8, 5
 HASHES_AT_ONCE = 4
 SESSION_DAYS = 30
-# sign-ins and new accounts in ten minutes: per address, per username, and from everyone
-TRIES = 10
+# sign-ins, new accounts and invite codes in ten minutes, from one address and from everyone.
+# Several people can share one Wi-Fi
+TRIES = 30
 TRIES_TOTAL = 100
+# wrong passwords for one username from one address. Counted for the username alone, a stranger
+# could lock its owner out
+WRONG_TRIES = 10
 
 # the error name, its status and its text
 REFUSALS = {
@@ -74,7 +79,7 @@ class Accounts:
         self._invite_code = invite_code
         self._hash_places = BoundedSemaphore(HASHES_AT_ONCE)
         self._by_address = RateLimiter(TRIES, TRIES_TOTAL)
-        self._by_username = RateLimiter(TRIES, TRIES_TOTAL)
+        self._wrong_tries = RateLimiter(WRONG_TRIES, math.inf)
 
     def find(self, token: str | None) -> Person | None:
         return self._repo.find_person(token_hash(token), datetime.now(UTC)) if token else None
@@ -120,7 +125,8 @@ class Accounts:
 
     def sign_in(self, request: SignInRequest, address: str) -> tuple[Person, str]:
         # names that do not exist are counted too, or the 429 would tell which ones do
-        if not (self._by_address.allow(address) and self._by_username.allow(request.username)):
+        who = f"{address} {request.username}"
+        if not (self._by_address.allow(address) and self._wrong_tries.allow(who)):
             raise Refused("too_many_requests")
         person = self._repo.find_account(request.username)
         # an unknown name is hashed against nothing, so it takes as long as a wrong password
@@ -128,6 +134,7 @@ class Accounts:
         right = self._with_a_place(password_matches, request.password, stored)
         if not (person and right):
             raise Refused("wrong_username_or_password")
+        self._wrong_tries.forget(who)
         return person, self._new_token(person)
 
     def sign_out(self, token: str) -> None:

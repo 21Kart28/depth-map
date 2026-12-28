@@ -101,6 +101,7 @@ PRIVATE = [
     ("DELETE", "/sessions"),
     ("GET", "/entries"),
     ("GET", "/entries/any"),
+    ("DELETE", "/entries/any"),
     ("GET", "/map"),
     ("POST", "/map/actions"),
     ("POST", "/entries"),
@@ -263,28 +264,45 @@ def test_two_requests_with_one_guest_make_one_account(visitor):
 def test_tries_are_limited_per_address(visitor):
     codes = [
         visitor.post("/sessions", json=NAMED | {"username": f"name{n}"}).status_code
-        for n in range(11)
+        for n in range(31)
     ]
-    assert codes == [401] * 10 + [429]
+    assert codes == [401] * 30 + [429]
     reply = visitor.post("/accounts", json=NAMED)
     assert refusal(reply) == (429, "too_many_requests")
     assert reply.headers["retry-after"] == "600"
 
 
-def test_tries_are_limited_per_name_from_any_address(make_visitor):
+def sign_in_from(visitor, address, **changes):
+    headers = {"CF-Connecting-IP": address}
+    return visitor.post("/sessions", json=NAMED | changes, headers=headers).status_code
+
+
+def test_wrong_passwords_close_a_name_for_one_address_only(make_visitor):
     visitor = make_visitor(client_ip_header="CF-Connecting-IP")
-    for name in ("known", "unknown"):
-        if name == "known":
-            new_token(visitor, "/accounts", NAMED | {"username": name})
+    new_token(visitor, "/accounts", NAMED)
+    # a name that does not exist is closed too, or the 429 would tell which ones do
+    for name in ("sam", "unknown"):
         codes = [
-            visitor.post(
-                "/sessions",
-                json={"username": name, "password": "wrong"},
-                headers={"CF-Connecting-IP": f"198.51.100.{n}"},
-            ).status_code
-            for n in range(11)
+            sign_in_from(visitor, "198.51.100.1", username=name, password="wrong")
+            for _ in range(11)
         ]
         assert codes == [401] * 10 + [429]
+    assert sign_in_from(visitor, "198.51.100.1") == 429
+    assert sign_in_from(visitor, "198.51.100.2") == 201
+
+
+def test_the_right_password_gives_the_tries_back(visitor):
+    new_token(visitor, "/accounts", NAMED)
+    for _ in range(2):
+        for _ in range(9):
+            assert visitor.post("/sessions", json=NAMED | {"password": "wrong"}).status_code == 401
+        assert visitor.post("/sessions", json=NAMED).status_code == 201
+
+
+def test_tries_are_limited_for_everyone_together(make_visitor):
+    visitor = make_visitor(client_ip_header="CF-Connecting-IP")
+    codes = [sign_in_from(visitor, f"198.51.100.{n}") for n in range(101)]
+    assert codes == [401] * 100 + [429]
 
 
 def test_no_more_hashes_than_there_are_places(make_visitor, monkeypatch):
@@ -470,7 +488,7 @@ def test_the_model_reads_guests_for_the_risk_check_only(make_checked, repo):
     assert visitor.get("/me", headers=guest).json()["risk_check"] == "anthropic"
 
     entry = post_entry(visitor, headers=guest).json()
-    assert (entry["provider"], entry["risk"]["classifier"]) == ("fake", "clear")
+    assert (entry["provider"], repo.get(entry["id"]).risk.classifier) == ("fake", "clear")
     for path, name in (("/entries", "response"), ("/ask", "question")):
         body = {"question_id": "avoid-01", name: INDIRECT}
         reply = visitor.post(path, json=body, headers=guest).json()
@@ -493,7 +511,7 @@ def test_guests_checks_stop_at_half_of_the_budget(make_checked, repo):
     visitor = make_checked(provider, monthly_budget=2)
     guest = bearer(new_token(visitor))
     replies = [post_entry(visitor, response=f"Day {n}.", headers=guest) for n in range(3)]
-    checks = [reply.json()["risk"]["classifier"] for reply in replies]
+    checks = [repo.get(reply.json()["id"]).risk.classifier for reply in replies]
     assert checks == ["clear", "clear", "not_run"]
     assert repo.spending(f"{datetime.now(UTC):%Y-%m}") == 1
     # the other half is still there for the people with the code
@@ -508,23 +526,23 @@ def test_a_guest_is_not_answered_when_the_check_fails(make_checked, repo):
     assert post_entry(visitor, response=RISKY, headers=guest).json()["resources"]
 
 
-def test_a_free_local_model_checks_guests_whatever_was_spent(make_checked):
+def test_a_free_local_model_checks_guests_whatever_was_spent(make_checked, repo):
     provider = Checker()
     provider.name = "local"
     visitor = make_checked(provider, provider="local", monthly_budget=0)
     assert visitor.get("/health").json()["risk_check"] == "local"
     entry = post_entry(visitor, headers=bearer(new_token(visitor))).json()
-    assert entry["risk"]["classifier"] == "clear"
+    assert repo.get(entry["id"]).risk.classifier == "clear"
 
 
 @pytest.mark.parametrize("checks", [{}, {"check_everyone": False, "risk_classifier": False}])
-def test_what_a_guest_wrote_is_not_shown_to_the_model_after_joining(make_checked, checks):
+def test_what_a_guest_wrote_is_not_shown_to_the_model_after_joining(make_checked, repo, checks):
     provider = Checker()
     visitor = make_checked(provider, **checks)
     guest = new_token(visitor)
     before = "My landlord and I argued about the broken heater."
     entry = post_entry(visitor, response=before, headers=bearer(guest)).json()
-    assert entry["risk"]["classifier"] == ("not_run" if checks else "clear")
+    assert repo.get(entry["id"]).risk.classifier == ("not_run" if checks else "clear")
     invited = bearer(guest)
     visitor.post("/me/invite", json={"invite_code": "the code"}, headers=invited)
     provider.asked.clear()
@@ -716,6 +734,52 @@ def test_nothing_is_stored_for_someone_who_is_gone(repo):
         with pytest.raises(PersonGone):
             add(row)
     assert "gone" not in tables(repo)
+
+
+def test_deleting_one_entry_leaves_the_others(repo, client):
+    gone, theirs = fill(repo, "someone"), fill(repo, "else")
+    kept = repo.add(make_entry(client_id="someone"))
+    path = f"/entries/{gone.id}"
+    assert refusal(client.delete(path, headers=bearer("else"))) == (404, "not_found")
+    assert refusal(client.delete("/entries/no-such-id")) == (404, "not_found")
+    repo.delete_entry("else", gone.id)
+    assert repo.get(gone.id) == gone
+    assert client.delete(path, headers=bearer("someone")).status_code == 204
+    assert client.delete(path, headers=bearer("someone")).status_code == 404
+    assert gone.id not in tables(repo)
+    assert repo.list("someone") == [kept]
+    assert repo.list("else") == [theirs]
+    assert client.get("/me", headers=bearer("someone")).json()["answers"] == 1
+
+
+def test_the_map_works_when_a_marked_entry_is_deleted(client):
+    first, second = (
+        post_entry(client, response=text).json() for text in (ANSWER, ANSWER + " Yes.")
+    )
+    theme = first["analysis"]["themes"][0]
+    both = {"theme_id": theme, "entry_ids": [first["id"], second["id"]]}
+    for action in ({"action": "mark", "effect": "helped"}, {"action": "add"}):
+        assert client.post("/map/actions", json=both | action).status_code == 201
+    assert client.delete(f"/entries/{first['id']}").status_code == 204
+    (shown,) = [t for t in client.get("/map").json()["themes"] if t["id"] == theme]
+    assert (shown["entry_ids"], shown["marks"]) == ([second["id"]], {second["id"]: "helped"})
+    assert client.delete(f"/entries/{second['id']}").status_code == 204
+    assert client.get("/map").json()["themes"] == []
+
+
+def test_deleting_an_entry_on_postgres_waits_for_a_follow_up_being_stored(postgres_url):
+    repo = PostgresRepository(postgres_url)
+    add_guests(repo, "someone")
+    first, second = (repo.add(make_entry(client_id="someone")) for _ in range(2))
+    with repo.connect() as db, ThreadPoolExecutor() as pool:
+        db.execute("SELECT 1 FROM people WHERE id = 'someone' FOR SHARE")
+        deleting = pool.submit(repo.delete_entry, "someone", first.id)
+        with pytest.raises(TimeoutError):
+            deleting.result(0.5)
+        db.execute("UPDATE entries SET follow_up_to = %s WHERE id = %s", (first.id, second.id))
+        db.commit()
+        deleting.result(10)
+    assert repo.list("someone") == []
 
 
 @pytest.mark.parametrize("delete", ["delete_person", "delete_answers"])

@@ -55,3 +55,7 @@ class RateLimiter:
                 return False
             self._recent.append((now, client))
             return True
+
+    def forget(self, client: str) -> None:
+        with self._lock:
+            self._recent = deque(item for item in self._recent if item[1] != client)

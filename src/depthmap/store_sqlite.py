@@ -8,7 +8,7 @@ from array import array
 from contextlib import closing
 from datetime import UTC, datetime
 
-from depthmap.db import AnswersDeleted, NameTaken, PersonGone, connect
+from depthmap.db import AnswersDeleted, NameTaken, PersonGone, QuestionGone, connect
 from depthmap.map import ThemeAction
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
@@ -95,6 +95,22 @@ DELETE_ANSWERS = (
     "DELETE FROM model_calls WHERE client_id = ?",
 )
 
+# one entry and its follow-ups, whose questions were made from it
+THREAD = """(
+    WITH RECURSIVE thread (id) AS (
+        SELECT id FROM entries WHERE id = :id AND client_id = :client_id
+        UNION
+        SELECT e.id FROM entries e JOIN thread ON e.follow_up_to = thread.id
+        WHERE e.client_id = :client_id
+    )
+    SELECT id FROM thread
+)"""
+DELETE_ENTRY = (
+    f"DELETE FROM analyses WHERE entry_id IN {THREAD}",
+    f"DELETE FROM model_calls WHERE client_id = :client_id AND answer_id IN {THREAD}",
+    f"DELETE FROM entries WHERE id IN {THREAD}",
+)
+
 
 def in_utc(time: datetime) -> str:
     # one fixed format in UTC, so sorting the text sorts by time
@@ -155,6 +171,10 @@ class SQLiteRepository:
                 )
             # the fixed reply says a flagged entry is saved, so a delete meanwhile does not stop it
             check_person(db, entry.client_id, entry.created_at if entry.analysis else None)
+            if entry.analysis and entry.follow_up_to:
+                asked = "SELECT 1 FROM entries WHERE id = ?"
+                if not db.execute(asked, (entry.follow_up_to,)).fetchone():
+                    raise QuestionGone
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -351,6 +371,11 @@ class SQLiteRepository:
     def delete_session(self, token_hash: str) -> None:
         with closing(connect(self.path)) as db, db:
             db.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+    def delete_entry(self, client_id: str, entry_id: str) -> None:
+        with closing(connect(self.path)) as db, db:
+            for statement in DELETE_ENTRY:
+                db.execute(statement, {"id": entry_id, "client_id": client_id})
 
     def delete_answers(self, client_id: str) -> None:
         with closing(connect(self.path)) as db, db:

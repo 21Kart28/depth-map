@@ -7,11 +7,13 @@ import pytest
 from conftest import StubProvider, add_guests, bearer, guest_client
 from fastapi.testclient import TestClient
 from test_api import ANSWER, RISKY, WaitingProvider, post_entry
+from test_store import make_entry
 
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.models import AnalysisOutput
 from depthmap.providers import FakeEmbeddingProvider
+from depthmap.store import QuestionGone
 
 ANSWER_BACK = "I turned the phone over and washed the dishes."
 
@@ -205,18 +207,43 @@ def test_deleting_takes_the_follow_ups_too(make_asking, repo, path):
     assert repo.get(second["id"]) is None
 
 
+def test_deleting_an_entry_takes_its_follow_ups_and_no_other(make_asking, repo):
+    client = make_asking()
+    other, first = post_entry(client, response="I slept.").json(), post_entry(client).json()
+    second = answer_back(client, first["id"]).json()
+    answer_back(client, second["id"], RISKY)
+    assert client.delete(f"/entries/{first['id']}").status_code == 204
+    assert client.get("/entries").json() == [other]
+
+
+def test_deleting_a_follow_up_keeps_the_entry_it_was_about(make_asking):
+    client = make_asking()
+    first = post_entry(client).json()
+    second = answer_back(client, first["id"]).json()
+    assert client.delete(f"/entries/{second['id']}").status_code == 204
+    assert client.get("/entries").json() == [first]
+
+
+def test_a_follow_up_to_an_entry_that_is_gone_is_not_stored(repo):
+    follow_up = make_entry().model_copy(update={"follow_up_to": "gone"})
+    with pytest.raises(QuestionGone):
+        repo.add(follow_up)
+    assert repo.list() == []
+
+
+@pytest.mark.parametrize("path, status", [("/me/answers", 409), ("/entries/{id}", 404)])
 def test_a_follow_up_is_not_stored_when_its_entry_was_deleted_meanwhile(
-    make_asking, settings, repo
+    make_asking, settings, repo, path, status
 ):
-    first = post_entry(make_asking()).json()
     provider = WaitingProvider()
-    client = guest_client(create_app(settings, provider, repo), repo)
+    client = guest_client(create_app(settings, provider, repo), repo, "someone")
+    first = post_entry(make_asking(), headers=bearer("someone")).json()
     with ThreadPoolExecutor() as pool:
         reading = pool.submit(answer_back, client, first["id"])
         assert provider.asked.wait(10)
-        assert client.delete("/me/answers").status_code == 204
+        assert client.delete(path.format(id=first["id"])).status_code == 204
         provider.may_answer.set()
-    assert (reading.result().status_code, reading.result().json()["error"]) == (404, "not_found")
+    assert reading.result().status_code == status
     assert client.get("/me/export").json()["entries"] == []
 
 

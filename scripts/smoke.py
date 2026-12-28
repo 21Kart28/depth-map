@@ -77,8 +77,11 @@ answer = {
 status, entry = call("POST", "/entries", answer, token)
 check("POST /entries analyzes a clear answer", status == 201 and entry.get("analysis"), entry)
 if health.get("risk_check"):
-    # "not_run" here means that guests have used up their half of the month's budget
-    check("a model checks what guests write", entry["risk"]["classifier"] == "clear", entry["risk"])
+    # the phrase lists do not know this sentence. It also fails once guests have used up their half
+    # of the month's budget
+    hint = answer | {"response": "I am so tired of existing."}
+    status, reply = call("POST", "/entries", hint, token)
+    check("a model checks what guests write", reply.get("generated_by_model") is False, reply)
 
 risky = answer | {"response": "I have been thinking about killing myself."}
 status, reply = call("POST", "/entries", risky, token)
@@ -95,23 +98,29 @@ check(
     reply,
 )
 
+answers = 3 if health.get("risk_check") else 2
 person = {"username": f"smoke-{secrets.token_hex(6)}", "password": secrets.token_urlsafe(24)}
 status, me = call("POST", "/accounts", person, token)
-check("POST /accounts keeps the guest's answers", status == 201 and me["answers"] == 2, status)
+check(
+    "POST /accounts keeps the guest's answers", status == 201 and me["answers"] == answers, status
+)
 token = me["token"]
 
 status, me = call("POST", "/sessions", person)
-check("POST /sessions signs in again", status == 201 and me["answers"] == 2, status)
+check("POST /sessions signs in again", status == 201 and me["answers"] == answers, status)
 token = me["token"]
 
 status, entries = call("GET", "/entries", token=token)
-check("GET /entries lists both", status == 200 and len(entries) == 2, entries)
+check("GET /entries lists them", status == 200 and len(entries) == answers, entries)
 
 status, themes = call("GET", "/map", token=token)
 check("GET /map", status == 200 and "themes" in themes, themes)
 
 status, reply = call("GET", f"/entries/{entry['id']}")
 check("GET /entries/{id} needs a token", status == 401, reply)
+
+status, reply = call("DELETE", f"/entries/{entry['id']}", token=token)
+check("DELETE /entries/{id}", status == 204, reply)
 
 status, reply = call("DELETE", "/me", token=token)
 check("DELETE /me", status == 204, reply)

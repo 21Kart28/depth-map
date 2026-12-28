@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 import psycopg
 from psycopg.rows import dict_row
 
-from depthmap.db import AnswersDeleted, NameTaken, PersonGone
+from depthmap.db import AnswersDeleted, NameTaken, PersonGone, QuestionGone
 from depthmap.map import ThemeAction
 from depthmap.migrate import migrate_postgres
 from depthmap.models import (
@@ -96,6 +96,22 @@ DELETE_ANSWERS = (
     "DELETE FROM model_calls WHERE client_id = %s",
 )
 
+# one entry and its follow-ups, whose questions were made from it
+THREAD = """(
+    WITH RECURSIVE thread (id) AS (
+        SELECT id FROM entries WHERE id = %(id)s AND client_id = %(client_id)s
+        UNION
+        SELECT e.id FROM entries e JOIN thread ON e.follow_up_to = thread.id
+        WHERE e.client_id = %(client_id)s
+    )
+    SELECT id FROM thread
+)"""
+DELETE_ENTRY = (
+    f"DELETE FROM analyses WHERE entry_id IN {THREAD}",
+    f"DELETE FROM model_calls WHERE client_id = %(client_id)s AND answer_id IN {THREAD}",
+    f"DELETE FROM entries WHERE id IN {THREAD}",
+)
+
 
 def to_entry(row) -> Entry:
     fields = dict(row)
@@ -165,6 +181,11 @@ class PostgresRepository:
                 )
             # the fixed reply says a flagged entry is saved, so a delete meanwhile does not stop it
             check_person(db, entry.client_id, entry.created_at if entry.analysis else None)
+            # after check_person(), which waits for a delete that is running
+            if entry.analysis and entry.follow_up_to:
+                asked = "SELECT 1 FROM entries WHERE id = %s"
+                if not db.execute(asked, (entry.follow_up_to,)).fetchone():
+                    raise QuestionGone
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -361,6 +382,13 @@ class PostgresRepository:
     def delete_session(self, token_hash: str) -> None:
         with self.connect() as db:
             db.execute("DELETE FROM sessions WHERE token_hash = %s", (token_hash,))
+
+    def delete_entry(self, client_id: str, entry_id: str) -> None:
+        with self.connect() as db:
+            # waits for an answer being stored, which can be a follow-up to this one
+            db.execute("SELECT 1 FROM people WHERE id = %s FOR UPDATE", (client_id,))
+            for statement in DELETE_ENTRY:
+                db.execute(statement, {"id": entry_id, "client_id": client_id})
 
     def delete_answers(self, client_id: str) -> None:
         with self.connect() as db:

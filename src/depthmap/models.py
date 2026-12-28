@@ -178,7 +178,9 @@ class Entry(BaseModel):
     response: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     analysis: Analysis | None = None
-    risk: RiskResult | None = None
+    # left out of every reply: the screen must not reveal categories, and someone else could open
+    # an export
+    risk: RiskResult | None = Field(default=None, exclude=True)
     prompt_version: str
     codebook_version: str
     provider: str

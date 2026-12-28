@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from collections.abc import Callable, Collection
 from importlib import resources
 
 from depthmap.models import Analysis, Question, QuestionV2
@@ -25,22 +26,35 @@ class QuestionBank:
         return self._by_id.get(question_id)
 
     def next(
-        self, history: list[str], enabled_gated: bool = False, pinned_id: str | None = None
+        self,
+        history: list[str],
+        enabled_gated: bool = False,
+        pinned_id: str | None = None,
+        skip: Collection[str] = (),
     ) -> Question | QuestionV2:
-        """Pick the next question from the ids answered so far, oldest first."""
+        """Pick the next question from the ids answered so far, oldest first.
+
+        One in skip is left out, unless that leaves none.
+        """
         if pinned_id is not None:
             return self._by_id[pinned_id]
-        counts = Counter(history)
         # min() returns the first of several equal items, so ties go in file order
-        return min(self.allowed(history, enabled_gated), key=lambda q: counts[q.id])
+        return min(self.allowed(history, enabled_gated, skip), key=self.order(history))
 
-    def allowed(self, history: list[str], enabled_gated: bool) -> list:
-        return self.questions
+    def allowed(self, history: list[str], enabled_gated: bool, skip: Collection[str]) -> list:
+        return [q for q in self.questions if q.id not in skip] or self.questions
+
+    def order(self, history: list[str]) -> Callable:
+        counts = Counter(history)
+        return lambda q: counts[q.id]
 
 
 class QuestionBankV2(QuestionBank):
-    def allowed(self, history: list[str], enabled_gated: bool) -> list[QuestionV2]:
+    def allowed(
+        self, history: list[str], enabled_gated: bool, skip: Collection[str]
+    ) -> list[QuestionV2]:
         ungated = [q for q in self.questions if enabled_gated or not q.clinician_gated]
+        ungated = [q for q in ungated if q.id not in skip] or ungated
         # the last id can be missing from this bank when the history was written on another one
         last = self.get(history[-1]) if history else None
         if last is None:
@@ -52,6 +66,14 @@ class QuestionBankV2(QuestionBank):
         ]
         # a bank too small to rotate still has to return something
         return rotated or ungated
+
+    def order(self, history: list[str]) -> Callable:
+        counts = Counter(history)
+        modes = Counter(q.mode for q in self.questions)
+        answered = Counter(q.mode for q in map(self.get, history) if q)
+        # the least answered question, from the mode with the smallest part of it answered. In file
+        # order the first positive one came 19th
+        return lambda q: (counts[q.id], answered[q.mode] / modes[q.mode])
 
 
 def parse_questions_v2(data: dict) -> list[QuestionV2]:

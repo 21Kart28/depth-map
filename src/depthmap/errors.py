@@ -15,10 +15,10 @@ from depthmap.accounts import Refused
 from depthmap.analysis import AnalysisParseError, AnalysisValidationError, problem_text
 from depthmap.ask import NoAnswer
 from depthmap.limits import WINDOW_SECONDS
-from depthmap.pipeline import BudgetReached, DailyLimitReached, FlaggedNotStored, QuestionGone
+from depthmap.pipeline import BudgetReached, DailyLimitReached, FlaggedNotStored
 from depthmap.providers import ProviderError, ProviderRefusal
 from depthmap.safety import SafeResponse
-from depthmap.store import AnswersDeleted, NameTaken, OldSchemaError, PersonGone
+from depthmap.store import AnswersDeleted, NameTaken, OldSchemaError, PersonGone, QuestionGone
 
 logger = logging.getLogger(__name__)
 

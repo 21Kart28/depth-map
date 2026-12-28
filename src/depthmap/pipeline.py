@@ -52,10 +52,6 @@ class BudgetReached(Exception):
         super().__init__("the model's budget for this month is used up")
 
 
-class QuestionGone(Exception):
-    """The answer a follow-up question was about was deleted while the new answer was read."""
-
-
 class FlaggedNotStored(Exception):
     """A flagged text could not be stored, so the fixed reply, which says it was, cannot be sent."""
 
@@ -231,9 +227,6 @@ class Pipeline:
             self.rules,
             earlier=earlier,
         )
-        # the question is made from that answer, so it does not outlive it
-        if followed and self.repo.get(followed) is None:
-            raise QuestionGone
         return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
 
     def _save_calls(self, calls: list[ModelCall]) -> None:

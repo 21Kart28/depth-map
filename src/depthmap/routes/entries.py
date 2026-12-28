@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BeforeValidator
+from pydantic import BeforeValidator, StringConstraints
 
 from depthmap.models import (
     AskReply,
@@ -38,6 +38,9 @@ from depthmap.shared import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+EntryId = Annotated[str, BeforeValidator(storable)]
+QuestionId = Annotated[str, StringConstraints(max_length=64)]
 
 # in a row. Every reply ends with a question, so without a limit it would never stop
 MAX_FOLLOW_UPS = 2
@@ -120,8 +123,13 @@ def list_questions(s: Shared) -> list[Question] | list[QuestionV2]:
 
 # declared before /questions/{question_id}, or "next" would be read as an id
 @router.get("/questions/next")
-def next_question(visitor: Visitor, s: Shared) -> Question | QuestionV2:
-    return s.bank.next(s.repo.question_history(visitor.id) if visitor else [])
+def next_question(
+    visitor: Visitor,
+    s: Shared,
+    skip: Annotated[list[QuestionId], Query(max_length=50)] = (),
+) -> Question | QuestionV2:
+    """The next question for this person. One in skip is left out, unless that leaves none."""
+    return s.bank.next(s.repo.question_history(visitor.id) if visitor else [], skip=skip)
 
 
 @router.get("/questions/{question_id}", responses=NOT_FOUND)
@@ -173,7 +181,12 @@ def list_entries(
 
 
 @router.get("/entries/{entry_id}", responses=TOKEN_NEEDED)
-def get_entry(
-    entry_id: Annotated[str, BeforeValidator(storable)], person: SignedIn, s: Shared
-) -> Entry:
+def get_entry(entry_id: EntryId, person: SignedIn, s: Shared) -> Entry:
     return s.own_entry(entry_id, person)
+
+
+@router.delete("/entries/{entry_id}", status_code=204, responses=TOKEN_NEEDED)
+def delete_entry(entry_id: EntryId, person: SignedIn, s: Shared) -> None:
+    """Delete one entry and the answers to its follow-up questions."""
+    s.own_entry(entry_id, person)
+    s.repo.delete_entry(person.id, entry_id)

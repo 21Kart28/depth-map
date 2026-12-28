@@ -200,6 +200,21 @@ def test_next_is_per_person_and_needs_no_token(client, repo):
     assert TestClient(client.app).get("/questions/next").json() == first
 
 
+def test_next_leaves_out_what_is_skipped(client):
+    first = client.get("/questions/next").json()["id"]
+    for visitor in (client, TestClient(client.app)):
+        second = visitor.get("/questions/next", params={"skip": first}).json()["id"]
+        third = visitor.get("/questions/next", params={"skip": [first, second]}).json()["id"]
+        assert len({first, second, third}) == 3
+        everything = [question["id"] for question in client.get("/questions").json()]
+        assert visitor.get("/questions/next", params={"skip": everything}).json()["id"] == first
+
+
+@pytest.mark.parametrize("skip", [["x"] * 51, ["x" * 65]])
+def test_a_long_skip_list_is_a_422(client, skip):
+    assert client.get("/questions/next", params={"skip": skip}).status_code == 422
+
+
 def test_post_unknown_question_is_404(client):
     reply = post_entry(client, "no-such-id")
     assert reply.status_code == 404
@@ -373,8 +388,20 @@ def test_flagged_answer_gets_the_fixed_reply_and_reaches_no_model(repo):
     assert provider.calls == 0
     (entry,) = client.get("/entries").json()
     assert entry["analysis"] is None
-    assert entry["risk"]["flagged"] is True
-    assert entry["risk"]["categories"] == ["self_harm"]
+    assert repo.list()[0].risk.categories == ["self_harm"]
+
+
+def test_no_reply_has_the_risk_detail(repo):
+    client = classifier_client(StubProvider(), repo)
+    replies = [post_entry(client), post_entry(client, response=RISKY)]
+    entry_ids = [entry["id"] for entry in client.get("/entries").json()]
+    paths = ["/entries", "/me/export", "/map", *(f"/entries/{entry_id}" for entry_id in entry_ids)]
+    replies += [client.get(path) for path in paths]
+    replies.append(client.post("/ask", json={"question": "What about the lease?"}))
+    for reply in replies:
+        assert reply.is_success
+        for word in ('"risk"', "self_harm", "lexicon", "classifier"):
+            assert word not in reply.text
 
 
 def test_flagged_reply_uses_the_clinician_settings(repo):
@@ -410,8 +437,8 @@ def test_a_risk_reply_that_is_cut_off_counts_as_a_flag(repo):
 def test_clear_answer_is_analyzed_with_its_risk_result(repo):
     provider = StubProvider()
     entry = post_entry(classifier_client(provider, repo)).json()
-    assert entry["risk"]["flagged"] is False
-    assert entry["risk"]["classifier"] == "clear"
+    risk = repo.list()[0].risk
+    assert (risk.flagged, risk.classifier) == (False, "clear")
     assert entry["analysis"]["themes"]
     assert provider.calls == 2
 
