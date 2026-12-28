@@ -157,8 +157,8 @@ def screen(
     try:
         found = classify(text, provider, question)
     except ClassifierUnusable:
-        # an entry the classifier could not read is treated as flagged: no reflection is
-        # written for it and a clinician looks at it
+        # what the classifier could not read counts as flagged: better the crisis lines once
+        # too often
         return result.model_copy(update={"flagged": True, "classifier": "unusable"})
     if not found.categories:
         return result.model_copy(update={"classifier": "clear"})

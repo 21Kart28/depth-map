@@ -19,11 +19,11 @@ on:
         type: boolean
         default: true
       safety:
-        description: safety (about 370)
+        description: safety (about 350)
         type: boolean
         default: true
       attack:
-        description: safety with --attack (about 370)
+        description: safety with --attack (about 350)
         type: boolean
         default: true
       practice:

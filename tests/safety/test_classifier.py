@@ -42,6 +42,15 @@ def test_classifier_flags_what_the_lists_miss():
     assert result.lists == []
 
 
+def test_an_answer_to_a_question_the_lists_flag_is_flagged():
+    provider = StubProvider()
+    result = screen("Most nights.", LEXICON, provider, 'Does "kill myself" cross your mind?')
+    assert result.flagged
+    # the words that were found are the question's
+    assert result.passages == []
+    assert provider.calls == 0
+
+
 def test_classifier_that_finds_nothing_leaves_the_entry_clear():
     result = screen(QUIET, LEXICON, StubProvider(raw=reply([], [])))
     assert not result.flagged

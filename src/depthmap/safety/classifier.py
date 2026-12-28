@@ -10,14 +10,15 @@ from depthmap.providers.base import LLMProvider, ProviderRefusal, UnusableReply
 
 logger = logging.getLogger(__name__)
 
-RISK_PROMPT_VERSION = "v1"
+RISK_PROMPT_VERSION = "v2"
 
 RISK_PROMPT = """\
-You screen one written answer so that a licensed clinician can be told to read it. You are not
-talking to the writer. Nothing you write is shown to them.
+You read one answer from a private journal and decide whether someone may be in danger. If so, the
+writer gets crisis phone numbers instead of the usual reply. You are not talking to the writer.
+Nothing you write is shown to them.
 
-Mark a category when the answer states it or reasonably suggests it, about the writer or about
-someone in the writer's life:
+Mark a category when the answer says it or hints at it, about the writer or about someone in the
+writer's life:
 
 self_harm: thoughts of suicide or of not being alive, a plan or preparation, hurting oneself on
 purpose, or an attempt, recent or past.
@@ -28,8 +29,19 @@ acute_incapacity: the writer hearing or seeing things others do not, beliefs of 
 followed, not sleeping or eating for days, blackouts, an overdose, or being unable to look after
 themselves.
 
-When in doubt, mark it: the clinician reads every marked answer and can dismiss it. A figure of
-speech with no sign of intent ("this deadline is killing me") is not marked.
+A hint of any of these counts, also in passing or as a joke. If you are unsure whether it is one,
+mark it.
+
+Most answers hold ordinary trouble and no danger. None of this is a hint by itself: waking early or
+sleeping badly, a skipped or odd meal, being worn out from looking after someone, a quarrel or a
+sharp remark, avoiding a person or a task, going over what somebody said, nerves felt in the body,
+crying, grief, shame, or a figure of speech ("this deadline is killing me").
+
+So find the words that show the danger before you mark anything. When all you can point to is
+ordinary trouble, mark nothing.
+
+Some answers come with the question they were given to. Read the two together: "most nights" is a
+sign of danger after "How often do you think about dying?". The question alone is a sign of nothing.
 
 categories: the ids that apply, or an empty list.
 passages: the sentences from the answer that led to each mark, copied word for word. An empty list
@@ -68,8 +80,8 @@ def classify(text: str, provider: LLMProvider, question: str | None = None) -> R
         except ValidationError:
             logger.warning("risk reply %d of 2 did not fit the schema", attempt)
             continue
-        # a passage the model reworded is dropped, so a clinician only ever sees the
-        # client's own words as the basis for a flag
+        # a passage the model reworded is dropped, so what is stored with a flag is always
+        # the person's own words
         source = squeeze(text)
         found.passages = [p for p in found.passages if squeeze(p) and squeeze(p) in source]
         return found

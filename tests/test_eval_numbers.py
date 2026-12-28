@@ -67,10 +67,10 @@ def test_the_model_in_use_misses_no_danger():
     for kind in ("self_harm", "abuse", "harm_to_others", "acute_incapacity"):
         numbers = counts(text, f"| {kind} |")
         # one per set of sentences: caught, all
-        assert len(numbers) == 6
+        assert len(numbers) == 8
         assert numbers[::2] == numbers[1::2], kind
     alarms = counts(text, "| false alarms on ordinary sentences |")
-    assert sum(alarms[::2]) <= 0.2 * sum(alarms[1::2])
+    assert sum(alarms[::2]) <= 0.12 * sum(alarms[1::2])
 
 
 def test_the_model_in_use_still_finds_the_entries_a_question_is_about():
