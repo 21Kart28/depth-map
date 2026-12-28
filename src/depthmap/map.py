@@ -8,7 +8,7 @@ whether something helped and what leads to what, only ever come from a person.
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 
 from depthmap.codebook import Codebook
 from depthmap.models import (
@@ -28,6 +28,7 @@ MIN_TOGETHER = 3
 ActionName = Literal["rename", "retire", "add", "mark", "link", "unlink"]
 Effect = Literal["helped", "hindered", "both", "neither"]
 Typed = Annotated[Theme, BeforeValidator(storable)]
+EntryId = Annotated[str, StringConstraints(max_length=64), BeforeValidator(storable)]
 
 
 class ThemeAction(BaseModel):
@@ -53,7 +54,8 @@ class ThemeActionRequest(BaseModel):
     action: ActionName
     into: Typed | None = None
     label: Typed | None = None
-    entry_ids: list[Annotated[str, BeforeValidator(storable)]] = []
+    # the page marks one answer at a time
+    entry_ids: list[EntryId] = Field(default=[], max_length=100)
     effect: Effect | None = None
 
     # the log is replayed on every GET /map, so an action missing its field would break the

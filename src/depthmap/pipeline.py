@@ -43,8 +43,8 @@ word_lookup = Lock()
 
 
 class DailyLimitReached(Exception):
-    def __init__(self):
-        super().__init__("the model's daily limit is used up, it starts again at 00:00 UTC")
+    def __init__(self, message="the model's daily limit is used up, it starts again at 00:00 UTC"):
+        super().__init__(message)
 
 
 class BudgetReached(Exception):
@@ -124,16 +124,6 @@ class Pipeline:
         finally:
             self._save_calls(provider.calls)
 
-    def flags(self, response: str, client_id: str) -> bool:
-        """The whole risk check for an answer that cannot be stored, as its question is gone."""
-        self._claim_place(response)
-        entry = self._new_entry(client_id, "", "", response)
-        provider = TracedProvider(self.provider, entry.id, client_id)
-        try:
-            return self._read_risk(entry, provider).flagged
-        finally:
-            self._save_calls(provider.calls)
-
     def ask(self, question: str, client_id: str = DEFAULT_CLIENT_ID) -> AskReply | SafeResponse:
         """Answer a question about the client's earlier entries. A flagged one is not answered."""
         self._claim_place(question)
@@ -191,13 +181,16 @@ class Pipeline:
         return entry.risk.flagged
 
     def _read_risk(self, entry: Entry, provider: LLMProvider) -> RiskResult:
+        # "every night" is only a sign of danger next to the question it answers. The questions of
+        # the bank ask about nothing like that
+        question = entry.question_text if entry.follow_up_to else None
         if self.checker:
-            return self._check_with_checker(entry)
+            return self._check_with_checker(entry, question)
         classifier = provider if self.settings.risk_classifier else None
-        return screen(entry.response, self.lexicon, classifier)
+        return screen(entry.response, self.lexicon, classifier, question)
 
-    def _check_with_checker(self, entry: Entry) -> RiskResult:
-        result = assess(entry.response, self.lexicon)
+    def _check_with_checker(self, entry: Entry, question: str | None) -> RiskResult:
+        result = screen(entry.response, self.lexicon, question=question)
         month = datetime.now(UTC).strftime("%Y-%m")
         if result.flagged:
             return result
@@ -208,7 +201,7 @@ class Pipeline:
             return result
         checker = TracedProvider(self.checker, entry.id, entry.client_id)
         try:
-            return screen(entry.response, self.lexicon, checker)
+            return screen(entry.response, self.lexicon, checker, question)
         finally:
             self._save_calls(checker.calls)
 

@@ -1,4 +1,7 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import psycopg
+import pytest
 from test_store import make_entry
 
 from depthmap.config import Settings
@@ -44,21 +47,43 @@ def test_each_migration_runs_once(postgres_url):
         "0006_people.sql",
         "0007_model_spending.sql",
         "0008_follow_up.sql",
+        "0009_answers_deleted.sql",
+        "0010_client_indexes.sql",
     ]
 
 
+def migrate_before(db, name):
+    """Run the files that come before this one, as an older version did."""
+    db.execute(CREATE_LOG)
+    for file, sql in migration_files("postgres"):
+        if file < name:
+            db.execute(sql)
+            db.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (file,))
+
+
+def test_a_new_version_and_a_delete_by_the_one_before_do_not_block_each_other(postgres_url):
+    with psycopg.connect(postgres_url) as db, ThreadPoolExecutor() as pool:
+        migrate_before(db, "0009")
+        db.commit()
+        # the first half of delete_person()
+        db.execute("DELETE FROM sessions")
+        db.execute("DELETE FROM people")
+        starting = pool.submit(PostgresRepository(postgres_url).ping)
+        with pytest.raises(TimeoutError):
+            starting.result(0.5)
+        db.execute("DELETE FROM entries")
+        db.commit()
+        starting.result(10)
+
+
 def test_old_vectors_get_the_offline_name_by_their_size(postgres_url):
-    before = [(name, sql) for name, sql in migration_files("postgres") if name < "0004"]
     insert = (
         "INSERT INTO entries (id, client_id, question_id, question_text, response, created_at,"
         " prompt_version, codebook_version, provider, embedding)"
         " VALUES (%s, 'local', 'q', 'q', 'text', now(), 'v2', 'test', 'fake', %s)"
     )
     with psycopg.connect(postgres_url) as db:
-        db.execute(CREATE_LOG)
-        for name, sql in before:
-            db.execute(sql)
-            db.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (name,))
+        migrate_before(db, "0004")
         db.execute(insert, ("e1", [0.5] * 64))
         db.execute(insert, ("e2", [0.5] * 1536))
     repo = PostgresRepository(postgres_url)
@@ -91,10 +116,7 @@ def test_a_database_as_main_left_it_is_brought_up_to_date(postgres_url):
     tables = ("questions", "entries", "analyses", "theme_actions", "feedback")
     with psycopg.connect(postgres_url) as db:
         # main has the first two files
-        db.execute(CREATE_LOG)
-        for name, sql in migration_files("postgres")[:2]:
-            db.execute(sql)
-            db.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (name,))
+        migrate_before(db, "0003")
         db.execute("INSERT INTO questions VALUES ('q', 'What?', 'avoidance')")
         db.execute(
             "INSERT INTO entries (id, client_id, question_id, question_text, response, created_at,"

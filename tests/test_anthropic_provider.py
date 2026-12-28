@@ -1,5 +1,7 @@
+import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
+from time import sleep
 from types import SimpleNamespace
 
 import anthropic
@@ -97,26 +99,86 @@ def test_a_debug_log_leaves_the_answer_out(monkeypatch, caplog):
     assert "the user text" not in caplog.text
 
 
-def test_a_failed_call_is_not_sent_again(monkeypatch):
-    # DEPLOY.md promises at most 4 calls for one answer, and the SDK repeats failed ones unless
-    # it is told not to
-    calls = []
+MESSAGE = {
+    "id": "m",
+    "type": "message",
+    "role": "assistant",
+    "model": "test-model",
+    "content": [{"type": "text", "text": "{}"}],
+    "stop_reason": "end_turn",
+    "stop_sequence": None,
+    "usage": {"input_tokens": 30, "output_tokens": 5},
+}
 
-    class Overloaded(BaseHTTPRequestHandler):
-        def do_POST(self):
-            calls.append(self.path)
-            self.rfile.read(int(self.headers["content-length"]))
-            self.send_error(529)
 
-        def log_message(self, *args):
-            pass
+@pytest.fixture
+def call_server(monkeypatch):
+    monkeypatch.setattr("depthmap.providers.anthropic_provider.time.sleep", lambda seconds: None)
 
-    with HTTPServer(("127.0.0.1", 0), Overloaded) as server:
-        Thread(target=server.serve_forever, daemon=True).start()
-        monkeypatch.setenv("ANTHROPIC_BASE_URL", f"http://127.0.0.1:{server.server_port}")
-        with pytest.raises(ProviderError):
-            AnthropicProvider("test-model", api_key="test-key").complete_json(
-                "s", "u", AnalysisOutput
-            )
-        server.shutdown()
-    assert calls == ["/v1/messages"]
+    def call(*replies, **options):
+        """Send one prompt to a server with these replies, and count what it got."""
+        waiting = list(replies)
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["content-length"]))
+                status, kind, body = waiting.pop(0)
+                if status is None:
+                    sleep(1)
+                    return
+                self.send_response(status)
+                self.send_header("content-type", kind)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            monkeypatch.setenv("ANTHROPIC_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+            provider = AnthropicProvider("test-model", api_key="test-key", **options)
+            try:
+                result = provider.complete_json("s", "u", AnalysisOutput)
+            except ProviderError as error:
+                result = error
+            server.shutdown()
+        return result, len(replies) - len(waiting)
+
+    return call
+
+
+def failure(status):
+    return status, "application/json", b'{"type": "error"}'
+
+
+@pytest.mark.parametrize("status", [429, 500, 529])
+def test_a_busy_model_is_asked_once_more(call_server, status):
+    good = (200, "application/json", json.dumps(MESSAGE).encode())
+    assert call_server(failure(status), good) == (Reply("{}", 30, 5), 2)
+    result, calls = call_server(*[failure(status)] * 3)
+    assert isinstance(result, ProviderError)
+    assert calls == 2
+
+
+@pytest.mark.parametrize("reply", [failure(400), failure(401), (None, "", b"")])
+def test_a_refused_key_or_a_timeout_is_not_sent_again(call_server, reply):
+    result, calls = call_server(reply, reply, timeout=0.3)
+    assert isinstance(result, ProviderError)
+    assert calls == 1
+
+
+@pytest.mark.parametrize(
+    "kind, body",
+    [
+        ("text/html", b"<html>secret</html>"),
+        ("application/json", b""),
+        ("application/json", b'{"content": "secret'),
+        ("application/json", b"{}"),
+    ],
+)
+def test_a_reply_that_is_no_message_is_a_provider_error(call_server, kind, body):
+    result, _ = call_server((200, kind, body))
+    assert isinstance(result, ProviderError)
+    assert "secret" not in str(result)

@@ -37,12 +37,13 @@ def migrate_sqlite(db) -> None:
 
 
 def migrate_postgres(db) -> None:
-    with db.transaction():
-        # two app processes starting at once would both try to run the same file; this lock
-        # makes the second one wait, then find the work done
-        db.execute("SELECT pg_advisory_xact_lock(1)")
-        done = applied(db)
-        for name, sql in migration_files("postgres"):
-            if name not in done:
+    for name, sql in migration_files("postgres"):
+        # a transaction for each file, so the tables one file locks are free again before the next:
+        # the version before this one is still answering, and the two could block each other
+        with db.transaction():
+            # two app processes starting at once would both try to run the same file; this lock
+            # makes the second one wait, then find the work done
+            db.execute("SELECT pg_advisory_xact_lock(1)")
+            if name not in applied(db):
                 db.execute(sql)
                 db.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (name,))

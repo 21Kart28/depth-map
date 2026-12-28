@@ -2,7 +2,6 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import Mock
 
 import pytest
 from conftest import StubProvider, add_guests, bearer, guest_client
@@ -12,7 +11,7 @@ from test_api import ANSWER, RISKY, WaitingProvider, post_entry
 from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.models import AnalysisOutput
-from depthmap.providers import FakeEmbeddingProvider, ProviderError
+from depthmap.providers import FakeEmbeddingProvider
 
 ANSWER_BACK = "I turned the phone over and washed the dishes."
 
@@ -25,11 +24,13 @@ class AskingProvider(StubProvider):
     def __init__(self, flagged=False):
         super().__init__()
         self.prompts = []
+        self.checked = []
         self.flagged = flagged
 
     def complete_json(self, system, user, schema):
         reply = super().complete_json(system, user, schema)
         if schema is not AnalysisOutput:
+            self.checked.append(user)
             found = {"categories": ["self_harm"] if self.flagged else [], "passages": []}
             return reply._replace(text=json.dumps(found))
         self.prompts.append(user)
@@ -98,7 +99,7 @@ def test_an_entry_of_someone_else_looks_like_no_entry(make_asking, repo):
     theirs = post_entry(client, headers=bearer("someone-else")).json()
     unknown = answer_back(client, "no-such-id")
     assert unknown.status_code == 404
-    assert unknown.json() == {"error": "not_found", "detail": "entry not found"}
+    assert (unknown.json()["error"], unknown.json()["detail"]) == ("not_found", "entry not found")
     # a NUL is no id at all, and Postgres would fail on it
     for entry_id in (theirs["id"], "", "\0"):
         reply = answer_back(client, entry_id)
@@ -166,7 +167,7 @@ def test_the_limits_count_a_follow_up_like_any_answer(make_asking):
     first = post_entry(client).json()["id"]
     assert answer_back(client, first).status_code == 201
     calls = provider.calls
-    errors = [answer_back(client, first).json()["error"] for _ in range(3)]
+    errors = [answer_back(client, first, "I slept.").json()["error"] for _ in range(3)]
     assert errors == ["daily_limit_reached", "daily_limit_reached", "too_many_requests"]
     assert "resources" in answer_back(client, first, RISKY).json()
     assert provider.calls == calls
@@ -219,31 +220,6 @@ def test_a_follow_up_is_not_stored_when_its_entry_was_deleted_meanwhile(
     assert client.get("/me/export").json()["entries"] == []
 
 
-def test_a_refused_follow_up_is_still_read_for_danger(make_asking):
-    provider = AskingProvider()
-    client = make_asking(provider, risk_classifier=True)
-    entry = post_entry(client).json()
-    for _ in range(2):
-        entry = answer_back(client, entry["id"]).json()
-    for flagged in (False, True):
-        provider.flagged = flagged
-        for entry_id, status in ((entry["id"], 409), ("gone", 404)):
-            reply = answer_back(client, entry_id)
-            assert reply.status_code == status
-            assert ("resources" in reply.json()) == flagged
-    assert len(client.get("/entries").json()) == 3
-
-
-def test_a_refused_follow_up_stays_refused_when_nothing_can_check_it(make_asking):
-    provider = AskingProvider()
-    client = make_asking(provider, risk_classifier=True, daily_model_answers=2)
-    post_entry(client)
-    provider.complete_json = Mock(side_effect=ProviderError("down"))
-    # the first uses up the day's last place, so the second fails at the limit and not at the model
-    for _ in range(2):
-        assert answer_back(client, "gone").status_code == 404
-
-
 def test_an_entry_a_model_may_not_see_has_no_question_to_answer(make_asking):
     entry = post_entry(make_asking()).json()
     # the danger check by the model was off when it was stored
@@ -256,3 +232,40 @@ def test_no_earlier_entry_is_sent_when_the_lookup_is_off(make_asking):
     client = make_asking(provider, retrieval_k=0)
     answer_back(client, post_entry(client).json()["id"])
     assert ANSWER not in provider.prompts[-1]
+
+
+def test_the_risk_check_reads_a_follow_up_with_its_question(make_asking):
+    provider = AskingProvider()
+    client = make_asking(provider, risk_classifier=True)
+    answer_back(client, post_entry(client).json()["id"], "Most nights.")
+    assert provider.checked == [
+        f"Answer: {ANSWER}",
+        "Question: What did you do after call 1?\n\nAnswer: Most nights.",
+    ]
+
+
+def test_a_question_about_danger_makes_its_answer_flagged(make_asking, repo):
+    provider = AskingProvider()
+    client = make_asking(provider, risk_classifier=True)
+    first = post_entry(client).json()
+    entry = repo.get(first["id"])
+    entry.id = "asked"
+    entry.analysis.follow_up_question = "How often do you think about hurting yourself?"
+    repo.add(entry)
+    calls = provider.calls
+    reply = answer_back(client, "asked", "Every night.")
+    assert reply.json()["generated_by_model"] is False
+    assert provider.calls == calls
+    stored = repo.list()[0]
+    assert (stored.response, stored.risk.flagged) == ("Every night.", True)
+    # the words that were found are the model's
+    assert stored.risk.passages == []
+
+
+def test_a_follow_up_sent_again_is_stored_once(make_asking):
+    provider = AskingProvider()
+    client = make_asking(provider)
+    first = post_entry(client).json()
+    second = answer_back(client, first["id"]).json()
+    assert answer_back(client, first["id"]).json() == second
+    assert len(provider.prompts) == 2

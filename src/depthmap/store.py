@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Protocol
 
 from depthmap.config import Settings
-from depthmap.db import NameTaken, OldSchemaError, PersonGone
+from depthmap.db import AnswersDeleted, NameTaken, OldSchemaError, PersonGone
 from depthmap.map import ThemeAction
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
@@ -23,6 +23,7 @@ from depthmap.store_sqlite import SQLiteRepository
 
 # the errors are passed on from db.py so callers get everything about storage from here
 __all__ = [
+    "AnswersDeleted",
     "NameTaken",
     "OldSchemaError",
     "PersonGone",
@@ -46,7 +47,9 @@ class Repository(Protocol):
     limit is used up.
     list_model_calls() is newest first.
     Adding anything for a person who has been deleted raises PersonGone and stores nothing, so an
-    answer the model was still reading does not come back after a delete.
+    answer the model was still reading does not come back after a delete. add() raises
+    AnswersDeleted when only the answers were deleted. A flagged entry is stored even then, because
+    the fixed reply says it is saved.
     add_person() and upgrade_guest() raise NameTaken. upgrade_guest() ends the guest's tokens, and
     returns False when the person is no longer a guest.
     find_person() goes by the hash of a token and skips one that has expired.

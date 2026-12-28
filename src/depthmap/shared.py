@@ -3,7 +3,7 @@
 import logging
 from dataclasses import dataclass, field
 from functools import cache
-from threading import BoundedSemaphore, Lock
+from threading import Lock
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
@@ -47,10 +47,16 @@ class Services:
     health: HealthResponse
     # answers and questions about them, in ten minutes
     limiter: RateLimiter
+    # answers that may reach the model, in a day
+    day_limiter: RateLimiter
     # Map changes and feedback, which reach no model and must not use up the answers
     small_writes: RateLimiter
     # half the threads stay free of model calls, so the crisis lines never wait for one
-    model_places: BoundedSemaphore
+    model_places: int
+    # who waits for the model, with which text
+    being_read: set[tuple[str, str]] = field(default_factory=set)
+    # two requests in two worker threads could both take the last place
+    taking_place: Lock = field(default_factory=Lock)
     # one at a time: 40 large Maps at once took more memory than the small host has
     drawing_map: Lock = field(default_factory=Lock)
 
@@ -65,13 +71,17 @@ class Services:
             "answers": self.repo.count_entries(person.id),
         }
 
+    def has_address(self, request: Request) -> bool:
+        header = self.settings.client_ip_header
+        return not header or header in request.headers
+
     def address(self, request: Request) -> str:
         host = request.client.host
         header = self.settings.client_ip_header
-        if header:
-            if header not in request.headers:
-                warn_about_missing(header)
-            host = request.headers.get(header, host)
+        if not self.has_address(request):
+            warn_about_missing(header)
+        elif header:
+            host = request.headers[header]
         return client_key(host)
 
     def count(self, limit: RateLimiter, request: Request, what: str) -> None:

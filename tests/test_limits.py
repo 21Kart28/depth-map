@@ -6,7 +6,7 @@ from conftest import StubProvider, add_guests, bearer, guest_client
 
 from depthmap.api import create_app
 from depthmap.config import Settings
-from depthmap.limits import WINDOW_SECONDS, RateLimiter, client_key
+from depthmap.limits import DAY_SECONDS, WINDOW_SECONDS, RateLimiter, client_key
 from depthmap.shared import warn_about_missing
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
@@ -59,6 +59,16 @@ def test_a_place_is_free_again_after_the_window():
     assert limiter.allow("a")
 
 
+def test_a_window_can_be_a_day():
+    clock = Clock()
+    limiter = RateLimiter(per_client=1, total=10, window=DAY_SECONDS, clock=clock)
+    assert limiter.allow("a")
+    clock.now = DAY_SECONDS - 1
+    assert not limiter.allow("a")
+    clock.now = DAY_SECONDS
+    assert limiter.allow("a")
+
+
 def test_threads_cannot_get_past_the_limit():
     limiter = RateLimiter(per_client=50, total=50)
     with ThreadPoolExecutor(20) as pool:
@@ -76,7 +86,7 @@ def test_addresses_in_one_ipv6_network_are_one_client():
 def test_over_the_rate_limit_is_429_and_stores_nothing(make_limited, repo):
     client = make_limited(rate_limit_client=1)
     assert post(client).status_code == 201
-    reply = post(client)
+    reply = post(client, "Another day.")
     assert reply.status_code == 429
     assert reply.json()["error"] == "too_many_requests"
     assert reply.headers["retry-after"] == "600"
@@ -94,20 +104,25 @@ def test_forwarded_headers_are_ignored_unless_named_in_the_settings(make_limited
     client = make_limited(rate_limit_client=1)
     post(client)
     forged = {"x-forwarded-for": "198.51.100.9", "cf-connecting-ip": "198.51.100.9"}
-    assert post(client, **forged).status_code == 429
+    assert post(client, "Another day.", **forged).status_code == 429
 
 
 def test_clients_are_told_apart_by_the_header_in_the_settings(make_limited):
     client = make_limited(rate_limit_client=1, client_ip_header="CF-Connecting-IP")
     first = {"cf-connecting-ip": "198.51.100.1"}
     assert post(client, **first).status_code == 201
-    assert post(client, **first, **{"x-forwarded-for": "198.51.100.9"}).status_code == 429
-    assert post(client, **{"cf-connecting-ip": "198.51.100.2"}).status_code == 201
+    forwarded = {"x-forwarded-for": "198.51.100.9"}
+    assert post(client, "Another day.", **first, **forwarded).status_code == 429
+    second = {"cf-connecting-ip": "198.51.100.2"}
+    assert post(client, "Another day.", **second).status_code == 201
 
 
 def test_the_total_holds_when_every_request_has_a_new_address(make_limited):
     client = make_limited(rate_limit_total=3, client_ip_header="CF-Connecting-IP")
-    codes = [post(client, **{"cf-connecting-ip": f"198.51.100.{n}"}).status_code for n in range(5)]
+    codes = []
+    for n in range(5):
+        address = {"cf-connecting-ip": f"198.51.100.{n}"}
+        codes.append(post(client, f"Day {n}.", **address).status_code)
     assert codes == [201, 201, 201, 429, 429]
 
 
@@ -178,6 +193,38 @@ def test_a_failed_analysis_uses_up_a_place(make_limited):
     assert post(client).status_code == 429
 
 
+def test_one_address_cannot_use_up_the_day(make_limited, repo):
+    options = {"daily_model_answers": 5, "rate_limit_client_day": 1}
+    client = make_limited(client_ip_header="CF-Connecting-IP", **options)
+    first, second = ({"cf-connecting-ip": f"198.51.100.{n}"} for n in (1, 2))
+    # a flagged answer is not counted
+    assert post(client, RISKY, **first).status_code == 201
+    assert post(client, **first).status_code == 201
+    reply = post(client, "Another day.", **first)
+    assert (reply.status_code, reply.json()["error"]) == (429, "daily_limit_reached")
+    assert "this address" in reply.json()["detail"]
+    assert post(client, RISKY, **first).json()["generated_by_model"] is False
+    assert post(client, "Another day.", **second).status_code == 201
+
+
+def test_without_the_address_header_the_site_is_not_one_visitor(make_limited):
+    options = {"daily_model_answers": 5, "rate_limit_client_day": 1}
+    client = make_limited(client_ip_header="CF-Connecting-IP", **options)
+    assert [post(client, text).status_code for text in ("One day.", "Another day.")] == [201, 201]
+
+
+def test_an_answer_sent_again_is_not_counted(make_limited):
+    client = make_limited(rate_limit_client=1)
+    first = post(client)
+    assert post(client).json() == first.json()
+    assert post(client, "Another day.").status_code == 429
+
+
+def test_without_a_model_an_address_has_no_limit_for_the_day(make_limited):
+    client = make_limited(rate_limit_client_day=1)
+    assert [post(client, text).status_code for text in ("One day.", "Another day.")] == [201, 201]
+
+
 def test_a_flagged_answer_does_not_use_up_a_place(make_limited):
     client = make_limited(daily_model_answers=1)
     post(client, RISKY)
@@ -232,7 +279,7 @@ def test_the_budget_stops_the_model_and_not_the_crisis_lines(make_limited, repo)
     provider = PaidProvider()
     client = make_limited(provider, monthly_budget=0.75)
     # it is checked before an answer, so the one that crosses the line is still finished
-    assert [post(client).status_code for _ in range(2)] == [201, 201]
+    assert [post(client, text).status_code for text in (CLEAR, "I slept.")] == [201, 201]
     calls = provider.calls
     reply = post(client, INDIRECT)
     assert (reply.status_code, reply.json()["error"]) == (429, "budget_reached")

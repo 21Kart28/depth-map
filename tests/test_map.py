@@ -362,3 +362,9 @@ def test_putting_back_a_theme_does_not_make_it_recurring():
     result = build([make_entry("a", 0, ["went-well"])], actions)
     assert theme_ids(result) == []
     assert [theme.id for theme in result.emerging] == ["went-well"]
+
+
+def test_a_change_takes_only_so_many_ids_of_only_so_many_letters(client):
+    mark = {"theme_id": "went-well", "action": "mark", "effect": "helped"}
+    for ids, status in ((["e" * 64] * 100, 201), (["e"] * 101, 422), (["e" * 65], 422)):
+        assert client.post("/map/actions", json=mark | {"entry_ids": ids}).status_code == status

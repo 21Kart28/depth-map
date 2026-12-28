@@ -34,6 +34,10 @@ class PersonGone(Exception):
     """Something was about to be stored for a person who has deleted themselves."""
 
 
+class AnswersDeleted(Exception):
+    """An answer was about to be stored that its writer sent before deleting all of theirs."""
+
+
 def connect(path: str) -> sqlite3.Connection:
     """Open the database file and bring its tables up to date."""
     # seconds a write waits for another one to finish before it fails

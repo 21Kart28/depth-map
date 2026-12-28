@@ -74,10 +74,11 @@ UPDATE people SET invited = false WHERE username = 'their-name';
 - An answer costs about a tenth of a cent with `claude-haiku-5-5`. In the evals it read 5,600 tokens and wrote 890 per answer, risk check included, which is $0.0010 at the [prices](https://platform.claude.com/docs/en/models/haiku-5-5/overview) of December 2026. A budget of $5 is then about 5,000 answers a month. Those answers were one paragraph with no earlier entries in the prompt; longer ones cost more.
 - `DEPTHMAP_MONTHLY_BUDGET` adds up what each call cost, from its tokens and the prices in `src/depthmap/trace.py`. When the month's sum reaches the budget, new answers for the real model get a 429 until the 1st at 00:00 UTC. A flagged answer still gets the crisis lines.
 - The check comes before an answer and the cost is known after it, so answers already with the model can go past the budget. At most 20 are at once. With `claude-haiku-5-5` the longest possible answer costs at most $0.06 and the longest possible question to `POST /ask` at most $0.23, so the most it can go over is about $4.60. That takes 20 people sending 5,000 emoji each at the same second to `POST /ask`, which the page does not use. With 20 of the longest answers it is about $1.20. A dearer model raises both by as much as its price is higher.
-- A call that times out returns no token count, so it is recorded as $0. Anthropic may still charge for it. This is one more reason for the limit in step 1.
+- A call that fails or times out returns no token count, so it is recorded as $0. Anthropic may still charge for it. This is one more reason for the limit in step 1.
 - The app refuses to start with a budget and a model that has no price in `trace.py`, because it could not count what it costs.
-- Checking a guest's answer for danger took Haiku about 780 tokens read and 60 written in the evals, so 1,000 of them cost about $0.11. These checks stop once the month's spending, by guests and invited people together, reaches half of the budget, so a flood of guests leaves the other half to invited people. After that the phrase lists check guests alone, and the log says so. They do not count towards the daily limit.
-- `DEPTHMAP_DAILY_MODEL_ANSWERS` limits a day to 200 answers and questions together. A failed call is not sent again.
+- Checking a guest's answer for danger took Haiku about 1,030 tokens read and 70 written in the evals, so 1,000 of them cost about $0.14. These checks stop once the month's spending, by guests and invited people together, reaches half of the budget, so a flood of guests leaves the other half to invited people. After that the phrase lists check guests alone, and the log says so. They do not count towards the daily limit.
+- `DEPTHMAP_DAILY_MODEL_ANSWERS` limits a day to 200 answers and questions together, and `DEPTHMAP_RATE_LIMIT_CLIENT_DAY` gives one address 50 of them. The 200 are counted in the database. The 50 are counted in memory, so they start again when Render restarts the app or it goes to sleep.
+- A call is sent once more, a second later, when the model is busy or its server fails. A call that times out is not sent again.
 
 ## Answers nobody can reach
 
@@ -122,9 +123,9 @@ What people type in the feedback box is in the `feedback` table. To read it, ope
 
 ## Limits on answers
 
-`POST /entries` and `POST /ask` together take 30 answers and questions in ten minutes from one address and 100 from everyone together, then replies 429. The 429 for an answer the phrase lists flag carries the crisis lines, and the page shows them. Changes to the Map and feedback have a limit of their own, ten times as high.
+`POST /entries` and `POST /ask` together take 30 answers and questions in ten minutes from one address and 100 from everyone together. The next one gets a 429. The 429 carries the crisis lines, and the page shows them. Changes to the Map and feedback have a limit of their own, ten times as high.
 
-The address comes from the `CF-Connecting-IP` header, which `render.yaml` names. [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/) sets it on the way to Render. Render says it uses Cloudflare but does not document the header, and this has not been checked on the live copy. If the header is missing, everyone counts as one client. If someone finds a way to forge it, the limit of 100 still holds.
+The address comes from the `CF-Connecting-IP` header, which `render.yaml` names. [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/) sets it on the way to Render. Render says it uses Cloudflare but does not document the header, and this has not been checked on the live copy. If the header is missing, everyone counts as one client in the limits for ten minutes, and the limit of 50 a day for one address is off. If someone finds a way to forge it, the limit of 100 still holds.
 
 Signing in and making an account share a limit of their own: 10 tries in ten minutes from one address, 10 for one username and 100 from everyone. `POST /guests` has none, because a limit there would stand between someone in danger and the crisis lines.
 

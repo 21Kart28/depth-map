@@ -16,8 +16,8 @@ from depthmap.config import Settings
 from depthmap.db import connect
 from depthmap.map import ThemeAction
 from depthmap.models import Feedback, Person, Session
-from depthmap.providers import FakeEmbeddingProvider
-from depthmap.store import NameTaken, PersonGone
+from depthmap.providers import FakeEmbeddingProvider, Reply
+from depthmap.store import AnswersDeleted, NameTaken, PersonGone
 from depthmap.store_postgres import PostgresRepository
 
 PASSWORD = "four words are enough"
@@ -330,7 +330,8 @@ def test_only_accounts_with_the_code_reach_the_provider(make_visitor):
     invited = new_token(visitor, "/accounts", NAMED | code, token=guest)
     assert visitor.get("/me", headers=bearer(invited)).json()["provider"] == "anthropic"
     assert post_entry(visitor, headers=bearer(invited)).json()["provider"] == "anthropic"
-    assert refusal(post_entry(visitor, headers=bearer(invited))) == (429, "daily_limit_reached")
+    reply = post_entry(visitor, response="Another day.", headers=bearer(invited))
+    assert refusal(reply) == (429, "daily_limit_reached")
     # guests are not held up by it
     assert post_entry(visitor, headers=bearer(plain)).status_code == 201
 
@@ -491,7 +492,8 @@ def test_guests_checks_stop_at_half_of_the_budget(make_checked, repo):
     provider = Checker()
     visitor = make_checked(provider, monthly_budget=2)
     guest = bearer(new_token(visitor))
-    checks = [post_entry(visitor, headers=guest).json()["risk"]["classifier"] for _ in range(3)]
+    replies = [post_entry(visitor, response=f"Day {n}.", headers=guest) for n in range(3)]
+    checks = [reply.json()["risk"]["classifier"] for reply in replies]
     assert checks == ["clear", "clear", "not_run"]
     assert repo.spending(f"{datetime.now(UTC):%Y-%m}") == 1
     # the other half is still there for the people with the code
@@ -563,7 +565,6 @@ def test_a_flagged_answer_with_a_bad_token_gets_the_lines_and_is_not_stored(visi
             # nothing was stored, so nothing may say it was
             assert "saved" not in reply.text
     assert repo.usage().answers == 0
-    assert "resources" not in post_entry(visitor).json()
 
 
 def test_a_flagged_answer_to_a_question_that_is_gone_gets_the_lines(client):
@@ -669,28 +670,69 @@ def test_an_answer_the_model_is_reading_does_not_outlive_a_delete(settings, repo
     assert "gone" not in tables(repo)
 
 
+@pytest.mark.parametrize("text, status", [(ANSWER, 409), (INDIRECT, 201)])
+def test_an_answer_being_read_does_not_outlive_deleting_the_answers(settings, repo, text, status):
+    class WaitingChecker(WaitingProvider):
+        def complete_json(self, system, user, schema):
+            reply = super().complete_json(system, user, schema)
+            if schema.__name__ == "RiskClassification" and INDIRECT in user:
+                return Reply('{"categories": ["self_harm"], "passages": []}')
+            return reply
+
+    settings.risk_classifier = True
+    provider = WaitingChecker()
+    client = guest_client(create_app(settings, provider, repo), repo, "someone")
+    with ThreadPoolExecutor() as pool:
+        answer = pool.submit(post_entry, client, response=text)
+        assert provider.asked.wait(10)
+        assert client.delete("/me/answers").status_code == 204
+        provider.may_answer.set()
+    assert answer.result().status_code == status
+    assert answer.result().json().get("error") == ("answers_deleted" if status == 409 else None)
+    # the fixed reply says the entry is saved, so a flagged one is
+    assert len(client.get("/entries").json()) == (1 if text == INDIRECT else 0)
+    # only what was sent before the delete is kept out
+    assert post_entry(client).status_code == 201
+
+
+def test_only_answers_from_before_the_delete_are_kept_out(repo):
+    add_guests(repo, "someone")
+    before = make_entry(client_id="someone", created_at=datetime.now(UTC))
+    repo.delete_answers("someone")
+    with pytest.raises(AnswersDeleted):
+        repo.add(before)
+    assert repo.list("someone") == []
+    repo.add(make_entry(client_id="someone", created_at=datetime.now(UTC) + timedelta(seconds=1)))
+
+
 def test_nothing_is_stored_for_someone_who_is_gone(repo):
     for add, row in (
         (repo.add, make_entry(client_id="gone")),
         (repo.add_action, ThemeAction(client_id="gone", theme_id="t", action="retire")),
         (repo.add_feedback, Feedback(client_id="gone", text="t")),
         (repo.add_model_calls, [make_call(client_id="gone")]),
+        (repo.add_session, Session(token_hash="t", person_id="gone", expires_at=None)),
     ):
         with pytest.raises(PersonGone):
             add(row)
     assert "gone" not in tables(repo)
 
 
-def test_a_delete_on_postgres_waits_for_an_answer_being_stored(postgres_url):
+@pytest.mark.parametrize("delete", ["delete_person", "delete_answers"])
+def test_a_delete_on_postgres_waits_for_an_answer_being_stored(postgres_url, delete):
     repo = PostgresRepository(postgres_url)
     add_guests(repo, "gone")
     with repo.connect() as db, ThreadPoolExecutor() as pool:
-        db.execute("SELECT 1 FROM people WHERE id = 'gone' FOR KEY SHARE")
-        deleting = pool.submit(repo.delete_person, "gone")
-        db.execute("INSERT INTO feedback (client_id, text, created_at) VALUES ('gone', 't', now())")
+        db.execute("SELECT 1 FROM people WHERE id = 'gone' FOR SHARE")
+        deleting = pool.submit(getattr(repo, delete), "gone")
+        with pytest.raises(TimeoutError):
+            deleting.result(0.5)
+        db.execute(
+            "INSERT INTO feedback (client_id, text, created_at) VALUES ('gone', 'my note', now())"
+        )
         db.commit()
         deleting.result(10)
-    assert "gone" not in tables(repo)
+    assert "my note" not in tables(repo)
 
 
 def test_export_has_everything_the_person_wrote(visitor):

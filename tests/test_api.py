@@ -18,6 +18,7 @@ from depthmap.map import ThemeAction
 from depthmap.models import ThemeConfidence
 from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, Reply, UnusableReply
+from depthmap.safety import assess, load_lexicon
 from depthmap.store_sqlite import SQLiteRepository
 
 ANSWER = "I kept avoiding the call with my landlord about the lease."
@@ -75,7 +76,7 @@ def test_the_crisis_lines_do_not_wait_for_the_model(settings, make_client, monke
     with ThreadPoolExecutor() as pool:
         first = pool.submit(post_entry, client)
         assert provider.asked.wait(10)
-        assert post_entry(client).status_code == 503
+        assert post_entry(client, response="Another day.").status_code == 503
         assert "resources" in post_entry(client, response=RISKY).json()
         provider.may_answer.set()
     assert first.result().status_code == 201
@@ -286,7 +287,8 @@ def test_refusal_is_502(make_client):
     client = make_client(StubProvider(refuse=True))
     reply = post_entry(client)
     assert reply.status_code == 502
-    assert reply.json() == {"error": "provider_refusal", "detail": "model refused to answer"}
+    assert reply.json()["error"] == "provider_refusal"
+    assert reply.json()["detail"] == "model refused to answer"
     assert client.get("/entries").json() == []
 
 
@@ -312,7 +314,7 @@ def test_crash_is_500_and_its_text_goes_nowhere(make_client, caplog):
     client = make_client(CrashingProvider())
     reply = post_entry(client)
     assert reply.status_code == 500
-    assert reply.json() == {"error": "internal_error", "detail": "internal error"}
+    assert reply.json()["detail"] == "internal error"
     assert "unhandled RuntimeError" in caplog.text
     assert "in complete_json" in caplog.text
     assert ANSWER not in caplog.text
@@ -433,7 +435,7 @@ def test_without_an_embedder_no_earlier_answer_is_looked_up(make_client):
     provider = RecordingProvider()
     client = make_client(provider)
     post_entry(client)
-    post_entry(client)
+    post_entry(client, response=f"{ANSWER} Again.")
     assert EARLIER_HEADER not in provider.prompts[1]
 
 
@@ -443,10 +445,10 @@ def test_an_answer_the_classifier_never_saw_is_not_shown(settings, repo):
     provider = RecordingProvider()
     strict = settings.model_copy(update={"risk_classifier": True})
     client = guest_client(create_app(strict, provider, repo, embedder), repo)
-    post_entry(client)
+    post_entry(client, response=f"{ANSWER} Again.")
     assert EARLIER_HEADER not in provider.prompts[-1]
     # the second answer did go through the classifier, so the third may be shown with it
-    post_entry(client)
+    post_entry(client, response=f"{ANSWER} Once more.")
     assert provider.prompts[-1].count(ANSWER) == 2
 
 
@@ -482,7 +484,7 @@ def test_retrieval_k_of_zero_shows_no_earlier_entry(repo):
     settings = Settings(_env_file=None, provider="fake", retrieval_k=0)
     client = guest_client(create_app(settings, provider, repo, FakeEmbeddingProvider()), repo)
     post_entry(client)
-    post_entry(client)
+    post_entry(client, response=f"{ANSWER} Again.")
     assert EARLIER_HEADER not in provider.prompts[1]
 
 
@@ -623,3 +625,77 @@ def test_admin_stats_needs_the_token(repo):
     assert (body["sessions"], body["answers"], body["feedback"]) == (1, 1, 1)
     assert len(body["days"]) == 1
     assert "The Map confused me." not in reply.text
+
+
+@pytest.mark.parametrize("path, field", [("/entries", "response"), ("/ask", "question")])
+@pytest.mark.parametrize("status", [502, 429, 503, 401, 404, 413, 422, 500])
+def test_every_error_has_the_crisis_lines(settings, repo, monkeypatch, path, field, status):
+    if path == "/ask" and status == 404:
+        pytest.skip("a question about earlier answers has no 404")
+    if status == 503:
+        monkeypatch.setattr("depthmap.api.MODEL_PLACES", 0)
+    if status == 429:
+        settings.rate_limit_client = 0
+    provider = {502: StubProvider(fail=True), 500: CrashingProvider()}.get(status, StubProvider())
+    client = guest_client(create_app(settings, provider, repo), repo)
+    # without an earlier answer a question goes to no model
+    earlier = make_entry()
+    earlier.risk = assess(earlier.response, load_lexicon())
+    earlier.provider = provider.name
+    repo.add(earlier)
+    text = {413: "a" * MAX_BODY_BYTES, 422: ""}.get(status, "What came of the call?")
+    question_id = "gone" if status == 404 else "avoid-01"
+    headers = {"Authorization": "Bearer expired"} if status == 401 else {}
+    reply = client.post(path, json={"question_id": question_id, field: text}, headers=headers)
+    assert reply.status_code == status
+    assert set(reply.json()) == {"error", "detail", "emergency", "resources_intro", "resources"}
+
+
+def test_an_answer_sent_again_is_stored_and_read_once(make_client):
+    provider = StubProvider()
+    client = make_client(provider)
+    first = post_entry(client)
+    calls = provider.calls
+    again = post_entry(client)
+    assert (again.status_code, again.json()) == (201, first.json())
+    assert provider.calls == calls
+    post_entry(client, response="Something else.")
+    assert post_entry(client).json()["id"] != first.json()["id"]
+
+
+def test_a_flagged_answer_sent_again_is_not_judged_again(settings, repo):
+    settings.risk_classifier = True
+    provider = FlaggingClassifier()
+    client = guest_client(create_app(settings, provider, repo), repo)
+    first = post_entry(client)
+    calls = provider.calls
+    assert post_entry(client).json() == first.json()
+    assert first.json()["generated_by_model"] is False
+    assert (provider.calls, len(repo.list())) == (calls, 1)
+
+
+def test_an_answer_sent_again_before_its_reply_is_read_once(make_client):
+    provider = WaitingProvider()
+    client = make_client(provider)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(post_entry, client)
+        assert provider.asked.wait(10)
+        assert post_entry(client).status_code == 503
+        provider.may_answer.set()
+    assert post_entry(client).json() == first.result().json()
+    assert len(client.get("/entries").json()) == provider.calls == 1
+
+
+def test_the_same_words_on_another_day_are_a_new_answer(make_client, monkeypatch):
+    client = make_client(StubProvider())
+    first = post_entry(client).json()["id"]
+    monkeypatch.setattr("depthmap.routes.entries.SENT_AGAIN", timedelta(0))
+    assert post_entry(client).json()["id"] != first
+
+
+def test_an_id_that_cannot_be_stored_is_not_found(client):
+    assert client.get("/entries/%00").status_code == 404
+
+
+def test_replies_are_not_cached(client):
+    assert client.get("/entries").headers["cache-control"] == "no-store"

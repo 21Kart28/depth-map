@@ -18,7 +18,7 @@ from depthmap.limits import WINDOW_SECONDS
 from depthmap.pipeline import BudgetReached, DailyLimitReached, FlaggedNotStored, QuestionGone
 from depthmap.providers import ProviderError, ProviderRefusal
 from depthmap.safety import SafeResponse
-from depthmap.store import NameTaken, OldSchemaError, PersonGone
+from depthmap.store import AnswersDeleted, NameTaken, OldSchemaError, PersonGone
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +31,9 @@ def add_error_handling(app: FastAPI, safe_response: SafeResponse) -> None:
         request: Request, status: int, error: str, detail: str, headers: dict | None = None
     ) -> JSONResponse:
         body = {"error": error, "detail": detail}
-        # the fixed reply says the entry is saved, so it cannot go out with an error; the lines
-        # in it can
-        if getattr(request.state, "flagged", False):
+        # with every error here, flagged or not: often the check has not read the text, or missed
+        # what is in it. The whole fixed reply cannot go out, because it says the entry is saved
+        if request.method == "POST" and request.url.path in ("/entries", "/ask"):
             lines = {"emergency", "resources_intro", "resources"}
             body |= safe_response.model_dump(include=lines)
         return JSONResponse(body, status, headers)
@@ -44,7 +44,9 @@ def add_error_handling(app: FastAPI, safe_response: SafeResponse) -> None:
         if int(request.headers.get("content-length", 0)) > MAX_BODY_BYTES:
             return error_response(request, 413, "content_too_large", "the request is too large")
         try:
-            return await call_next(request)
+            response = await call_next(request)
+            response.headers["Cache-Control"] = "no-store"
+            return response
         except Exception as error:
             # caught here and not in an exception handler, after which uvicorn would log the
             # exception's text. That can hold what someone wrote, so only its type and place are
@@ -117,8 +119,6 @@ def add_error_handling(app: FastAPI, safe_response: SafeResponse) -> None:
     @app.exception_handler(FlaggedNotStored)
     async def flagged_not_stored(request: Request, error: FlaggedNotStored):
         logger.error("a flagged text was not stored: %s", type(error.__cause__).__name__)
-        # the model may have flagged it, not the phrase lists
-        request.state.flagged = True
         return error_response(request, 500, "not_stored", "this could not be saved")
 
     @app.exception_handler(Refused)
@@ -129,6 +129,12 @@ def add_error_handling(app: FastAPI, safe_response: SafeResponse) -> None:
     @app.exception_handler(NameTaken)
     async def name_taken(request: Request, error: NameTaken):
         return await refused(request, Refused("username_taken"))
+
+    @app.exception_handler(AnswersDeleted)
+    async def answers_deleted(request: Request, error: AnswersDeleted):
+        return error_response(
+            request, 409, "answers_deleted", "your answers were deleted meanwhile"
+        )
 
     # they deleted themselves while the model was reading the answer
     @app.exception_handler(PersonGone)

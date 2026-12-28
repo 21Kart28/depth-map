@@ -1,4 +1,4 @@
-"""How many answers the API takes in ten minutes, per client address and from everyone together.
+"""How many answers the API takes in ten minutes or a day, per client address and from everyone.
 
 The count is kept in memory, so a restart clears it and two server processes would each keep
 their own. The daily limit on model use is the one that has to last, and it is in the database.
@@ -10,6 +10,7 @@ from ipaddress import ip_address, ip_network
 from threading import Lock
 
 WINDOW_SECONDS = 600
+DAY_SECONDS = 24 * 60 * 60
 
 
 def client_key(host: str) -> str:
@@ -32,9 +33,12 @@ def client_key(host: str) -> str:
 class RateLimiter:
     """Lets an answer in while its client and everyone together are under their limits."""
 
-    def __init__(self, per_client: int, total: int, clock=time.monotonic):
+    def __init__(
+        self, per_client: int, total: float, window: int = WINDOW_SECONDS, clock=time.monotonic
+    ):
         self.per_client = per_client
         self.total = total
+        self.window = window
         self._clock = clock
         self._recent = deque()
         # two requests in two worker threads could both take the last free place
@@ -43,7 +47,7 @@ class RateLimiter:
     def allow(self, client: str) -> bool:
         with self._lock:
             now = self._clock()
-            while self._recent and now - self._recent[0][0] >= WINDOW_SECONDS:
+            while self._recent and now - self._recent[0][0] >= self.window:
                 self._recent.popleft()
             mine = sum(1 for _, who in self._recent if who == client)
             if mine >= self.per_client or len(self._recent) >= self.total:

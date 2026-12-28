@@ -383,8 +383,8 @@ class AdminStats(BaseModel):
 class ErrorResponse(BaseModel):
     """Body of every error reply.
 
-    When the phrase lists flag a text that cannot be stored, the reply also has emergency,
-    resources_intro and resources, the crisis lines of the fixed reply.
+    From POST /entries and POST /ask it also has emergency, resources_intro and resources, the
+    crisis lines of the fixed reply.
     """
 
     error: str

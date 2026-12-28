@@ -8,7 +8,7 @@ from array import array
 from contextlib import closing
 from datetime import UTC, datetime
 
-from depthmap.db import NameTaken, PersonGone, connect
+from depthmap.db import AnswersDeleted, NameTaken, PersonGone, connect
 from depthmap.map import ThemeAction
 from depthmap.models import (
     DEFAULT_CLIENT_ID,
@@ -70,14 +70,19 @@ FROM model_calls ORDER BY id DESC LIMIT ?
 """
 
 
-def check_person(db, client_id: str) -> None:
+def check_person(db, client_id: str, written_at: datetime | None = None) -> None:
     # called after the insert: by then this connection holds sqlite's one write lock, so nobody can
     # be deleted between this look and the commit. Raising undoes the insert
     if client_id in (DEFAULT_CLIENT_ID, NOBODY):
         return
-    found = db.execute("SELECT 1 FROM people WHERE id = ?", (client_id,)).fetchone()
+    found = db.execute(
+        "SELECT answers_deleted_at FROM people WHERE id = ?", (client_id,)
+    ).fetchone()
     if not found:
         raise PersonGone
+    deleted_at = found["answers_deleted_at"]
+    if written_at and deleted_at and in_utc(written_at) <= deleted_at:
+        raise AnswersDeleted
 
 
 # the answers of one person and everything made from them. analyses points at entries, so it is
@@ -148,7 +153,8 @@ class SQLiteRepository:
                     "INSERT INTO analyses (entry_id, payload) VALUES (?, ?)",
                     (entry.id, entry.analysis.model_dump_json()),
                 )
-            check_person(db, entry.client_id)
+            # the fixed reply says a flagged entry is saved, so a delete meanwhile does not stop it
+            check_person(db, entry.client_id, entry.created_at if entry.analysis else None)
         return entry
 
     def get(self, entry_id: str) -> Entry | None:
@@ -325,19 +331,22 @@ class SQLiteRepository:
         return Person(**row) if row else None
 
     def add_session(self, session: Session) -> None:
-        with closing(connect(self.path)) as db, db:
-            db.execute(
-                "DELETE FROM sessions WHERE person_id = ? AND expires_at < ?",
-                (session.person_id, in_utc(datetime.now(UTC))),
-            )
-            db.execute(
-                "INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)",
-                (
-                    session.token_hash,
-                    session.person_id,
-                    in_utc(session.expires_at) if session.expires_at else None,
-                ),
-            )
+        try:
+            with closing(connect(self.path)) as db, db:
+                db.execute(
+                    "DELETE FROM sessions WHERE person_id = ? AND expires_at < ?",
+                    (session.person_id, in_utc(datetime.now(UTC))),
+                )
+                db.execute(
+                    "INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)",
+                    (
+                        session.token_hash,
+                        session.person_id,
+                        in_utc(session.expires_at) if session.expires_at else None,
+                    ),
+                )
+        except sqlite3.IntegrityError:
+            raise PersonGone from None
 
     def delete_session(self, token_hash: str) -> None:
         with closing(connect(self.path)) as db, db:
@@ -345,6 +354,11 @@ class SQLiteRepository:
 
     def delete_answers(self, client_id: str) -> None:
         with closing(connect(self.path)) as db, db:
+            # first, so an answer being stored either is there to delete or finds this date
+            db.execute(
+                "UPDATE people SET answers_deleted_at = ? WHERE id = ?",
+                (in_utc(datetime.now(UTC)), client_id),
+            )
             for statement in DELETE_ANSWERS:
                 db.execute(statement, (client_id,))
 

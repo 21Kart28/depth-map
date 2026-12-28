@@ -1,8 +1,8 @@
 import logging
+import math
 import os
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from threading import BoundedSemaphore
 
 import psycopg
 from fastapi import FastAPI
@@ -14,7 +14,7 @@ from depthmap.accounts import Accounts
 from depthmap.config import Settings
 from depthmap.docs import add_docs_page
 from depthmap.errors import MAX_BODY_BYTES, add_error_handling
-from depthmap.limits import RateLimiter
+from depthmap.limits import DAY_SECONDS, RateLimiter
 from depthmap.models import HealthResponse
 from depthmap.pipeline import Pipeline
 from depthmap.providers import (
@@ -101,9 +101,11 @@ def create_app(
             commit=os.environ.get("RENDER_GIT_COMMIT"),
         ),
         limiter=RateLimiter(settings.rate_limit_client, settings.rate_limit_total),
+        # the database counts the total
+        day_limiter=RateLimiter(settings.rate_limit_client_day, math.inf, DAY_SECONDS),
         # ten times as many: someone who marks every dot on a Map sends a change for each
         small_writes=RateLimiter(10 * settings.rate_limit_client, 10 * settings.rate_limit_total),
-        model_places=BoundedSemaphore(MODEL_PLACES),
+        model_places=MODEL_PLACES,
     )
 
     @asynccontextmanager

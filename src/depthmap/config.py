@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # answers and questions the API takes in ten minutes, from one client address and from everyone
     rate_limit_client: int = 30
     rate_limit_total: int = 100
+    # of the model answers in a day (daily_model_answers), how many one client address can use
+    rate_limit_client_day: int = 50
     # the header the host's proxy puts the visitor's address in; None means the address uvicorn
     # reports. Only name a header the proxy overwrites: a client can send any other itself
     client_ip_header: str | None = None

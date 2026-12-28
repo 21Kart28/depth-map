@@ -1,10 +1,12 @@
 """Questions, the answers to them, and questions about earlier answers."""
 
 import logging
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BeforeValidator
 
 from depthmap.models import (
     AskReply,
@@ -14,9 +16,9 @@ from depthmap.models import (
     Person,
     Question,
     QuestionV2,
+    storable,
 )
-from depthmap.pipeline import BudgetReached, DailyLimitReached
-from depthmap.providers import ProviderError
+from depthmap.pipeline import DailyLimitReached
 from depthmap.safety import SafeResponse
 from depthmap.shared import (
     ANALYSIS_FAILED,
@@ -39,6 +41,8 @@ router = APIRouter()
 
 # in a row. Every reply ends with a question, so without a limit it would never stop
 MAX_FOLLOW_UPS = 2
+# how long the same words count as the same answer, sent once more
+SENT_AGAIN = timedelta(hours=1)
 
 
 def follow_up_question(entry_id: str, person: Person, s: Services) -> Question:
@@ -59,22 +63,54 @@ def follow_up_question(entry_id: str, person: Person, s: Services) -> Question:
 
 
 @contextmanager
-def place(request: Request, text: str, token: Token, s: Services):
-    """Let one text of a signed-in person through to the model, or turn it away."""
-    # someone the phrase lists flag gets the crisis lines however many answers came before.
-    # Looked at before the token, so that an error on the way there has the lines too
-    flagged = request.state.flagged = s.pipeline.phrase_lists_flag(text)
+def place(text: str, token: Token, s: Services):
+    """Keep a place at the model for one text of a signed-in person, or turn it away."""
     person = need_person(token, s)
-    if not flagged and not s.model_places.acquire(blocking=False):
-        raise HTTPException(503, "too busy, try again in a minute", {"Retry-After": "60"})
+    # a flagged text needs no model, so it takes no place from one
+    if not s.pipeline.phrase_lists_flag(text):
+        with s.taking_place:
+            # a text sent again before its first reply came would be read and stored twice
+            if (person.id, text) in s.being_read or len(s.being_read) >= s.model_places:
+                raise HTTPException(503, "too busy, try again in a minute", {"Retry-After": "60"})
+            s.being_read.add((person.id, text))
     try:
-        # after the 503, so being told to come back does not use up a try. A flagged text
-        # is counted too: the 429 carries the crisis lines, and nothing is stored
-        s.count(s.limiter, request, "answers")
         yield person
     finally:
-        if not flagged:
-            s.model_places.release()
+        s.being_read.discard((person.id, text))
+
+
+def count_text(request: Request, text: str, person: Person, s: Services) -> None:
+    """Count one text against the limits of the address it came from."""
+    # a flagged text is counted too: the 429 carries the crisis lines, and nothing is stored
+    s.count(s.limiter, request, "answers")
+    # no model reads a flagged text. And without the header all visitors look like one, who would
+    # use up the day for the others
+    if s.pipeline.phrase_lists_flag(text) or not s.has_address(request):
+        return
+    limited = s.pipeline_for(person).settings.daily_model_answers
+    if limited and not s.day_limiter.allow(s.address(request)):
+        raise DailyLimitReached("too many answers from this address, try again tomorrow")
+
+
+def sent_before(
+    question: Question | QuestionV2, body: CreateEntryRequest, person: Person, s: Services
+) -> Entry | SafeResponse | None:
+    """The reply to the same answer, when it was sent once already and that reply got lost."""
+    pipeline = s.pipeline_for(person)
+    newest = s.repo.list(person.id, limit=1)
+    if not newest:
+        return None
+    last = newest[0]
+    sent = (question.id, body.follow_up_to, body.response)
+    same = (last.question_id, last.follow_up_to, last.response) == sent
+    if not same or datetime.now(UTC) - last.created_at >= SENT_AGAIN:
+        return None
+    # not read again: the model could find nothing the second time
+    if last.risk and last.risk.flagged:
+        return pipeline.safe_response
+    # one from before the invite code, or that passed less of the risk check than is on now, is
+    # read again
+    return last if pipeline.may_be_shown(last) else None
 
 
 @router.get("/questions")
@@ -104,19 +140,14 @@ def get_question(question_id: str, s: Shared) -> Question | QuestionV2:
 def create_entry(
     body: CreateEntryRequest, request: Request, token: Token, s: Shared
 ) -> Entry | SafeResponse:
-    with place(request, body.response, token, s) as person:
-        try:
-            if body.follow_up_to is None:
-                question = get_question(body.question_id, s)
-            else:
-                question = follow_up_question(body.follow_up_to, person, s)
-        except HTTPException:
-            # someone in danger gets the crisis lines whatever became of the question. Without
-            # a check the refusal still stands: sending the answer again would not help
-            with suppress(ProviderError, DailyLimitReached, BudgetReached):
-                if s.pipeline_for(person).flags(body.response, person.id):
-                    request.state.flagged = True
-            raise
+    with place(body.response, token, s) as person:
+        if body.follow_up_to is None:
+            question = get_question(body.question_id, s)
+        else:
+            question = follow_up_question(body.follow_up_to, person, s)
+        if earlier := sent_before(question, body, person, s):
+            return earlier
+        count_text(request, body.response, person, s)
         reply = s.pipeline_for(person).submit(question, body.response, person.id, body.follow_up_to)
     if isinstance(reply, Entry):
         logger.info("stored entry %s for question %s", reply.id, question.id)
@@ -129,7 +160,8 @@ def create_entry(
 def ask_about_entries(
     body: AskRequest, request: Request, token: Token, s: Shared
 ) -> AskReply | SafeResponse:
-    with place(request, body.question, token, s) as person:
+    with place(body.question, token, s) as person:
+        count_text(request, body.question, person, s)
         return s.pipeline_for(person).ask(body.question, person.id)
 
 
@@ -141,5 +173,7 @@ def list_entries(
 
 
 @router.get("/entries/{entry_id}", responses=TOKEN_NEEDED)
-def get_entry(entry_id: str, person: SignedIn, s: Shared) -> Entry:
+def get_entry(
+    entry_id: Annotated[str, BeforeValidator(storable)], person: SignedIn, s: Shared
+) -> Entry:
     return s.own_entry(entry_id, person)
