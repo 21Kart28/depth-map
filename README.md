@@ -20,7 +20,21 @@ No clinician has read it and nobody has rated the replies yet. [docs/EVALS.md](d
 
 The person here is made up. A theme needs 3 answers over at least 14 days to count as coming back, so a first visit shows this Map as an example.
 
-The first plan was a tool for therapists. What got built is a journal for the person who writes, who can print a one-page summary of the Map and take it along. A therapist has no login and gets no report.
+## Why I built it
+
+I want this to become a tool for therapists and other clinicians. They need a good picture of a patient, and most of what would fill it in happens between sessions. If a patient's answers are in one place, sorted by theme, with what the person wrote one click away, a therapist can find what matters and help sooner.
+
+I started with the journal, because a report for a therapist is only as good as the answers in it. For now the person who writes can print a one-page summary of the Map and take it along. No therapist uses Depth Map yet, and there is no therapist login.
+
+What I decided, and why:
+
+- **The Map counts and does not interpret.** Every theme opens to the answers behind it, so anyone can check it. Whether something helped or got in the way is for the person to say.
+- **The model picks from a fixed list of themes.** If it could make up names, the same thing would be "avoidance" one day and "putting things off" the next, and nothing would add up over weeks.
+- **A model never answers someone in danger.** They get a fixed text with crisis lines, because I cannot check in advance what a model would say.
+- **I planned an agent and left it out.** It searched earlier answers in up to four steps, and one plain prompt did about as well with less than half the calls.
+- **Every visitor gets the real model.** Matching keywords got 1 of 5 themes right, which shows nobody what the app does. A budget of $5 a month keeps that affordable.
+
+Next, a clinician has to read the crisis reply, the questions and the themes. After that I want to build the view for therapists.
 
 ## What the model writes back
 
@@ -83,3 +97,5 @@ npm run dev                           # the page, on http://localhost:5173
 - Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
 
 [docs/PENDING.md](docs/PENDING.md) has what is not done.
+
+MIT license. The published phrases of the Suicide Risk Lexicon in `src/depthmap/data/lexicon.json` are under Apache-2.0.
