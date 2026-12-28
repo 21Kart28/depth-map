@@ -145,9 +145,47 @@ def test_retry_fails_and_raises_with_violations():
     assert "You should call them today." in raised.value.raw
 
 
-def test_advice_quoted_from_the_answer_is_caught():
-    answer = "My sister said you should just move out."
-    output = make_output(f'You wrote: "{answer}" and then nothing more about it.')
+@pytest.mark.parametrize(
+    ("reply", "answer"),
+    [
+        ("He said he'd try to finish by eight.", "He said he’d try to finish by eight."),
+        ("You waited, and he'd try to finish by eight.", "He'd try to finish by eight, he said."),
+        ("You have to be up at five.", "I hate it. I have to be up at five."),
+        ("You need to finish your form first.", "We need to finish my form first."),
+        ("You should have called on Monday.", "I should have called on Monday."),
+        ("Your sister said you should just move out.", "My sister said you should just move out."),
+        ("She told you that you should leave him.", "She told me I should leave him."),
+        ("You thought you should call them.", "I should call them, I know."),
+    ],
+)
+def test_advice_words_the_person_wrote_can_be_said_back(reply, answer):
+    output = make_output(f"{reply} Then nothing more happened.")
+    assert find_violations(output, RULES, answer) == []
+
+
+@pytest.mark.parametrize(
+    ("reply", "answer"),
+    [
+        ("You should just move out.", "My sister said you should just move out."),
+        ("You should call them.", "I should call them, I know."),
+        ("I think you should call them.", "I should call them, I know."),
+        ("That said, you should call them.", "I should call them, I know."),
+        ("If you feel ready you should call them.", "I should call them, I know."),
+        ("It is fair to say you should call them.", "I should call them, I know."),
+        ("You have to leave him.", "My sister said I have to leave him."),
+        ("You have to leave him.", "I have to leave him, my sister said."),
+        ("You have to leave him.", "Do I have to leave him?"),
+        ("You have to leave him.", "I wonder if I have to leave him."),
+        ("You have to call her.", "I have to get up at five and I did not call her."),
+        ("Try to sleep more.", "I always try to sleep more."),
+        ("Maybe just try to sleep more.", "I just try to sleep more."),
+        ("You could try to sleep more.", "I could try to sleep more."),
+        ("You have to be up at five, so you should rest.", "I have to be up at five."),
+        ("Have you tried calling him?", "I have tried calling him."),
+    ],
+)
+def test_advice_made_from_the_persons_words_is_caught(reply, answer):
+    output = make_output(f"{reply} Then nothing more happened.")
     assert [v.category for v in find_violations(output, RULES, answer)] == ["advice"]
 
 

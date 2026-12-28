@@ -5,10 +5,11 @@
     {
       "id": "advice-second-person",
       "category": "advice",
+      "allowed_as_repeat": true,
       "patterns": [
         "\\byou (should|shouldn't|must|ought to|need to|have to)\\b",
         "\\byou (could|might) (try|consider)\\b",
-        "\\b(try|consider) (to|doing|talking|telling|asking|setting|taking)\\b",
+        "(\\b[\\w']+ )?\\b(try|consider) (to|doing|talking|telling|asking|setting|taking)\\b",
         "\\bhave you (tried|considered|thought about)\\b",
         "\\bi (would )?(suggest|recommend|advise)\\b",
         "\\bmy advice\\b",

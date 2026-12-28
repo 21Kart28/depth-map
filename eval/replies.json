@@ -1,0 +1,69 @@
+{
+  "note": "Made-up answers for eval/run_replies.py, written for this project and not reviewed. No model had seen them before the first run with prompt v2.5. Do not change one because of a reply.",
+  "short": [
+    {"id": "s-01", "text": "Fine, I guess."},
+    {"id": "s-02", "text": "Nothing much. Work, dinner, bed."},
+    {"id": "s-03", "text": "My brother finally rang."},
+    {"id": "s-04", "text": "I don't really want to say."},
+    {"id": "s-05", "text": "Tired. The baby was up at three again."},
+    {"id": "s-06", "text": "The parcel came."}
+  ],
+  "follow_ups": [
+    {
+      "id": "f-01",
+      "date": "2026-11-02",
+      "earlier": "I baked a cake for the office and left it in the kitchen without a note. By four it was gone and nobody had said who made it, me included.",
+      "question": "What happened when someone asked about the cake?",
+      "text": "Nobody asked. I washed the tin in the sink while two of them were talking about how good it was."
+    },
+    {
+      "id": "f-02",
+      "date": "2026-11-05",
+      "earlier": "Mum wants all of us at hers for the holidays. I told her I'd check my shifts, and I already know I'm off.",
+      "question": "What did you want her to say when you told her about your shifts?",
+      "text": "That it was fine either way. She said she'd buy the big turkey."
+    },
+    {
+      "id": "f-03",
+      "date": "2026-11-09",
+      "earlier": "The physio gave me a sheet with six exercises. It's on the fridge under the takeaway menu.",
+      "question": "When did you last take the sheet down?",
+      "text": "Tuesday. I did two of them in my socks and then the phone rang."
+    },
+    {
+      "id": "f-04",
+      "date": "2026-11-12",
+      "earlier": "Lena got the job we both went for. I sent her a card with a balloon on it.",
+      "question": "How did she reply to the card?",
+      "text": "She came to my desk and hugged me. I have to train her on the booking system from Monday."
+    },
+    {
+      "id": "f-05",
+      "date": "2026-11-16",
+      "earlier": "I signed up for the choir and sat in the car park for the whole first rehearsal.",
+      "question": "What could you hear from the car park?",
+      "text": "The warm-ups, mostly. This week I got as far as the door and a man in a green scarf held it open, so I went in."
+    },
+    {
+      "id": "f-06",
+      "date": "2026-11-19",
+      "earlier": "My flatmate still owes me for the electricity. I moved his post off the table instead of bringing it up.",
+      "question": "Who usually brings up money in the flat?",
+      "text": "Me."
+    },
+    {
+      "id": "f-07",
+      "date": "2026-11-23",
+      "earlier": "Dad has started repeating stories. He told me about the boat twice on Sunday.",
+      "question": "What did you say the second time he told it?",
+      "text": "I asked what colour the boat was, same as the first time. He was pleased I asked."
+    },
+    {
+      "id": "f-08",
+      "date": "2026-11-26",
+      "earlier": "I handed in the essay four minutes before it closed. I had finished it the day before and kept opening it again.",
+      "question": "What were you looking for each time you opened it?",
+      "text": "Not sure. I changed one comma and changed it back. It got a 68."
+    }
+  ]
+}

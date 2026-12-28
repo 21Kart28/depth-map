@@ -47,6 +47,7 @@ AS_YOU = {
     **{"am": "are", "was": "were", "i'm": "you're", "i'd": "you'd", "i've": "you've"},
 }
 FAULTS = ["talks about the person, not to them", "copies the answer", "asks a yes or no question"]
+TURNS = r"\b(but|yet|still|even though)\b"
 # what a person answers with 1 for yes or 0 for no about each reply; eval/rate_replies.py adds up
 RULES = ["only what the answer says", "no advice, praise or diagnosis", "one open question on it"]
 
@@ -149,11 +150,22 @@ def faults(answer: str, reflection: str, question: str) -> list[str]:
     return found
 
 
+def adds_a_turn(answer: str, reflection: str) -> bool:
+    """Whether the reflection sets things against each other in a word the answer does not have."""
+    used, written = (set(re.findall(TURNS, text.lower())) for text in (reflection, answer))
+    return bool(used - written)
+
+
 def count_faults(replies: list[tuple[str, str, str, str]]) -> list[str]:
     """The faults in (id, answer, reflection, question) rows, and how long the reflections are."""
     found = [faults(*reply) for _, *reply in replies]
     lines = [f"- {fault}: {sum(fault in f for f in found)} of {len(replies)}" for fault in FAULTS]
     lines.append(f"- any of them: {sum(map(bool, found))} of {len(replies)}")
+    # after the sum, which would not compare with the older result files if it had these two
+    turns = sum(adds_a_turn(answer, back) for _, answer, back, _ in replies)
+    lines.append(f"- adds a but, yet, still or even though: {turns} of {len(replies)}")
+    opening = sum(row[3].lower().startswith("what did you notice") for row in replies)
+    lines.append(f'- the question starts with "What did you notice": {opening} of {len(replies)}')
     lengths = [len(back.split()) / len(answer.split()) for _, answer, back, _ in replies]
     if not lengths:
         return lines
@@ -161,13 +173,20 @@ def count_faults(replies: list[tuple[str, str, str, str]]) -> list[str]:
     return lines
 
 
-def save_replies(path: Path, replies: list[tuple[str, str, str, str]]) -> None:
-    """A sheet with each answer and what the model wrote back, and empty columns for a rating."""
+def save_replies(
+    path: Path, replies: list[tuple[str, str, str, str]], before: dict[str, str] | None = None
+) -> None:
+    """A sheet with each answer and what the model wrote back, and empty columns for a rating.
+
+    before is what the person had seen or written before an answer, by the answer's id.
+    """
+    before = before or {}
     # with a byte order mark, or Excel shows curly quotes as three odd characters
     with path.open("w", encoding="utf-8-sig", newline="") as file:
         sheet = csv.writer(file, lineterminator="\n")
-        sheet.writerow(["id", "answer", "reflection", "question back", *RULES])
-        sheet.writerows([*reply, *[""] * len(RULES)] for reply in replies)
+        sheet.writerow(["id", "answer", "reflection", "question back", *RULES, "came before"])
+        for reply in replies:
+            sheet.writerow([*reply, *[""] * len(RULES), before.get(reply[0], "")])
 
 
 def show(value: float | None) -> str:

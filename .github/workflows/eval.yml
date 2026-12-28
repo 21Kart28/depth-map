@@ -15,7 +15,7 @@ on:
         type: boolean
         default: true
       replies:
-        description: the reflections and questions it writes to 28 new answers (about 30)
+        description: the reflections and questions it writes to 42 answers (about 45)
         type: boolean
         default: true
       safety:
@@ -32,6 +32,10 @@ on:
         default: false
       risk_prompt:
         description: a new wording of the danger check, to score before the app has it
+        type: string
+        default: ""
+      analysis_prompt:
+        description: a new wording of the prompt for themes and replies, without the list of themes
         type: string
         default: ""
       ask:
@@ -69,6 +73,7 @@ jobs:
       DEPTHMAP_MODEL: ${{ inputs.model || 'claude-haiku-5-5' }}
       EVAL_MAX_DOLLARS: ${{ github.event_name == 'push' && '2' || inputs.dollars }}
       EVAL_RISK_PROMPT: ${{ inputs.risk_prompt }}
+      EVAL_ANALYSIS_PROMPT: ${{ inputs.analysis_prompt }}
       PRACTICE: ${{ inputs.practice && '--practice' || '' }}
       LOG: eval/results/log-${{ github.run_number }}.txt
     steps:

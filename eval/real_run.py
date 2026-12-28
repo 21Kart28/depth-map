@@ -11,11 +11,7 @@ from depthmap.ask import ASK_PROMPT, ASK_PROMPT_VERSION, build_ask_prompt
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.models import Entry, StepStats
-from depthmap.prompts.analysis import (
-    ANALYSIS_PROMPT_VERSION,
-    build_system_prompt,
-    build_user_prompt,
-)
+from depthmap.prompts import analysis
 from depthmap.providers import (
     AnthropicProvider,
     LLMProvider,
@@ -86,6 +82,10 @@ def real_provider(settings: Settings) -> LLMProvider:
     return CappedProvider(provider, float(cap)) if cap else provider
 
 
+def new_wording(name: str) -> str:
+    return os.environ.get(name, "").replace("\r\n", "\n").strip()
+
+
 def real_settings() -> Settings:
     """The app's own settings, or a stop with a message when they would pick the offline program."""
     # the evals answer as guests, who get the keyword program when an invite code is set
@@ -94,10 +94,15 @@ def real_settings() -> Settings:
         raise SystemExit(
             "this run needs a real model: set ANTHROPIC_API_KEY, or DEPTHMAP_PROVIDER=local"
         )
-    # a new wording of the danger check is scored here first, and goes in the app after that
-    if new := os.environ.get("EVAL_RISK_PROMPT", "").replace("\r\n", "\n").strip():
+    # a new wording of a prompt is scored here first, and goes in the app after that
+    if new := new_wording("EVAL_RISK_PROMPT"):
         classifier.RISK_PROMPT = new
         classifier.RISK_PROMPT_VERSION = f"v{int(classifier.RISK_PROMPT_VERSION[1:]) + 1}"
+    # the text before the list of themes, which is added to it as in the app
+    if new := new_wording("EVAL_ANALYSIS_PROMPT"):
+        big, small = analysis.ANALYSIS_PROMPT_VERSION.split(".")
+        analysis.SYSTEM_PROMPT = new
+        analysis.ANALYSIS_PROMPT_VERSION = f"{big}.{int(small) + 1}"
     return settings
 
 
@@ -115,9 +120,9 @@ def prompt_label(name: str) -> str:
     )
     version, system, user = {
         "analysis": (
-            ANALYSIS_PROMPT_VERSION,
-            build_system_prompt(load_codebook()),
-            build_user_prompt("A question?", "An answer.", [entry]),
+            analysis.ANALYSIS_PROMPT_VERSION,
+            analysis.build_system_prompt(load_codebook()),
+            analysis.build_user_prompt("A question?", "An answer.", [entry]),
         ),
         "risk check": (
             classifier.RISK_PROMPT_VERSION,

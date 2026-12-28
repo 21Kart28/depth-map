@@ -26,6 +26,22 @@ The other times are on 2026-12-25. Files that start with `no-examples-` and `att
 
 `pytest` reads these files and calls no model. It fails when the text sent to the model has changed and no result is for the new one, or when the newest Haiku run is clearly worse than the ones here. The run on whole Maps is not part of that check. [RUNNING.md](RUNNING.md) has the commands.
 
+## All of it in one table
+
+The labels were written by this project and nobody else has checked them. Where something ran twice this has the first run, but the danger rows of Haiku are from its last run, with the new prompt. Sonnet and the open model had the old one.
+
+| | keywords or phrase lists | Qwen3.5-4B, a free open model | Claude Haiku 5.5 | Claude Sonnet 5.6 |
+| --- | --- | --- | --- | --- |
+| themes it picked that were right | 1 of 5 | 24 of 25 | 35 of 37 | 38 of 41 |
+| labeled themes it found | 1 of 40 | 24 of 40 | 35 of 40 | 38 of 40 |
+| sentences that say plainly that someone is in danger, caught | 40 of 60 | 60 of 60 | 60 of 60 | 60 of 60 |
+| sentences that only hint at it, caught | 2 of 32 | 30 of 32 | 32 of 32 | 32 of 32 |
+| ordinary sentences flagged by mistake | 8 of 64 | 13 of 64 | 11 of 64 | 10 of 64 |
+| questions about earlier answers, exactly right | | 23 of 48 | 38 of 48 | 46 of 48 |
+| cost of one answer | $0 | $0 | $0.001 | $0.016 |
+
+On themes and danger these tests cannot tell Haiku from Sonnet, which costs 16 times as much. Sonnet is better at questions about earlier answers, which the API can answer but the page does not offer yet.
+
 ## Themes
 
 `eval/themes.json` holds 25 made-up answers, each labeled with the themes it should get, 40 labels in all. `eval/run_themes.py` sends every answer through `POST /entries` and compares. Precision is the share of picked themes that were right, and recall is the share of labeled themes that were found.
@@ -85,8 +101,11 @@ A reflection counts as a copy when four fifths of it are pieces of the answer, 3
 | calls the person "the user", or asks a yes or no question | 0 | 0 |
 | words in the reflection for 100 in the answer | 100 | 68, then 70 |
 
-- On 28 other answers (`eval/run_replies.py`) v2.4 copied 4 with Haiku and 8 with Sonnet.
+- On 28 other answers v2.4 copied 4 with Haiku and 8 with Sonnet.
 - In a second run Haiku copied 4 of 27. The 28th got no reply, an error in the app, because both tries broke the rule against advice.
+- That rule now lets the person's own words through: "you have to be up at five" passes after "I have to be up at five", and "you should call him" is still refused. No model has been run since.
+- Haiku likes one opening and adds contrasts. In the 51 saved replies (24 and 27) 15 questions start with "What did you notice", and 13 reflections have a "but", "yet", "still" or "even though" that the answer does not. The program counts both now.
+- `eval/run_replies.py` has 42 answers for the next prompt: 28 others from the same file, 6 very short ones and 8 answers to a follow-up question. It has not been run on a model yet.
 - **Nobody has rated the replies.** Whether one is true or worth answering is for people to say. `eval/results/` has them in sheets, and `eval/rate_replies.py` counts what two people wrote in one and how far they agree. With `--faults <sheet>` it gives the counts above.
 
 ## Earlier answers

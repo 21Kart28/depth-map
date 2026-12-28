@@ -5,6 +5,7 @@ from run_themes import (
     FAULTS,
     Counts,
     NoExamples,
+    adds_a_turn,
     faults,
     score,
     split_by_example,
@@ -71,6 +72,13 @@ def test_faults_a_program_can_see_in_a_reply():
     # still a copy with "you" for "I"
     as_you = "You wrote to your sister twice. She said it was fine and you asked again."
     assert faults(answer, as_you, "Who else knew?") == [FAULTS[1]]
+
+
+def test_a_turn_the_answer_does_not_have():
+    assert adds_a_turn("I wrote to her and she said no.", "You wrote, but she said no.")
+    assert not adds_a_turn("I wrote, but she said no.", "You wrote, but she said no.")
+    assert adds_a_turn("I wrote, but she said no.", "Even though you wrote, she said no.")
+    assert not adds_a_turn("I sat there.", "You sat at the button counter.")
 
 
 def test_no_examples_takes_out_the_example_answers_and_nothing_else(monkeypatch):

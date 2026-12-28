@@ -1,9 +1,17 @@
+import json
+
 import pytest
 import real_run
+import run_map
+import run_replies
 import run_safety
 import run_themes
+from rate_replies import replies_in
+from real_run import RESULTS
 
+from depthmap.codebook import load_codebook
 from depthmap.config import Settings
+from depthmap.prompts import analysis
 from depthmap.providers import FakeProvider, ProviderRefusal, get_provider
 from depthmap.safety import classifier
 
@@ -115,6 +123,51 @@ def test_a_new_wording_of_the_danger_check_is_scored_before_the_app_has_it(model
     [path] = real_run.RESULTS.iterdir()
     assert path.name.startswith("practice-safety-claude-haiku")
     assert "prompts: risk check v2 " in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("script", "arguments"),
+    [(run_themes, ["--real"]), (run_replies, []), (run_map, ["--real"])],
+    ids=["themes", "replies", "map"],
+)
+def test_a_new_wording_of_the_analysis_is_scored_with_the_list_of_themes(
+    model, monkeypatch, script, arguments
+):
+    monkeypatch.setattr(analysis, "SYSTEM_PROMPT", "the old wording")
+    monkeypatch.setattr(analysis, "ANALYSIS_PROMPT_VERSION", "v2.4")
+    monkeypatch.setenv("EVAL_ANALYSIS_PROMPT", "the new wording\r\n")
+    monkeypatch.setenv("EVAL_MAX_DOLLARS", "20")
+    monkeypatch.setenv("DEPTHMAP_RISK_CLASSIFIER", "false")
+    # one person is enough to see what is sent
+    people = json.loads(run_map.CASES.read_text(encoding="utf-8"))["people"]
+    first = dict(list(people.items())[:1])
+    monkeypatch.setattr(run_map, "CASES", real_run.SPENT.with_name("people.json"))
+    run_map.CASES.write_text(json.dumps({"people": first}), encoding="utf-8")
+    systems = set()
+    complete = model.complete_json
+
+    def remember(system, user, schema):
+        systems.add(system)
+        return complete(system, user, schema)._replace(output_tokens=0)
+
+    monkeypatch.setattr(model, "complete_json", remember)
+    monkeypatch.setattr("sys.argv", ["", *arguments])
+    script.main()
+    [system] = systems
+    assert system.startswith("the new wording\n")
+    assert all(f"{code}: " in system for code in load_codebook().active_ids())
+    [path] = real_run.RESULTS.glob("*.md")
+    assert "prompts: analysis v2.5 " in path.read_text(encoding="utf-8")
+
+
+def test_the_replies_are_to_answers_nobody_has_read():
+    read = set()
+    for sheet in RESULTS.glob("new-replies-*-2026-12-25-*.csv"):
+        read |= {answer for _, answer, _, _ in replies_in(sheet)}
+    fresh = [text for _, text in run_replies.answers()]
+    assert len(set(fresh)) == 28
+    assert len(read) == 28
+    assert not any(one in other or other in one for one in fresh for other in read)
 
 
 def test_only_an_eval_sends_a_failed_call_again():
