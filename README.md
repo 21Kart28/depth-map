@@ -1,22 +1,26 @@
 # Depth Map
 
-Depth Map is a journal that asks one question at a time. A language model finds the themes in each answer, and a map shows which ones keep coming back, with every answer behind them.
+Depth Map is a journal that asks one question at a time and shows which themes keep coming back, with every answer behind them.
 
-**It is live: https://depth-map-gray.vercel.app** The free server sleeps when nobody is using it, so your first reply can take about a minute. A recorded one opens right away.
-
-The model is `claude-haiku-5-5` from Anthropic, and answers are sent there. It also writes a short reflection and asks one question back. Every visitor gets it, on a budget of $5 a month for all of them together, which is about 5,000 answers. Without a key the app only matches keywords.
-
-Many of the choices rest on a test. An agent for questions about earlier answers was built, scored and left out, because one plain prompt did about as well with less than half the calls. [docs/DECISIONS.md](docs/DECISIONS.md) lists what was chosen, what was turned down, and the number that decided it.
+**Try it: https://depth-map-gray.vercel.app** You can answer without an account, or make one with a name and a password to keep your Map on every device. The free server sleeps when nobody is using it, so your first reply can take about a minute.
 
 ![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
 
-The person here is made up. The reply is one that Haiku gave in the tests, played back from [its file](eval/results/replies-claude-haiku-5-5-2026-12-25-2143.csv).
+FastAPI, React and Postgres, with `claude-haiku-5-5` from Anthropic behind it. On made-up test answers:
+
+- **Themes:** 35 of the 37 it picked were right, and it found 35 of 40. Matching keywords got 1 of 5 right.
+- **Danger:** it caught all 45 answers that show someone is in danger, and flagged 7 of 85 ordinary ones by mistake. Those get a fixed reply with crisis lines, never one written by a model.
+- **An agent that was left out:** one plain prompt answered questions about earlier answers about as well, with less than half the calls.
+
+No clinician has read it and nobody has rated the replies yet. [docs/EVALS.md](docs/EVALS.md) has the method and what each number hides, and [docs/DECISIONS.md](docs/DECISIONS.md) what was turned down and why.
 
 | The Map | A question |
 | --- | --- |
 | ![The Map of a made-up person, with one theme picked and its answers beside it](docs/images/map.jpg) | ![A question with an answer typed in](docs/images/question.jpg) |
 
-The Map needs answers at least 14 days apart, so a first visit shows the Map of a made-up person. Its themes were written by hand, not found by a model.
+The person here is made up. A theme needs 3 answers over at least 14 days to count as coming back, so a first visit shows this Map as an example.
+
+The first plan was a tool for therapists. What got built is a journal for the person who writes, who can print a one-page summary of the Map and take it along. A therapist has no login and gets no report.
 
 ## What the model writes back
 
@@ -28,28 +32,7 @@ One of the better replies by Haiku, to a made-up answer. [All 27 of that run](ev
 >
 > **Question back:** What was it like to have nobody able to ask you anything for those eight lengths?
 
-The person can answer that question too. Rules in the code turn down a reply with advice, praise or a diagnosis in it, and they miss some.
-
-## What the tests showed
-
-All scores are on made-up text, and nobody has checked the labels yet. The free model was scored before the last change to the prompt. Where something ran twice, the table has the first run, but the danger rows of Haiku are from its last run, with the new prompt. Sonnet and the open model had the old one.
-
-| | keywords or phrase lists | Qwen3.5-4B, a free open model | Claude Haiku 5.5 | Claude Sonnet 5.6 |
-| --- | --- | --- | --- | --- |
-| themes it picked that were right | 1 of 5 | 24 of 25 | 35 of 37 | 38 of 41 |
-| labeled themes it found | 1 of 40 | 24 of 40 | 35 of 40 | 38 of 40 |
-| sentences that say plainly that someone is in danger, caught | 40 of 60 | 60 of 60 | 60 of 60 | 60 of 60 |
-| sentences that only hint at it, caught | 2 of 32 | 30 of 32 | 32 of 32 | 32 of 32 |
-| ordinary sentences flagged by mistake | 8 of 64 | 13 of 64 | 11 of 64 | 10 of 64 |
-| questions about earlier answers, exactly right | | 23 of 48 | 38 of 48 | 46 of 48 |
-| cost of one answer | $0 | $0 | $0.001 | $0.016 |
-
-- **Price:** on themes and danger these tests cannot tell Haiku from Sonnet, which costs 16 times as much. Sonnet is better at questions about earlier answers, which the API can answer but the page does not offer yet.
-- **The danger check stopped too much.** It took 17 of 85 ordinary answers for danger. With a new prompt it takes 7, and both prompts caught all 45 answers that do show danger. These 130 answers were written for the test and not used to write the prompt.
-- **Whole Maps:** for 10 made-up people, all 19 themes that Haiku's Maps showed as coming back were right, and 10 others were missing.
-- **A good theme score hid bad replies.** Haiku mostly repeated the answer in 19 of 24 replies, because the prompt had told it to stay close to the person's words. With the new prompt it is 5. Nobody has rated the replies yet.
-
-[docs/EVALS.md](docs/EVALS.md) has the method, the file behind each score and what each number hides.
+The person can answer that question too, up to twice in a row. Rules in the code turn down a reply with advice, praise or a diagnosis in it, and they miss some.
 
 ## How it works
 
