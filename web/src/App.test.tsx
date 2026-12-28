@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import bank from "../../src/depthmap/data/questions.v2.json";
 import { App, FIRST } from "./App";
-import { ENTRY, FLAGGED, MAP, QUESTION, fakeServer, reads, refuse } from "./fakeServer";
+import { ENTRY, FLAGGED, MAP, QUESTION, fakeServer, fillInBrowser, reads, refuse } from "./fakeServer";
 import { IN_DANGER } from "./Notice";
 import { saveSession } from "./session";
 
@@ -15,10 +15,7 @@ function guestWithAMap(answers = {}) {
   return server;
 }
 
-// jsdom does not lay out the page, so it has no scrollIntoView
-beforeEach(() => {
-  Element.prototype.scrollIntoView = vi.fn();
-});
+beforeEach(fillInBrowser);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -106,6 +103,29 @@ test("a made-up answer can be filled in, and is not sent by that", async () => {
   expect(document.activeElement).toBe(box);
   expect(screen.queryByRole("button", { name: "Fill in a made-up answer" })).toBeNull();
   expect(server.log().filter((line) => line.startsWith("POST"))).toEqual([]);
+});
+
+test("a question can be skipped before anything is typed, and does not come back", async () => {
+  const ids = ["avoid-02", "avoid-03"];
+  const server = fakeServer({
+    "GET /questions/next": () => {
+      const id = asked().length > 1 ? ids[asked().length - 2] : QUESTION.id;
+      return Response.json({ id, text: `Question ${id}` });
+    },
+  });
+  const asked = () => server.fetch.mock.calls.map(([url]) => url).filter((url) => url.includes("/next"));
+  render(<App />);
+  await screen.findByLabelText("Question avoid-01");
+  fireEvent.click(button("Skip this question"));
+  const box = await screen.findByLabelText("Question avoid-02");
+  await waitFor(() => expect(button("Skip this question").disabled).toBe(false));
+  fireEvent.click(button("Skip this question"));
+  await screen.findByLabelText("Question avoid-03");
+  expect(asked().at(-1)).toMatch(/next\?skip=avoid-01&skip=avoid-02$/);
+  expect(box.isConnected).toBe(false);
+
+  fireEvent.change(screen.getByRole("textbox", { name: /avoid-03/ }), { target: { value: "My" } });
+  expect(screen.queryByRole("button", { name: "Skip this question" })).toBeNull();
 });
 
 test("Ctrl+Enter sends once, and not from an empty box", async () => {

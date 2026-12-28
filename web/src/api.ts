@@ -12,6 +12,16 @@ export type Analysis = {
   follow_up_question: string;
 };
 
+// how GET /entries lists an answer. One the risk check flagged has no analysis
+export type StoredEntry = {
+  id: string;
+  created_at: string;
+  question_text: string;
+  response: string;
+  follow_up_to: string | null;
+  analysis: Analysis | null;
+};
+
 export type Entry = { id: string; created_at: string; provider: string; analysis: Analysis };
 
 // what an answer is to: a question from the bank, or the one the model asked back about an entry
@@ -193,10 +203,18 @@ export const deleteMe = () => call<void>("/me", "DELETE");
 
 export const getHealth = () => call<Readers>("/health");
 
-export const getNextQuestion = () => call<Question>("/questions/next");
+export const getNextQuestion = (skip: string[]) =>
+  call<Question>(`/questions/next?${new URLSearchParams(skip.map((id) => ["skip", id]))}`);
 
 export const postEntry = (to: AnswerTo, response: string) =>
   call<Entry | SafeResponse>("/entries", "POST", { ...to, response });
+
+// the most the server lists at once
+export const LISTED = 100;
+
+export const getEntries = () => call<StoredEntry[]>(`/entries?limit=${LISTED}`);
+
+export const deleteEntry = (id: string) => call<void>(`/entries/${id}`, "DELETE");
 
 export const postFeedback = (text: string) => call<unknown>("/feedback", "POST", { text });
 

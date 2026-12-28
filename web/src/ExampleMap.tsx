@@ -7,9 +7,11 @@ import sampleJson from "./sample.json";
 const sample = sampleJson as unknown as MapResponse;
 const DAYS_14 = 14 * 24 * 60 * 60 * 1000;
 
+type Props = { own: MapResponse | null; onSummary: (sample: MapResponse) => void };
+
 // a made-up person, with the visitor's own answers after theirs when own is given. What is done
 // to it stays in the page and is gone on reload
-export function ExampleMap({ own }: { own: MapResponse | null }) {
+export function ExampleMap({ own, onSummary }: Props) {
   const [done, setDone] = useState<MapAction[]>([]);
   const yours = new Set(own?.moments.map((moment) => moment.entry_id));
 
@@ -20,7 +22,14 @@ export function ExampleMap({ own }: { own: MapResponse | null }) {
   }
 
   return (
-    <Board map={done.reduce(applyAction, own ? withOwn(own) : sample)} yours={yours} onAction={act} />
+    <Board
+      map={done.reduce(applyAction, own ? withOwn(own) : sample)}
+      madeUp
+      yours={yours}
+      onAction={act}
+      // a page that says "made up" has none of the visitor's own answers on it
+      onSummary={() => onSummary(done.reduce(applyAction, sample))}
+    />
   );
 }
 

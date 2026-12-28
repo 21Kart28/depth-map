@@ -20,12 +20,14 @@ type Selection = { type: "theme" | "branch"; id: string };
 
 type Props = {
   map: MapResponse;
+  madeUp?: boolean;
   // on the example, the entries that are the visitor's own
   yours?: Set<string>;
   onAction: (action: MapAction) => void;
+  onSummary: () => void;
 };
 
-export function Board({ map, yours = NOBODY, onAction }: Props) {
+export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary }: Props) {
   const [lens, setLens] = useState<(typeof LENSES)[number]>(LENSES[0]);
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -167,22 +169,27 @@ export function Board({ map, yours = NOBODY, onAction }: Props) {
             </button>
           ))}
         </div>
-        {lens === "Map" && (
-          <div>
-            {!asList && rows.some((row) => row.foldable) && (
-              <button
-                type="button"
-                className="text"
-                onClick={() => setOpened(new Set(open.size ? [] : branches.map((item) => item.id)))}
-              >
-                {open.size ? "Fold" : "Open all"}
-              </button>
-            )}
+        <div>
+          {lens === "Map" && !asList && rows.some((row) => row.foldable) && (
+            <button
+              type="button"
+              className="text"
+              onClick={() => setOpened(new Set(open.size ? [] : branches.map((item) => item.id)))}
+            >
+              {open.size ? "Fold" : "Open all"}
+            </button>
+          )}
+          {lens === "Map" && (
             <button type="button" className="text" onClick={() => setAsList(!asList)}>
               {asList ? "Show as a map" : "Show as a list"}
             </button>
-          </div>
-        )}
+          )}
+          {map.themes.some((theme) => theme.recurring_since) && (
+            <button type="button" className="text" id="summary-link" onClick={onSummary}>
+              One-page summary
+            </button>
+          )}
+        </div>
       </div>
 
       {map.moments.length > 1 && (
@@ -291,6 +298,7 @@ export function Board({ map, yours = NOBODY, onAction }: Props) {
               {theme && (
                 <ThemePanel
                   map={map}
+                  madeUp={madeUp}
                   theme={theme}
                   shown={shown}
                   yours={yours}

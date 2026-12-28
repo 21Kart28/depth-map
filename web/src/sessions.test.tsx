@@ -1,16 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
-import { ENTRY, FLAGGED, QUESTION, fakeServer, reads, refuse } from "./fakeServer";
+import { ENTRY, FLAGGED, QUESTION, fakeServer, fillInBrowser, reads, refuse } from "./fakeServer";
 import { IN_DANGER } from "./Notice";
 import { savedSession } from "./session";
 
 const TEXT = "I put off the landlord call again.";
 const PASSWORD = "correct horse battery";
 
-beforeEach(() => {
-  Element.prototype.scrollIntoView = vi.fn();
-});
+beforeEach(fillInBrowser);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -26,15 +24,23 @@ async function send(text = TEXT) {
   press("Send");
 }
 
-// the forms are read as a browser would fill them in: straight into the fields
-async function fill(section: string, name: string, password: string) {
-  const form = within(await screen.findByRole("region", { name: section }));
-  const fields = [form.getAllByLabelText("Name"), form.getAllByLabelText("Password")];
-  return (index: number) => {
-    fireEvent.change(fields[0][index], { target: { value: name } });
-    fireEvent.change(fields[1][index], { target: { value: password } });
-    fireEvent.submit(fields[0][index].closest("form")!);
-  };
+// the form is read as a browser would fill it in: straight into the fields
+async function fill(name: string, password: string) {
+  const field = await screen.findByLabelText("Name");
+  fireEvent.change(field, { target: { value: name } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
+  fireEvent.submit(field.closest("form")!);
+}
+
+async function openDialog() {
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Sign in" });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  return within(screen.getByRole("dialog"));
+}
+
+async function openPanel() {
+  fireEvent.click(await screen.findByRole("button", { name: "Signed in as kart" }));
 }
 
 const crisisLines = () => {
@@ -113,7 +119,7 @@ test("an account that is signed out signs in again and keeps what was typed", as
   expect((await box()).value).toBe(TEXT);
   expect(server.log()).not.toContain("POST /guests");
 
-  (await fill("Sign in again", "kart", PASSWORD))(0);
+  await fill("kart", PASSWORD);
   await waitFor(() => expect(screen.queryByText("Your sign-in has ended")).toBeNull());
   expect(crisisLines()).toBeTruthy();
   expect((await box()).value).toBe(TEXT);
@@ -167,7 +173,7 @@ async function askedBack(username: string | null) {
 test("a follow-up waits in its box until the same account is signed in again", async () => {
   const server = await askedBack("kart");
   expect((await screen.findByRole("alert")).textContent).toMatch(/signed out.*still in the box/);
-  (await fill("Sign in again", "kart", PASSWORD))(0);
+  await fill("kart", PASSWORD);
   await waitFor(() => expect(screen.queryByText("Your sign-in has ended")).toBeNull());
   expect(server.box.value).toBe("I turned the phone over.");
   await waitFor(() => press("Send"));
@@ -181,7 +187,7 @@ test("a follow-up waits in its box until the same account is signed in again", a
 test("another account does not get to see or answer the question asked back", async () => {
   const server = await askedBack("kart");
   await screen.findByText("Your sign-in has ended");
-  (await fill("Sign in again", "other", PASSWORD))(0);
+  await fill("other", PASSWORD);
   expect((await box()).value).toBe("");
   expect(screen.queryByText(ENTRY.analysis.reflection)).toBeNull();
   expect(server.log()).not.toContain("POST /entries token-1");
@@ -264,27 +270,103 @@ test("a guest makes an account and keeps the answers and the Map", async () => {
   const server = fakeServer();
   server.remember({ token: "guest", username: null });
   render(<App />);
-  expect(await screen.findByText(/moves into it: 1 answer/)).toBeTruthy();
-  (await fill("Account", "kart", PASSWORD))(0);
+  await openDialog();
+  press("Make an account");
+  expect(screen.getByText(/moves into it: 1 answer/)).toBeTruthy();
+  await fill("kart", PASSWORD);
 
   expect(await screen.findByText("kart")).toBeTruthy();
   expect(server.log()).toContain("POST /accounts guest");
   expect(server.body("POST /accounts")).toEqual({ username: "kart", password: PASSWORD });
   expect(savedSession()).toEqual({ token: "token-1", username: "kart" });
   expect(screen.getByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
-  expect(document.activeElement?.textContent).toBe("Account");
+  expect(document.activeElement?.textContent).toBe("kart");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("the forms work with password managers, and say there is no reset", async () => {
   fakeServer();
   render(<App />);
-  const account = within(await screen.findByRole("region", { name: "Account" }));
-  const attribute = (label: string) =>
-    account.getAllByLabelText(label).map((field) => field.getAttribute("autocomplete"));
-  expect(attribute("Name")).toEqual(["username", "username"]);
-  expect(attribute("Password")).toEqual(["new-password", "current-password"]);
-  expect(account.getByText(/never asks for your email, so there is no password reset/)).toBeTruthy();
-  expect(account.getByLabelText("Invite code").closest("details")!.open).toBe(false);
+  const dialog = await openDialog();
+  const attribute = (label: string) => dialog.getByLabelText(label).getAttribute("autocomplete");
+  expect([attribute("Name"), attribute("Password")]).toEqual(["username", "current-password"]);
+  press("Make an account");
+  expect([attribute("Name"), attribute("Password")]).toEqual(["username", "new-password"]);
+  expect(dialog.getByText(/never asks for your email, so there is no password reset/)).toBeTruthy();
+});
+
+test("the password can be shown, and is hidden again in the other form", async () => {
+  fakeServer();
+  render(<App />);
+  await openDialog();
+  press("Show password");
+  expect(screen.getByLabelText("Password").getAttribute("type")).toBe("text");
+  expect(screen.queryByRole("alert")).toBeNull();
+  press("Make an account");
+  expect(screen.getByLabelText("Password").getAttribute("type")).toBe("password");
+});
+
+test("the button in the header has the name at once, and its panel leads to the rest", async () => {
+  fakeServer().remember({ token: "t", username: "kart" });
+  render(<App />);
+  const button = screen.getByRole("button", { name: "Signed in as kart" });
+  await screen.findByText(/^1 answer stored/);
+  fireEvent.click(button);
+  press("Your data");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Your data" }));
+  expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+
+  fireEvent.click(button);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Sign out" }), { key: "Escape" });
+  expect(document.activeElement).toBe(button);
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("nobody can sign in or out while an answer is on its way", async () => {
+  fakeServer({ "POST /entries": () => new Promise(() => {}) });
+  render(<App />);
+  await send();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Sign in" }).disabled).toBe(true);
+});
+
+test("signing out asks before it drops what is in the box", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const server = fakeServer();
+  server.remember({ token: "t", username: "kart" });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  fireEvent.change(await box(), { target: { value: TEXT } });
+  await openPanel();
+  press("Sign out");
+  expect(confirm).toHaveBeenCalledOnce();
+  expect((await box()).value).toBe(TEXT);
+  expect(server.log()).not.toContain("DELETE /sessions t");
+});
+
+test("the demo line is for people without an account, who are offered one after their first answer", async () => {
+  fakeServer();
+  render(<App />);
+  expect(screen.getByText(/This is a demo/)).toBeTruthy();
+  await send();
+  await screen.findByText(ENTRY.analysis.reflection);
+  const offer = screen.getByRole<HTMLButtonElement>("button", { name: "Make an account" });
+  await waitFor(() => expect(offer.disabled).toBe(false));
+  fireEvent.click(offer);
+  await fill("kart", PASSWORD);
+  await screen.findByText("kart");
+  expect(screen.queryByRole("button", { name: "Make an account" })).toBeNull();
+  await waitFor(() => press("Next question"));
+  expect(await screen.findByText("1 answer since Dec 1.")).toBeTruthy();
+  expect(screen.queryByText(/This is a demo/)).toBeNull();
+});
+
+test("the offer of an account does not come back with the second answer", async () => {
+  fakeServer().remember({ token: "guest", username: null });
+  render(<App />);
+  await screen.findByText(/^1 answer stored/);
+  await send();
+  await screen.findByText(ENTRY.analysis.reflection);
+  expect(screen.queryByRole("button", { name: "Make an account" })).toBeNull();
 });
 
 async function sendCode(code: string) {
@@ -299,7 +381,7 @@ test("an invite code works without an account, and the page then says who reads 
   expect(await screen.findByText(/Your answer is sent to Anthropic/)).toBeTruthy();
   expect(screen.getByText("An AI model writes the replies to your answers.")).toBeTruthy();
   expect(screen.queryByLabelText("Invite code")).toBeNull();
-  expect(document.activeElement?.textContent).toBe("Account");
+  expect(document.activeElement?.textContent).toBe("Replies from an AI model");
   expect(server.log()).toContain("POST /me/invite token-1");
   expect(server.body("POST /me/invite")).toEqual({ invite_code: "abc" });
 });
@@ -308,7 +390,7 @@ test("where everyone gets the AI model, nobody is asked for a code", async () =>
   fakeServer({ "GET /health": () => Response.json({ provider: "anthropic" }) });
   render(<App />);
   expect(await screen.findByText(/Your answer is sent to Anthropic/)).toBeTruthy();
-  expect(await screen.findByText("Make an account")).toBeTruthy();
+  expect(await screen.findByText(/^Nothing is stored about you/)).toBeTruthy();
   expect(screen.queryByLabelText("Invite code")).toBeNull();
 });
 
@@ -378,16 +460,20 @@ test.each([
 ])("a refused account says why: %s %s", async (status, error, message) => {
   fakeServer({ "POST /accounts": () => refuse(status, error) });
   render(<App />);
-  (await fill("Account", "kart", PASSWORD))(0);
+  await openDialog();
+  press("Make an account");
+  await fill("kart", PASSWORD);
   expect((await screen.findByRole("alert")).textContent).toMatch(message);
 });
 
 test("signing in shows that account's Map, and signing out clears the page", async () => {
   const server = fakeServer();
   render(<App />);
-  (await fill("Account", "kart", PASSWORD))(1);
+  await openDialog();
+  await fill("kart", PASSWORD);
   expect(await screen.findByRole("button", { name: /^Putting off a task, 1 answer/ })).toBeTruthy();
 
+  await openPanel();
   press("Sign out");
   await firstVisit();
   expect(server.log()).toContain("DELETE /sessions token-1");
@@ -400,7 +486,7 @@ test("signing out works when the server cannot be told", async () => {
     username: "kart",
   });
   render(<App />);
-  await screen.findByText("kart");
+  await openPanel();
   press("Sign out");
   await firstVisit();
   expect(savedSession()).toBeNull();
@@ -409,7 +495,8 @@ test("signing out works when the server cannot be told", async () => {
 test("a guest is told that signing in leaves their answers behind", async () => {
   fakeServer().remember({ token: "guest", username: null });
   render(<App />);
-  expect(await screen.findByText(/does not move into that account \(1 answer\)/)).toBeTruthy();
+  const dialog = await openDialog();
+  expect(dialog.getByText(/does not move into that account \(1 answer\)/)).toBeTruthy();
 });
 
 test("deleting asks once in the page, and keeping it changes nothing", async () => {
@@ -471,9 +558,10 @@ test("a delete that fails says so and keeps the page", async () => {
 test("a wrong password puts the focus back in its field", async () => {
   fakeServer({ "POST /sessions": () => refuse(401, "wrong_username_or_password") });
   render(<App />);
-  (await fill("Account", "kart", PASSWORD))(1);
+  await openDialog();
+  await fill("kart", PASSWORD);
   await screen.findByText("No account has that name and password.");
-  expect(document.activeElement).toBe(screen.getAllByLabelText("Password")[1]);
+  expect(document.activeElement).toBe(screen.getByLabelText("Password"));
 });
 
 test("a token refused late does not take the new guest's token with it", async () => {

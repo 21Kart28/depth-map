@@ -9,24 +9,27 @@ export function PeopleLens({ moments, yours }: Props) {
     return <p>Nothing here yet. Answers about a moment with another person land here.</p>;
   }
   return (
-    <ol className="episodes">
-      <li className="heads" aria-hidden="true">
-        <span>What you wanted</span>
-        <span>What they did</span>
-        <span>What you did next</span>
-      </li>
-      {episodes.map(({ entry_id, created_at, relational_episode: episode }) => (
-        <li key={entry_id}>
-          <time dateTime={created_at}>
-            {day(created_at)}
-            {yours.has(entry_id) && ", your answer"}
-          </time>
-          <p data-head="What you wanted">{episode!.wish}</p>
-          <p data-head="What they did">{episode!.response_of_other}</p>
-          <p data-head="What you did next">{episode!.response_of_self}</p>
+    <>
+      <p className="hint">Software worded these from your answers and can get them wrong.</p>
+      <ol className="episodes">
+        <li className="heads" aria-hidden="true">
+          <span>What you wanted</span>
+          <span>What they did</span>
+          <span>What you did next</span>
         </li>
-      ))}
-    </ol>
+        {episodes.map(({ entry_id, created_at, relational_episode: episode }) => (
+          <li key={entry_id}>
+            <time dateTime={created_at}>
+              {day(created_at)}
+              {yours.has(entry_id) && ", your answer"}
+            </time>
+            <p data-head="What you wanted">{episode!.wish}</p>
+            <p data-head="What they did">{episode!.response_of_other}</p>
+            <p data-head="What you did next">{episode!.response_of_self}</p>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 

@@ -57,7 +57,7 @@ export function YourData({ me, onDeleted, onLost }: Props) {
 
   return (
     <section aria-label="Your data">
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 id="your-data" ref={heading} tabIndex={-1}>
         Your data
       </h2>
       {me ? (

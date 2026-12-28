@@ -41,7 +41,30 @@ export const MAP = {
   moments: [{ entry_id: "e1", created_at: "2026-12-01T09:00:00Z", text: "I put off the call." }],
   links: [],
 };
+// one answer as GET /entries lists it
+export const listed = (number: number, rest: object = {}) => ({
+  id: `e${number}`,
+  created_at: "2026-12-01T09:00:00Z",
+  question_text: QUESTION.text,
+  response: `Answer number ${number}.`,
+  follow_up_to: null,
+  analysis: ENTRY.analysis,
+  ...rest,
+});
 const NO_MAP = { themes: [], emerging: [], branches: [], moments: [], links: [] };
+
+// jsdom does not lay out the page, so it has no scrollIntoView and no modal dialogs
+export function fillInBrowser() {
+  Element.prototype.scrollIntoView = vi.fn();
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+    this.querySelector("input")?.focus();
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+}
 
 export const refuse = (status: number, error: string, rest: object = {}) =>
   Response.json({ error, detail: "", ...rest }, { status });
@@ -89,6 +112,10 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     if (route === "GET /me" || route === "POST /me/invite") {
       return Response.json({ provider: "fake", ...person });
     }
+    if (route === "GET /entries") {
+      return Response.json(Array.from({ length: person.answers }, (_, n) => listed(person.answers - n)));
+    }
+    if (route.startsWith("DELETE /entries/")) person.answers--;
     if (route === "GET /me/export") return Response.json({ username: person.username, entries: [] });
     if (route === "GET /map") return Response.json(person.answers ? MAP : NO_MAP);
     if (route === "DELETE /me/answers") person.answers = 0;

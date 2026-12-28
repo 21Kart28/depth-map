@@ -1,13 +1,13 @@
-import { type FormEvent, useId, useRef, useState } from "react";
-import { type Credentials, type Me, newAccount, sendInviteCode, signIn, signOut } from "./api";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type Credentials, type Me, newAccount, sendInviteCode, signIn } from "./api";
 import { answers } from "./kinds";
-import { saveSession } from "./session";
 
 type FormProps = { isNew?: boolean; name?: string; onDone: () => void };
 
 export function AccountForm({ isNew = false, name, onDone }: FormProps) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState(false);
   const id = useId();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -47,12 +47,15 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
       <input
         id={`${id}-password`}
         name="password"
-        type="password"
+        type={visible ? "text" : "password"}
         autoComplete={isNew ? "new-password" : "current-password"}
         minLength={isNew ? 15 : undefined}
         maxLength={200}
         required
       />
+      <button type="button" className="text" onClick={() => setVisible(!visible)}>
+        {visible ? "Hide password" : "Show password"}
+      </button>
       {isNew && (
         <p className="hint">
           At least 15 characters, for example a few words in a row. Keep it somewhere safe: this
@@ -105,69 +108,80 @@ function InviteForm({ onTried }: { onTried: (joined: boolean) => void }) {
   );
 }
 
+type DialogProps = {
+  isNew: boolean;
+  me: Me | null | undefined;
+  name?: string;
+  onSwap: () => void;
+  onDone: () => void;
+  onClose: () => void;
+};
+
+export function AccountDialog({ isNew, me, name, onSwap, onDone, onClose }: DialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const written = me && !me.username ? me.answers : 0;
+
+  useEffect(() => dialog.current!.showModal(), []);
+
+  return (
+    <dialog ref={dialog} aria-labelledby={id} onClose={onClose}>
+      <h2 id={id}>{isNew ? "Make an account" : "Sign in"}</h2>
+      {isNew ? (
+        <p>
+          With an account you can open your Map in another browser too.
+          {written > 0 && ` What you have written here moves into it: ${answers(written)}.`}
+        </p>
+      ) : (
+        written > 0 && (
+          <p>
+            What you have written here does not move into that account ({answers(written)}). After
+            you sign in nobody can get back to it, so delete it first if you do not want it to stay
+            stored.
+          </p>
+        )
+      )}
+      <AccountForm key={String(isNew)} isNew={isNew} name={name} onDone={onDone} />
+      <div className="choices">
+        <button type="button" className="text" onClick={onSwap}>
+          {isNew ? "I have an account" : "Make an account"}
+        </button>
+        {/* last, so that the focus starts in the first field */}
+        <button type="button" className="text" onClick={() => dialog.current!.close()}>
+          Close
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 // offline: the keyword program answers this person, so an invite code would change something
-type Props = { me: Me | null; offline: boolean; onCodeTried: () => void; onMade: () => void; onSignedIn: () => void; onSignedOut: () => void };
+type InviteProps = { me: Me | null; offline: boolean; onTried: () => void };
 
-export function Account({ me, offline, onCodeTried, onMade, onSignedIn, onSignedOut }: Props) {
+export function InviteCode({ me, offline, onTried }: InviteProps) {
+  const [joined, setJoined] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const onModel = me !== null && me.provider !== "fake";
+  const onModel = joined && me !== null && me.provider !== "fake";
+  if (!offline && !onModel) return null;
 
-  // the form or button that was used is gone afterwards, so the focus moves to the heading
-  function done(tell: () => void) {
-    tell();
-    heading.current?.focus();
-  }
-
-  async function leave() {
-    // signed out here even when the server cannot be told
-    await signOut().catch(() => {});
-    saveSession(null);
-    done(onSignedOut);
+  function tried(worked: boolean) {
+    setJoined(worked);
+    onTried();
+    // the form is gone after a code that worked
+    if (worked) heading.current?.focus();
   }
 
   return (
-    <section aria-label="Account">
+    <section aria-label="Replies from an AI model">
       <h2 ref={heading} tabIndex={-1}>
-        Account
+        Replies from an AI model
       </h2>
-      {me?.username ? (
-        <>
-          <p>
-            Signed in as <strong>{me.username}</strong>.
-          </p>
-          <div className="choices">
-            <button type="button" className="outlined" onClick={leave}>
-              Sign out
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p>You do not need one. With an account you can open your Map in another browser too.</p>
-          <details>
-            <summary>Make an account</summary>
-            {me && me.answers > 0 && <p>What you have written here moves into it: {answers(me.answers)}.</p>}
-            <AccountForm isNew onDone={() => done(onMade)} />
-          </details>
-          <details>
-            <summary>Sign in</summary>
-            {me && me.answers > 0 && (
-              <p>
-                What you have written here does not move into that account ({answers(me.answers)}).
-                After you sign in nobody can get back to it, so delete it first if you do not want
-                it to stay stored.
-              </p>
-            )}
-            <AccountForm onDone={() => done(onSignedIn)} />
-          </details>
-        </>
-      )}
       {/* always on the page, or a screen reader would not read out what appears in it */}
       <p role="status">{onModel && "An AI model writes the replies to your answers."}</p>
       {offline && (
         <details>
           <summary>I have an invite code</summary>
-          <InviteForm onTried={(joined) => (joined ? done(onCodeTried) : onCodeTried())} />
+          <InviteForm onTried={tried} />
         </details>
       )}
     </section>

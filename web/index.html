@@ -27,14 +27,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Depth Map</title>
-    <script>
-      // runs before the page is drawn, so a dark page never flashes white first
-      const theme =
-        localStorage.getItem("depthmap-theme") ??
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      document.documentElement.dataset.theme = theme;
-      if (theme === "dark") document.querySelector('meta[name="theme-color"]').content = "#212523";
-    </script>
+    <!-- runs before the page is drawn, so a dark page never flashes white first -->
+    <script src="/theme.js"></script>
   </head>
   <body>
     <!-- what shows until the script has loaded; React replaces it -->

@@ -46,6 +46,7 @@ main {
 header,
 .map,
 .ask,
+.your-answers,
 footer {
   padding: 2.5rem
     max(1.25rem, calc((100% - 84rem) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
@@ -972,6 +973,8 @@ header {
   }
 
   .recorded > .text,
+  .account-form .text,
+  .your-answers .text,
   .saved .text,
   .map-intro .text,
   footer > a {
@@ -1052,25 +1055,296 @@ summary:hover {
   padding-block: 1.25rem 1.5rem;
 }
 
-header div {
+header > div {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 1.25rem;
+  align-items: center;
+  gap: 1.25rem;
 }
 
 header button {
   flex: none;
 }
 
-header p {
+header h1 {
+  white-space: nowrap;
+}
+
+.account {
+  position: relative;
+  outline: none;
+}
+
+.account > button {
+  display: block;
+  max-width: min(14rem, 32vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-panel {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  z-index: 4;
+  display: grid;
+  min-width: 11rem;
+  padding: 0.375rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  background: var(--field);
+}
+
+.account-panel button {
+  border-color: transparent;
+  text-align: left;
+  font-weight: 350;
+  background: none;
+}
+
+.account-panel button:hover {
+  border-color: transparent;
+  background: var(--tint);
+}
+
+dialog {
+  box-sizing: border-box;
+  width: min(28rem, 100vw - 2rem);
+  padding: 1.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.75rem;
+  color: var(--ink);
+  background: var(--ground);
+}
+
+dialog::backdrop {
+  background: rgb(33 37 35 / 0.35);
+}
+
+dialog h2 {
+  font-size: 1.375rem;
+  font-weight: 400;
+}
+
+dialog h2 + p {
+  margin-top: 0.5rem;
+}
+
+dialog .choices {
+  justify-content: space-between;
+}
+
+/* keeps its height until the server has said how many answers there are */
+.lead {
+  max-width: 44rem;
+  min-height: 1.7rem;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+}
+
+/* the answers so far */
+
+.your-answers {
+  border-top: 1px solid var(--line);
+}
+
+.your-answers > h2 {
+  scroll-margin-top: 1rem;
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.your-answers > h2:focus {
+  outline: none;
+}
+
+.your-answers > [role="status"] {
+  min-height: 1.6rem;
+  color: var(--muted);
+}
+
+.your-answers > details {
+  border-bottom: 1px solid var(--line);
+}
+
+.your-answers > details > summary {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 44rem) 1fr;
+  align-items: baseline;
+  gap: 0 1.25rem;
+  width: auto;
+  padding-block: 0.75rem;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* a grid has no triangle of its own */
+.your-answers > details > summary::after {
+  content: "";
+  justify-self: end;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-right: 0.5rem;
+  border: solid var(--edge);
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+
+.your-answers > details[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.your-answers > details > summary:hover {
+  text-decoration: none;
+  background: var(--tint);
+}
+
+.your-answers > details > summary span span {
+  display: block;
+}
+
+.your-answers > details > div {
+  max-width: 44rem;
+  padding: 0 0 1.25rem 9.75rem;
+}
+
+.your-answers blockquote {
+  margin: 0 0 1.25rem;
+}
+
+.your-answers .hint {
+  margin-bottom: 1rem;
+}
+
+.your-answers > button,
+.your-answers > .hint {
+  margin-top: 1.25rem;
+}
+
+.note {
   font-size: 0.9375rem;
   color: var(--muted);
 }
 
-.lead {
-  margin-bottom: 0.75rem;
-  color: var(--muted);
+/* the page to print */
+
+.summary {
+  box-sizing: border-box;
+  max-width: 50rem;
+  margin-inline: auto;
+  padding: 1.25rem 1.25rem 3rem;
+}
+
+.summary h1 {
+  margin-top: 1.5rem;
+  scroll-margin-top: 1rem;
+  font-size: 1.75rem;
+  font-weight: 400;
+}
+
+.summary h1:focus {
+  outline: none;
+}
+
+.summary .on-screen p {
+  margin-top: 0.75rem;
+}
+
+.summary section {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.summary .row {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.summary input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.25rem 0 0;
+  accent-color: var(--sage-edge);
+}
+
+.summary blockquote {
+  margin-top: 0;
+}
+
+.summary section > div + div {
+  margin-top: 0.625rem;
+}
+
+.left-out .row > div {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.summary > h2 {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.blank {
+  height: 9rem;
+  margin-block: 0.5rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+}
+
+@media print {
+  @page {
+    margin: 0.5in 0.6in;
+  }
+
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    font-size: 9pt;
+  }
+
+  body {
+    line-height: 1.4;
+    background: none;
+  }
+
+  .on-screen,
+  .left-out,
+  .summary input {
+    display: none;
+  }
+
+  .summary {
+    max-width: none;
+    padding: 0;
+  }
+
+  .summary h1 {
+    margin-top: 0;
+  }
+
+  .summary section {
+    margin-top: 0.75rem;
+    padding-top: 0.625rem;
+    break-inside: avoid;
+  }
+
+  .summary section > div + div {
+    margin-top: 0.375rem;
+  }
+
+  .summary .row {
+    display: block;
+  }
+
+  .blank {
+    height: 7rem;
+    break-inside: avoid;
+  }
 }
 
 .ask:focus,
@@ -1081,6 +1355,7 @@ header p {
 
 .ask label {
   display: block;
+  max-width: 44rem;
   margin-top: 0.375rem;
   font-size: 1.375rem;
   font-weight: 450;
@@ -1268,7 +1543,7 @@ footer [role="status"]:empty {
   margin-top: 0;
 }
 
-.account-form button {
+.account-form [type="submit"] {
   margin-top: 0.5rem;
 }
 
@@ -1289,7 +1564,7 @@ footer [role="status"]:empty {
 }
 
 .about ul {
-  margin: 0;
+  margin: 0.5rem 0 0;
   padding-left: 1.125rem;
   font-size: 0.9375rem;
   color: var(--muted);
@@ -1305,14 +1580,29 @@ footer [role="status"]:empty {
 
 @media (min-width: 56rem) {
   .ask {
-    grid-template-columns: minmax(0, 44rem) 18rem;
-    justify-content: space-between;
-    gap: 2rem 5rem;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: 2rem 4rem;
   }
 
   footer {
     grid-template-columns: 1fr 1fr;
     gap: 2.5rem 5rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .your-answers > details > summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  /* under the date and the arrow */
+  .your-answers > details > summary > span + span {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .your-answers > details > div {
+    padding-left: 0;
   }
 }
 
@@ -1326,8 +1616,8 @@ footer [role="status"]:empty {
     display: none;
   }
 
-  .ask button,
-  footer button {
+  .ask button:not(.text),
+  footer button:not(.text) {
     width: 100%;
   }
 

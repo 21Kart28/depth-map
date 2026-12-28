@@ -2,7 +2,7 @@ import type { Analysis } from "./api";
 import labels from "./labels.json";
 
 // the names the Map uses; scripts/make_sample_map.py writes them from the codebook
-const nameOf = (theme: string) => (labels as Record<string, string>)[theme] ?? theme;
+export const nameOf = (theme: string) => (labels as Record<string, string>)[theme] ?? theme;
 
 export function AnalysisView({ analysis }: { analysis: Analysis }) {
   return (

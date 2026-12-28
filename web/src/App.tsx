@@ -1,7 +1,8 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { About } from "./About";
-import { Account, AccountForm } from "./Account";
+import { AccountDialog, AccountForm, InviteCode } from "./Account";
+import { AccountButton } from "./AccountButton";
 import { applyAction } from "./actions";
 import { AnalysisView } from "./AnalysisView";
 import {
@@ -24,16 +25,20 @@ import {
   newGuest,
   postEntry,
   postMapAction,
+  signOut,
 } from "./api";
 import { FeedbackForm } from "./FeedbackForm";
+import { answers, day } from "./kinds";
 import { Linked } from "./Linked";
 import { MapView } from "./MapView";
 import { IN_DANGER, Notice } from "./Notice";
 import { CrisisLines, SafeReply } from "./SafeReply";
 import { Recorded } from "./Recorded";
 import { dropToken, saveSession, savedSession } from "./session";
+import { Summary } from "./Summary";
 import { ThemeButton } from "./ThemeButton";
 import { Waiting } from "./Waiting";
+import { YourAnswers } from "./YourAnswers";
 import { YourData } from "./YourData";
 
 const EMPTY_MAP: MapResponse = { themes: [], emerging: [], branches: [], moments: [], links: [] };
@@ -47,6 +52,7 @@ const MADE_UP =
 // the case where it goes to a company
 const NOT_KNOWN_YET: Readers = { provider: "anthropic", risk_check: "anthropic" };
 const LOSE_TEXT = "Go to the next question? What is in the box was not sent and will be lost.";
+const LOSE_SIGN_OUT = "Sign out? What is in the box was not sent and will be lost.";
 
 // the question the answer box is for. inARow counts the follow-ups up to this one
 type Asked = { text: string; framing?: string; to: AnswerTo; inARow: number };
@@ -67,8 +73,8 @@ function askedBack(reply: Entry | SafeResponse, inARow: number): Asked | null {
   return { text, to: { follow_up_to: reply.id }, inARow: inARow + 1 };
 }
 
-async function getBankQuestion(): Promise<Asked> {
-  const { id, ...next } = await getNextQuestion();
+async function getBankQuestion(skip: string[]): Promise<Asked> {
+  const { id, ...next } = await getNextQuestion(skip);
   return { ...next, to: { question_id: id }, inARow: 0 };
 }
 
@@ -83,7 +89,7 @@ export function App() {
   const [answer, setAnswer] = useState("");
   const [reply, setReply] = useState<Entry | SafeResponse | null>(null);
   // what the reply is about; a flagged answer is not shown again
-  const [answered, setAnswered] = useState<{ question: string; answer: string } | null>(null);
+  const [answered, setAnswered] = useState<{ question: string; answer: string; first: boolean } | null>(null);
   const [map, setMap] = useState<MapResponse | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +99,12 @@ export function App() {
   const [busy, setBusy] = useState<"answer" | "question" | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [deletes, setDeletes] = useState(0);
+  // goes up when the page starts over for someone else, or after a delete
+  const [people, setPeople] = useState(0);
+  // which form the dialog shows
+  const [dialog, setDialog] = useState<"new" | "sign in" | null>(null);
+  const [summary, setSummary] = useState<{ map: MapResponse; madeUp: boolean } | null>(null);
+  const accountButton = useRef<HTMLButtonElement>(null);
   const askSection = useRef<HTMLElement>(null);
   const safeReply = useRef<HTMLElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -106,6 +117,11 @@ export function App() {
   // goes up with each answer sent and each next question, so that what was asked for before it
   // changes nothing when it comes in late
   const turns = useRef(0);
+  // the ids of the questions this person passed over
+  const skipped = useRef<string[]>([]);
+  // the reply on the page now, for a delete that comes back after the page has moved on
+  const shown = useRef(reply);
+  shown.current = reply;
 
   async function run(what: "answer" | "question", step: () => Promise<void>) {
     turns.current++;
@@ -168,7 +184,7 @@ export function App() {
     setLoadFailed(false);
     getHealth().then(setForGuests, () => {});
     try {
-      const next = await getBankQuestion();
+      const next = await getBankQuestion([]);
       // someone who was here before gets another question than FIRST, unless they are already
       // typing an answer to it
       if (turn === turns.current && !box.current?.value.trim()) setQuestion(next);
@@ -189,16 +205,62 @@ export function App() {
       setAnswered(null);
       setQuestion(null);
       setAnswer("");
-      setQuestion(await getBankQuestion());
-      reload();
+      try {
+        const next = await getBankQuestion(skipped.current);
+        // the server had only passed over questions left, so they all count again
+        if ("question_id" in next.to && skipped.current.includes(next.to.question_id)) skipped.current = [];
+        setQuestion(next);
+      } finally {
+        reload();
+      }
     });
   }
 
   // nothing of the person before stays on the page, also when their Map is still on its way
   function startOver() {
     reads.current++;
+    skipped.current = [];
     setMap(EMPTY_MAP);
+    // the feedback box may have a text of theirs in it
+    setPeople((count) => count + 1);
     return nextQuestion();
+  }
+
+  // the form that was used is gone, so the focus goes to the button that now has the name on it
+  function entered(then: () => void) {
+    flushSync(() => setDialog(null));
+    then();
+    accountButton.current?.focus();
+  }
+
+  function leave() {
+    if (answer.trim() && !window.confirm(LOSE_SIGN_OUT)) return;
+    // signed out here even when the server is slow or cannot be told
+    signOut().catch(() => {});
+    saveSession(null);
+    setMe(null);
+    startOver();
+    accountButton.current?.focus();
+  }
+
+  function skip(id: string) {
+    skipped.current.push(id);
+    nextQuestion();
+    askSection.current?.focus();
+  }
+
+  function answersDeleted(ids: string[]) {
+    // the question at the end of a deleted reply can no longer be answered
+    const now = shown.current;
+    if (now && !isSafeResponse(now) && ids.includes(now.id)) nextQuestion();
+    else reload();
+    // the list goes with its last answer
+    if (ids.length === me?.answers) askSection.current?.focus();
+  }
+
+  function closeSummary() {
+    flushSync(() => setSummary(null));
+    document.getElementById("summary-link")?.focus();
   }
 
   function signedIn() {
@@ -272,7 +334,7 @@ export function App() {
     run("answer", async () => {
       const next = await sendAnswer(question.to);
       setReply(next);
-      setAnswered(isSafeResponse(next) ? null : { question: question.text, answer });
+      setAnswered(isSafeResponse(next) ? null : { question: question.text, answer, first: !me?.answers });
       setQuestion(askedBack(next, question.inARow));
       setAnswer("");
       // the lines from a first try that failed; the fixed reply has them too
@@ -281,8 +343,8 @@ export function App() {
     });
   }
 
-  function showMap() {
-    const heading = document.getElementById("map")!;
+  function goTo(id: string) {
+    const heading = document.getElementById(id)!;
     heading.focus({ preventScroll: true });
     // jumps without an animation, so there is no motion to reduce
     heading.scrollIntoView();
@@ -301,16 +363,21 @@ export function App() {
     setMapError(null);
     setMap((now) => now && applyAction(now, action));
     unsaved.current++;
-    const save = saves.current.then(() => postMapAction(action));
+    const token = savedSession()?.token;
+    const isStillHere = () => savedSession()?.token === token;
+    const save = saves.current.then(() => {
+      // or the change would go to the Map of whoever signed in meanwhile
+      if (isStillHere()) return postMapAction(action);
+    });
     saves.current = save.catch(() => {});
     try {
       await save;
-      savedMap.current = savedMap.current && applyAction(savedMap.current, action);
+      if (isStillHere()) savedMap.current = savedMap.current && applyAction(savedMap.current, action);
     } catch (failure) {
-      setMapError(`That change was not saved. ${(failure as Error).message}`);
+      if (isStillHere()) setMapError(`That change was not saved. ${(failure as Error).message}`);
     }
     if (--unsaved.current > 0) return;
-    setMap(savedMap.current);
+    if (isStillHere()) setMap(savedMap.current);
     refresh().catch(() => {});
   }
 
@@ -333,172 +400,246 @@ export function App() {
   const awake = forGuests !== undefined || me !== undefined;
   const waiting = busy ?? (loading && !awake ? "load" : null);
   const readers = me ?? forGuests ?? NOT_KNOWN_YET;
+  const session = savedSession();
+  const name = session?.token ? session.username : null;
+  // until the server has said who a guest is, the dialog could not say what happens to their answers
+  const noAccount = busy === "answer" || (me === undefined && session !== null && !session.username);
 
   return (
-    <main>
-      <header>
-        <div>
+    <>
+      <main hidden={summary !== null}>
+        <header>
           <h1>Depth Map</h1>
-          <p>A journal that asks one question at a time and maps the themes that keep coming back.</p>
-        </div>
-        <ThemeButton />
-      </header>
-      <section
-        aria-label="Question and reply"
-        className="ask"
-        ref={askSection}
-        tabIndex={-1}
-      >
-        <div>
-          {signedOut && (
-            <section aria-label="Sign in again" className="panel sign-in">
-              <h2>Your sign-in has ended</h2>
-              <p>It lasts 30 days. Sign in again to see your Map and to send answers.</p>
-              <AccountForm name={signedOut} onDone={signedIn} />
-              <button type="button" className="text" onClick={goOnAsGuest}>
-                Go on without the account
-              </button>
-            </section>
-          )}
-          {reply && isSafeResponse(reply) && <SafeReply reply={reply} ref={safeReply} />}
-          {reply && !isSafeResponse(reply) && (
-            <>
-              <AnalysisView analysis={reply.analysis} />
-              <p className="saved">
-                {reply.analysis.themes.length > 0
-                  ? "Your answer is saved, and its themes are on the Map below. A theme gets a solid line once it has come up in at least 3 answers over at least 14 days."
-                  : "Your answer is saved. No theme was found in it, so your Map stays as it was."}
-                {reply.provider === "fake" &&
-                  " The recorded reply below shows what an AI model wrote to another answer."}
-                {reply.analysis.themes.length > 0 && (
+          <div>
+            <AccountButton
+              name={name}
+              hasAnswers={(me?.answers ?? 0) > 0}
+              disabled={noAccount}
+              button={accountButton}
+              onSignIn={() => setDialog("sign in")}
+              onSignOut={leave}
+              onGo={goTo}
+            />
+            <ThemeButton />
+          </div>
+        </header>
+        <section
+          aria-label="Question and reply"
+          className="ask"
+          ref={askSection}
+          tabIndex={-1}
+        >
+          <div>
+            {signedOut && (
+              <section aria-label="Sign in again" className="panel sign-in">
+                <h2>Your sign-in has ended</h2>
+                <p>It lasts 30 days. Sign in again to see your Map and to send answers.</p>
+                <AccountForm name={signedOut} onDone={() => entered(signedIn)} />
+                <button type="button" className="text" onClick={goOnAsGuest}>
+                  Go on without the account
+                </button>
+              </section>
+            )}
+            {reply && isSafeResponse(reply) && <SafeReply reply={reply} ref={safeReply} />}
+            {reply && !isSafeResponse(reply) && (
+              <>
+                <AnalysisView analysis={reply.analysis} />
+                <p className="saved">
+                  {reply.analysis.themes.length > 0
+                    ? "Your answer is saved, and its themes are on the Map below. A theme gets a solid line once it has come up in at least 3 answers over at least 14 days."
+                    : "Your answer is saved. No theme was found in it, so your Map stays as it was."}
+                  {reply.provider === "fake" &&
+                    " The recorded reply below shows what an AI model wrote to another answer."}
+                  {reply.analysis.themes.length > 0 && (
+                    <>
+                      {" "}
+                      <button type="button" className="text" onClick={() => goTo("map")}>
+                        See them on the Map
+                      </button>
+                    </>
+                  )}
+                </p>
+                {answered?.first && !session?.username && (
+                  <p className="saved">
+                    <button
+                      type="button"
+                      className="text"
+                      disabled={noAccount}
+                      onClick={() => setDialog("new")}
+                    >
+                      Make an account
+                    </button>{" "}
+                    to keep your Map and open it in another browser.
+                  </p>
+                )}
+              </>
+            )}
+            {!reply && session?.username && <p className="lead">{me && map && soFar(me.answers, map)}</p>}
+            {!reply && !session?.username && (
+              <p className="lead">
+                {!session && (
                   <>
-                    {" "}
-                    <button type="button" className="text" onClick={showMap}>
-                      See them on the Map
+                    Answer one question at a time and see which themes keep coming back, as on the{" "}
+                    <button type="button" className="text" onClick={() => goTo("map")}>
+                      example Map
                     </button>
+                    .{" "}
                   </>
                 )}
+                This is a demo, so make the moment up.
               </p>
-            </>
-          )}
-          {!reply && <p className="lead">This is a demo, so make the moment up.</p>}
-          {question && (
-            <form onSubmit={submit}>
-              {question.framing && <p>{question.framing}</p>}
-              <h2>
-                <label htmlFor="answer">{question.text}</label>
-              </h2>
-              <textarea
-                id="answer"
-                ref={box}
-                rows={4}
-                maxLength={MAX_LETTERS}
-                value={answer}
-                // what is typed while an answer is on its way would go with it when the reply comes
-                readOnly={busy === "answer"}
-                onChange={(event) => setAnswer(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                    event.currentTarget.form!.requestSubmit();
-                  }
-                }}
-              />
-              {answer.length >= MAX_LETTERS && (
-                <p role="status" className="hint">
-                  The box holds 5,000 characters. Anything after that was left out.
-                </p>
-              )}
-              <div className="choices">
-                <button type="submit" disabled={busy !== null || !answer.trim()}>
-                  {busy === "answer" ? "Sending..." : "Send"}
-                </button>
-                {!reply && question.text === FIRST.text && !answer.trim() && (
-                  <button
-                    type="button"
-                    className="text"
-                    onClick={() => {
-                      setAnswer(MADE_UP);
-                      box.current?.focus();
-                    }}
-                  >
-                    Fill in a made-up answer
-                  </button>
+            )}
+            {question && (
+              <form onSubmit={submit}>
+                {question.framing && <p>{question.framing}</p>}
+                <h2>
+                  <label htmlFor="answer">{question.text}</label>
+                </h2>
+                <textarea
+                  id="answer"
+                  ref={box}
+                  rows={4}
+                  maxLength={MAX_LETTERS}
+                  value={answer}
+                  // what is typed while an answer is on its way would go with it when the reply comes
+                  readOnly={busy === "answer"}
+                  onChange={(event) => setAnswer(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                      event.currentTarget.form!.requestSubmit();
+                    }
+                  }}
+                />
+                {answer.length >= MAX_LETTERS && (
+                  <p role="status" className="hint">
+                    The box holds 5,000 characters. Anything after that was left out.
+                  </p>
                 )}
-                {reply && nextButton}
+                <div className="choices">
+                  <button type="submit" disabled={busy !== null || !answer.trim()}>
+                    {busy === "answer" ? "Sending..." : "Send"}
+                  </button>
+                  {!reply && question.text === FIRST.text && !answer.trim() && (
+                    <button
+                      type="button"
+                      className="outlined"
+                      onClick={() => {
+                        setAnswer(MADE_UP);
+                        box.current?.focus();
+                      }}
+                    >
+                      Fill in a made-up answer
+                    </button>
+                  )}
+                  {!reply && !answer.trim() && "question_id" in question.to && (
+                    <button
+                      type="button"
+                      className="text"
+                      disabled={busy !== null}
+                      onClick={() => skip((question.to as { question_id: string }).question_id)}
+                    >
+                      Skip this question
+                    </button>
+                  )}
+                  {reply && nextButton}
+                </div>
+              </form>
+            )}
+            {reply && !question && nextButton}
+            {/* always on the page: it keeps its height, and a screen reader reads what appears in it */}
+            <div role="status" className="waiting">
+              {waiting && <Waiting key={waiting} what={waiting} awake={awake} />}
+            </div>
+            {(error || help) && (
+              // one block, so a screen reader says all of it and a small phone scrolls to all of it
+              <div ref={failed} role="alert">
+                {error && <p className="error">{error}</p>}
+                {help ? (
+                  <section aria-label="Help right now" className="panel">
+                    <CrisisLines help={help} />
+                  </section>
+                ) : (
+                  <p>
+                    <Linked text={IN_DANGER} />
+                  </p>
+                )}
               </div>
-            </form>
-          )}
-          {reply && !question && nextButton}
-          {/* always on the page: it keeps its height, and a screen reader reads what appears in it */}
-          <div role="status" className="waiting">
-            {waiting && <Waiting key={waiting} what={waiting} awake={awake} />}
+            )}
+            {error && (loadFailed || (!question && !reply)) && (
+              <button
+                type="button"
+                className="outlined"
+                onClick={() => {
+                  (loadFailed ? load : nextQuestion)();
+                  askSection.current?.focus({ preventScroll: true });
+                }}
+              >
+                Try again
+              </button>
+            )}
+            <Recorded />
           </div>
-          {(error || help) && (
-            // one block, so a screen reader says all of it and a small phone scrolls to all of it
-            <div ref={failed} role="alert">
-              {error && <p className="error">{error}</p>}
-              {help ? (
-                <section aria-label="Help right now" className="panel">
-                  <CrisisLines help={help} />
-                </section>
-              ) : (
-                <p>
-                  <Linked text={IN_DANGER} />
-                </p>
-              )}
+          <Notice readers={readers} helpShown={help !== null} />
+          {/* last, so that on a phone the notice with the crisis lines stays right under the box */}
+          {answered && (
+            <div className="answered">
+              <h2>{answered.question}</h2>
+              <blockquote>{answered.answer}</blockquote>
             </div>
           )}
-          {error && (loadFailed || (!question && !reply)) && (
-            <button
-              type="button"
-              className="outlined"
-              onClick={() => {
-                (loadFailed ? load : nextQuestion)();
-                askSection.current?.focus({ preventScroll: true });
-              }}
-            >
-              Try again
-            </button>
+        </section>
+        <MapView
+          map={map}
+          error={mapError}
+          onAction={act}
+          onSummary={(of, madeUp) => setSummary({ map: of, madeUp })}
+        />
+        {me && me.answers > 0 && !signedOut && (
+          <YourAnswers
+            // another person gets a list of their own
+            key={session?.token}
+            count={me.answers}
+            disabled={busy !== null}
+            onDeleted={answersDeleted}
+            onLost={reload}
+          />
+        )}
+        <footer>
+          {me !== undefined && !signedOut && (
+            // an answer on its way would be stored again under a new guest after a delete
+            <fieldset disabled={busy !== null} className="plain">
+              <YourData
+                me={me}
+                onDeleted={startOver}
+                onLost={reload}
+              />
+              <InviteCode me={me} offline={(me ?? forGuests)?.provider === "fake"} onTried={reload} />
+            </fieldset>
           )}
-          <Recorded />
-        </div>
-        <Notice readers={readers} helpShown={help !== null} />
-        {/* last, so that on a phone the notice with the crisis lines stays right under the box */}
-        {answered && (
-          <div className="answered">
-            <h2>{answered.question}</h2>
-            <blockquote>{answered.answer}</blockquote>
-          </div>
+          <FeedbackForm key={people} />
+          <About readers={readers} />
+          <a href="https://github.com/21Kart28/depth-map">Code on GitHub</a>
+        </footer>
+        {dialog && (
+          <AccountDialog
+            isNew={dialog === "new"}
+            me={me}
+            name={signedOut ?? undefined}
+            onSwap={() => setDialog(dialog === "new" ? "sign in" : "new")}
+            onDone={() => entered(dialog === "new" ? reload : signedIn)}
+            onClose={() => setDialog(null)}
+          />
         )}
-      </section>
-      <MapView map={map} error={mapError} onAction={act} />
-      <footer>
-        {me !== undefined && !signedOut && (
-          // an answer on its way would be stored again under a new guest after a delete
-          <fieldset disabled={busy !== null} className="plain">
-            <YourData
-              me={me}
-              onDeleted={() => {
-                setDeletes(deletes + 1);
-                startOver();
-              }}
-              onLost={reload}
-            />
-            <Account
-              me={me}
-              offline={(me ?? forGuests)?.provider === "fake"}
-              onCodeTried={reload}
-              onMade={reload}
-              onSignedIn={signedIn}
-              onSignedOut={startOver}
-            />
-          </fieldset>
-        )}
-        {/* a new form after a delete, which takes the feedback too */}
-        <FeedbackForm key={deletes} />
-        <About readers={readers} />
-        <a href="https://github.com/21Kart28/depth-map">Code on GitHub</a>
-      </footer>
-    </main>
+      </main>
+      {summary && <Summary {...summary} onClose={closeSummary} />}
+    </>
   );
+}
+
+// "7 answers since Dec 3."
+function soFar(count: number, map: MapResponse): string {
+  if (count === 0) return "Your Map starts with your first answer.";
+  // an answer that got no reflection is not on the Map, and it could be the first one
+  const all = map.moments.length === count;
+  return `${answers(count)}${all ? ` since ${day(map.moments[0].created_at)}` : " so far"}.`;
 }

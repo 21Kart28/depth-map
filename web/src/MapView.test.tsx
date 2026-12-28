@@ -12,7 +12,7 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 // the person's own Map, here with the same answers as the example
 function show(map: MapResponse = sample) {
   const onAction = vi.fn();
-  render(<MapView map={map} error={null} onAction={onAction} />);
+  render(<MapView map={map} error={null} onAction={onAction} onSummary={vi.fn()} />);
   return onAction;
 }
 
@@ -30,7 +30,7 @@ test("an empty Map shows the example and says so before it", () => {
 });
 
 test("does not call the Map empty before it has loaded", () => {
-  render(<MapView map={null} error={null} onAction={vi.fn()} />);
+  render(<MapView map={null} error={null} onAction={vi.fn()} onSummary={vi.fn()} />);
   expect(screen.queryByText(/no theme in it yet/)).toBeNull();
   expect(screen.getByText(/^Your own Map shows here once the server answers/)).toBeTruthy();
 });
@@ -149,12 +149,12 @@ test("an earlier date shows only the answers up to then", () => {
 });
 
 test("a new answer shows on the Map after the slider was moved back to the end", () => {
-  const { rerender } = render(<MapView map={sample} error={null} onAction={vi.fn()} />);
+  const { rerender } = render(<MapView map={sample} error={null} onAction={vi.fn()} onSummary={vi.fn()} />);
   const slider = screen.getByRole("slider") as HTMLInputElement;
   fireEvent.change(slider, { target: { value: "4" } });
   fireEvent.change(slider, { target: { value: "24" } });
   const more = { ...sample, moments: [...sample.moments, { ...sample.moments[23], entry_id: "new" }] };
-  rerender(<MapView map={more} error={null} onAction={vi.fn()} />);
+  rerender(<MapView map={more} error={null} onAction={vi.fn()} onSummary={vi.fn()} />);
   expect(slider.value).toBe("25");
 });
 
@@ -282,4 +282,15 @@ test("playing holds on the answer that makes a theme come back, and says so", ()
   act(() => vi.advanceTimersByTime(100));
   expect(slider.value).toBe("10");
   vi.useRealTimers();
+});
+
+test("the panel counts out of all answers, and the lens says that software worded it", () => {
+  show();
+  fireEvent.click(button(/^Holding something back, 6 answers:/));
+  expect(screen.getByText(/^In 6 of your 24 answers, Sep 28 to Dec 11\./)).toBeTruthy();
+  fireEvent.click(button("See an example Map"));
+  fireEvent.click(button(/^Holding something back, 6 answers:/));
+  expect(screen.getByText(/^In 6 of 24 answers, Sep 28 to Dec 11\./)).toBeTruthy();
+  fireEvent.click(button("With people"));
+  expect(screen.getByText(/^Software worded these/)).toBeTruthy();
 });

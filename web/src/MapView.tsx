@@ -3,9 +3,14 @@ import type { MapAction, MapResponse } from "./api";
 import { Board } from "./Board";
 import { ExampleMap } from "./ExampleMap";
 
-type Props = { map: MapResponse | null; error: string | null; onAction: (action: MapAction) => void };
+type Props = {
+  map: MapResponse | null;
+  error: string | null;
+  onAction: (action: MapAction) => void;
+  onSummary: (map: MapResponse, madeUp: boolean) => void;
+};
 
-export function MapView({ map, error, onAction }: Props) {
+export function MapView({ map, error, onAction, onSummary }: Props) {
   // null until the person picks one of the two
   const [wantsExample, setWantsExample] = useState<boolean | null>(null);
   const own = map && map.moments.length > 0 ? map : null;
@@ -45,7 +50,11 @@ export function MapView({ map, error, onAction }: Props) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {example ? <ExampleMap own={joined} /> : <Board map={own} onAction={act} />}
+      {example ? (
+        <ExampleMap own={joined} onSummary={(sample) => onSummary(sample, true)} />
+      ) : (
+        <Board map={own} onAction={act} onSummary={() => onSummary(own, false)} />
+      )}
     </section>
   );
 }
