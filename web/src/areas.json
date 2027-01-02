@@ -1,0 +1,71 @@
+[
+ {
+  "label": "Feelings",
+  "themes": [
+   "naming-a-feeling",
+   "mixed-feelings"
+  ]
+ },
+ {
+  "label": "Thoughts",
+  "themes": [
+   "replaying-conversation",
+   "rehearsing-failure",
+   "reconsidering"
+  ]
+ },
+ {
+  "label": "Body and sleep",
+  "themes": [
+   "routine-and-sleep",
+   "noticing-the-body"
+  ]
+ },
+ {
+  "label": "What you do",
+  "themes": [
+   "putting-off-task",
+   "distracting-from-feeling",
+   "avoiding-person",
+   "avoiding-decision",
+   "own-contribution"
+  ]
+ },
+ {
+  "label": "People",
+  "themes": [
+   "holding-back",
+   "seeking-reassurance",
+   "withdrawing-after-conflict",
+   "anticipating-rejection",
+   "caretaking-at-cost",
+   "wanting-acknowledgment",
+   "friendships",
+   "naming-a-need",
+   "getting-support"
+  ]
+ },
+ {
+  "label": "How you see yourself",
+  "themes": [
+   "self-criticism-after-mistake",
+   "self-kindness"
+  ]
+ },
+ {
+  "label": "What matters",
+  "themes": [
+   "wanting-change",
+   "reasons-to-stay",
+   "personal-value"
+  ]
+ },
+ {
+  "label": "Daily life",
+  "themes": [
+   "work-or-school",
+   "activity-dropped-or-resumed",
+   "went-well"
+  ]
+ }
+]

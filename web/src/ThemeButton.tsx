@@ -10,13 +10,13 @@ export function ThemeButton() {
     // the bar of a phone's browser gets the color of the page
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", other === "dark" ? "#212523" : "#fafbfa");
+      ?.setAttribute("content", other === "dark" ? "#161718" : "#fbfbfa");
     localStorage.setItem("depthmap-theme", other);
     setTheme(other);
   }
 
   return (
-    <button type="button" className="outline" onClick={change}>
+    <button type="button" className="outlined" onClick={change}>
       {other === "dark" ? "Dark mode" : "Light mode"}
     </button>
   );

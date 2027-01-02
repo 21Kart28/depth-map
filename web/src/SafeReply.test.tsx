@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import crisis from "../../src/depthmap/data/crisis_resources.json";
 import { reads } from "./fakeServer";
@@ -22,6 +22,26 @@ test("shows the fixed text and every crisis line", () => {
   expect(screen.getByText(reads("Crisis Text Line: text HOME to 741741"))).toBeTruthy();
 });
 
+test("911 and 988 come first as buttons, before anything there is to read", () => {
+  const reply = {
+    generated_by_model: false as const,
+    paragraphs: ["This message was written in advance."],
+    emergency: "If you are in danger now, call 911.",
+    resources_intro: "",
+    resources: [],
+    closing: "",
+  };
+  render(<SafeReply reply={reply} />);
+  const message = screen.getByRole("region", { name: "Message" });
+  const [first, second, third] = screen.getAllByRole("link");
+  expect(message.firstElementChild!.contains(first)).toBe(true);
+  expect([first, second, third].map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Call 911", "tel:911"],
+    ["Call 988", "tel:988"],
+    ["Text 988", "sms:988"],
+  ]);
+});
+
 test("every number and site can be tapped, and the words stay as they are", () => {
   const { emergency, resources } = crisis.locales["en-US"];
   const reply = {
@@ -33,9 +53,10 @@ test("every number and site can be tapped, and the words stay as they are", () =
     closing: "",
   };
   const { container } = render(<SafeReply reply={reply} />);
+  const text = container.querySelector<HTMLElement>(".message-text")!;
   const lines = resources.map(({ name, contact }) => `${name}: ${contact}`);
-  expect(container.textContent).toBe(emergency + lines.join(""));
-  const links = screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
+  expect(text.textContent).toBe(emergency + lines.join(""));
+  const links = within(text).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
   expect(links).toEqual([
     ["911", "tel:911"],
     ["988", "tel:988"],

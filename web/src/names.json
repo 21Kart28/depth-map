@@ -1,0 +1,118 @@
+{
+ "holding-back": {
+  "clinical": "Unvoiced need or view",
+  "kind": "pattern"
+ },
+ "seeking-reassurance": {
+  "clinical": "Asking for reassurance",
+  "kind": "pattern"
+ },
+ "withdrawing-after-conflict": {
+  "clinical": "Withdrawal after conflict",
+  "kind": "pattern"
+ },
+ "anticipating-rejection": {
+  "clinical": "Expected negative response",
+  "kind": "pattern"
+ },
+ "caretaking-at-cost": {
+  "clinical": "Helping others at personal cost",
+  "kind": "pattern"
+ },
+ "wanting-acknowledgment": {
+  "clinical": "Unmet wish for acknowledgment",
+  "kind": "pattern"
+ },
+ "putting-off-task": {
+  "clinical": "Delaying a task",
+  "kind": "pattern"
+ },
+ "distracting-from-feeling": {
+  "clinical": "Distraction from a thought or feeling",
+  "kind": "pattern"
+ },
+ "avoiding-person": {
+  "clinical": "Avoiding contact with someone",
+  "kind": "pattern"
+ },
+ "avoiding-decision": {
+  "clinical": "Delaying a decision",
+  "kind": "pattern"
+ },
+ "replaying-conversation": {
+  "clinical": "Repeated thinking about a conversation",
+  "kind": "pattern"
+ },
+ "rehearsing-failure": {
+  "clinical": "Repeatedly picturing a bad outcome",
+  "kind": "pattern"
+ },
+ "self-criticism-after-mistake": {
+  "clinical": "Self-critical thoughts after a mistake",
+  "kind": "pattern"
+ },
+ "friendships": {
+  "clinical": null,
+  "kind": "area"
+ },
+ "work-or-school": {
+  "clinical": null,
+  "kind": "area"
+ },
+ "routine-and-sleep": {
+  "clinical": "Sleep and daily routine",
+  "kind": "area"
+ },
+ "activity-dropped-or-resumed": {
+  "clinical": "Change in a valued activity",
+  "kind": "area"
+ },
+ "wanting-change": {
+  "clinical": "Stated wish for change",
+  "kind": "change"
+ },
+ "reasons-to-stay": {
+  "clinical": "Stated reasons against change",
+  "kind": "change"
+ },
+ "went-well": {
+  "clinical": "Positive event",
+  "kind": "helped"
+ },
+ "own-contribution": {
+  "clinical": "Helpful action by the client",
+  "kind": "helped"
+ },
+ "naming-a-need": {
+  "clinical": "Direct request",
+  "kind": "helped"
+ },
+ "naming-a-feeling": {
+  "clinical": "Naming an emotion",
+  "kind": "feeling"
+ },
+ "mixed-feelings": {
+  "clinical": "Mixed emotions",
+  "kind": "feeling"
+ },
+ "noticing-the-body": {
+  "clinical": "Body sensation with an emotion",
+  "kind": "feeling"
+ },
+ "reconsidering": {
+  "clinical": "Reading an event differently",
+  "kind": "helped"
+ },
+ "getting-support": {
+  "clinical": "Help received",
+  "kind": "helped"
+ },
+ "self-kindness": {
+  "clinical": "Self-compassion",
+  "kind": "helped"
+ },
+ "personal-value": {
+  "clinical": "Personal values",
+  "kind": "change"
+ }
+}

@@ -1,15 +1,19 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { type Credentials, type Me, newAccount, sendInviteCode, signIn } from "./api";
+import { type FormEvent, useId, useState } from "react";
+import { type Credentials, type Me, newAccount, signIn } from "./api";
+import { GoogleButton } from "./google";
 import { answers } from "./kinds";
+import { Dialog } from "./shell/Dialog";
+import { Waiting } from "./Waiting";
 
-// sharing: real accounts can share with a therapist here, so a new one can be a therapist's
-type FormProps = { isNew?: boolean; sharing?: boolean; name?: string; onDone: () => void };
+export const HAS_GOOGLE = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
-export function AccountForm({ isNew = false, sharing = false, name, onDone }: FormProps) {
+// forTherapist: the new account is for a therapist
+type FormProps = { isNew?: boolean; forTherapist?: boolean; name?: string; onDone: () => void };
+
+export function AccountForm({ isNew = false, forTherapist = false, name, onDone }: FormProps) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [therapist, setTherapist] = useState(false);
   const id = useId();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -20,7 +24,7 @@ export function AccountForm({ isNew = false, sharing = false, name, onDone }: Fo
     setBusy(true);
     setError("");
     try {
-      await (isNew ? newAccount(therapist ? { ...typed, therapist } : typed) : signIn(typed));
+      await (isNew ? newAccount(forTherapist ? { ...typed, therapist: true } : typed) : signIn(typed));
       onDone();
     } catch (failure) {
       setError((failure as Error).message);
@@ -31,97 +35,87 @@ export function AccountForm({ isNew = false, sharing = false, name, onDone }: Fo
 
   return (
     <form className="account-form" onSubmit={submit}>
-      <label htmlFor={`${id}-name`}>Name</label>
-      <input
-        id={`${id}-name`}
-        name="username"
-        defaultValue={name}
-        autoComplete="username"
-        autoCapitalize="none"
-        spellCheck={false}
-        // the server's own rule. A person signing in is told that no account has the name
-        pattern={isNew ? "[A-Za-z0-9_\\-]{3,30}" : undefined}
-        title={isNew ? "3 to 30 letters, digits, - or _" : undefined}
-        maxLength={30}
-        required
-      />
-      <label htmlFor={`${id}-password`}>Password</label>
-      <input
-        id={`${id}-password`}
-        name="password"
-        type={visible ? "text" : "password"}
-        autoComplete={isNew ? "new-password" : "current-password"}
-        minLength={isNew ? 15 : undefined}
-        maxLength={200}
-        required
-      />
-      <button type="button" className="text" onClick={() => setVisible(!visible)}>
-        {visible ? "Hide password" : "Show password"}
-      </button>
-      {isNew && (
-        <p className="hint">
-          At least 15 characters, for example a few words in a row. Keep it somewhere safe: this
-          page never asks for your email, so there is no password reset.
-        </p>
+      {/* Google opens an account that is there, or a client's. A therapist connects it afterwards */}
+      {!forTherapist && <GoogleButton disabled={busy} />}
+      {HAS_GOOGLE && !forTherapist && <p className="note">or with a name and password</p>}
+      {forTherapist && (
+        <div className="field">
+          <label htmlFor={`${id}-shown`}>Name your clients see</label>
+          <input
+            id={`${id}-shown`}
+            name="name"
+            autoComplete="name"
+            aria-describedby={`${id}-shown-hint`}
+            maxLength={60}
+            required
+          />
+          <p className="hint" id={`${id}-shown-hint`}>
+            For example "Dr. Ana Ortiz".
+          </p>
+        </div>
       )}
-      {isNew && sharing && (
-        <label className="tick">
-          <input type="checkbox" checked={therapist} onChange={() => setTherapist(!therapist)} />
-          <span>
-            This account is for a therapist{" "}
-            <span className="note">It has no journal. It reads what patients share with it.</span>
-          </span>
-        </label>
-      )}
-      <button type="submit" disabled={busy}>
+      <div className="field">
+        <label htmlFor={`${id}-name`}>Sign-in name</label>
+        <input
+          id={`${id}-name`}
+          name="username"
+          defaultValue={name}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          // the server's own rule. A person signing in is told that no account has the name
+          pattern={isNew ? "[A-Za-z0-9_\\-]{3,30}" : undefined}
+          title={isNew ? "3 to 30 letters, digits, - or _" : undefined}
+          aria-describedby={isNew ? `${id}-name-hint` : undefined}
+          maxLength={30}
+          required
+        />
+        {isNew && (
+          <p className="hint" id={`${id}-name-hint`}>
+            3 to 30 letters, digits, - or _. Only you use it{forTherapist ? "" : ", and it can be made up"}.
+          </p>
+        )}
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-password`}>Password</label>
+        {isNew && (
+          <p className="hint" id={`${id}-hint`}>
+            At least 15 characters, for example a few words in a row. Keep it somewhere safe: this
+            page never asks for your email, so there is no password reset.
+          </p>
+        )}
+        <input
+          id={`${id}-password`}
+          name="password"
+          type={visible ? "text" : "password"}
+          autoComplete={isNew ? "new-password" : "current-password"}
+          aria-describedby={isNew ? `${id}-hint` : undefined}
+          minLength={isNew ? 15 : undefined}
+          maxLength={200}
+          required
+        />
+        <button type="button" className="text show" onClick={() => setVisible(!visible)}>
+          {visible ? "Hide password" : "Show password"}
+        </button>
+      </div>
+      <button type="submit" className="main" disabled={busy}>
         {isNew ? "Make the account" : "Sign in"}
       </button>
-      {error && <p role="alert">{error}</p>}
-    </form>
-  );
-}
-
-function InviteForm({ onTried }: { onTried: (joined: boolean) => void }) {
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const id = useId();
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const code = new FormData(event.currentTarget).get("code") as string;
-    setBusy(true);
-    setMessage("");
-    let joined = false;
-    try {
-      joined = (await sendInviteCode(code)).provider !== "fake";
-      if (!joined) setMessage("The code is right, but no AI model is turned on here.");
-    } catch (failure) {
-      setMessage((failure as Error).message);
-    }
-    setBusy(false);
-    // after a wrong code too: there may be a new guest now, or the server knows this one no more
-    onTried(joined);
-  }
-
-  return (
-    <form className="account-form" onSubmit={submit}>
-      <p className="hint">
-        With it an AI model writes the replies to your next answers. It does not use what you wrote
-        before. You do not need an account.
-      </p>
-      <label htmlFor={id}>Invite code</label>
-      <input id={id} name="code" autoComplete="off" spellCheck={false} maxLength={200} required />
-      <button type="submit" disabled={busy}>
-        Use the code
-      </button>
-      {message && <p role="alert">{message}</p>}
+      {/* always there, or a screen reader would not read out what appears in it */}
+      <div role="status" className="note">
+        {busy && <Waiting what="account" />}
+      </div>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
 
 type DialogProps = {
   isNew: boolean;
-  sharing: boolean;
   me: Me | null | undefined;
   name?: string;
   onSwap: () => void;
@@ -129,16 +123,12 @@ type DialogProps = {
   onClose: () => void;
 };
 
-export function AccountDialog({ isNew, sharing, me, name, onSwap, onDone, onClose }: DialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const id = useId();
+// for a guest who is in the app already. The sign-in screen has the same form
+export function AccountDialog({ isNew, me, name, onSwap, onDone, onClose }: DialogProps) {
   const written = me && !me.username ? me.answers : 0;
 
-  useEffect(() => dialog.current!.showModal(), []);
-
   return (
-    <dialog ref={dialog} aria-labelledby={id} onClose={onClose}>
-      <h2 id={id}>{isNew ? "Make an account" : "Sign in"}</h2>
+    <Dialog title={isNew ? "Make an account" : "Sign in"} onClose={onClose}>
       {isNew ? (
         <p>
           With an account you can open your Map in another browser too.
@@ -147,55 +137,31 @@ export function AccountDialog({ isNew, sharing, me, name, onSwap, onDone, onClos
       ) : (
         written > 0 && (
           <p>
-            What you have written here does not move into that account ({answers(written)}). After
-            you sign in nobody can get back to it, so delete it first if you do not want it to stay
-            stored.
+            What you have written here is not in that account ({answers(written)}). After you sign
+            in you can move it there or delete it.
           </p>
         )
       )}
-      <AccountForm key={String(isNew)} isNew={isNew} sharing={sharing} name={name} onDone={onDone} />
-      <div className="choices">
-        <button type="button" className="text" onClick={onSwap}>
-          {isNew ? "I have an account" : "Make an account"}
-        </button>
-        {/* last, so that the focus starts in the first field */}
-        <button type="button" className="text" onClick={() => dialog.current!.close()}>
-          Close
-        </button>
-      </div>
-    </dialog>
+      <AccountForm key={String(isNew)} isNew={isNew} name={name} onDone={onDone} />
+      <button type="button" className="text" onClick={onSwap}>
+        {isNew ? "I have an account" : "Make an account"}
+      </button>
+    </Dialog>
   );
 }
 
-// offline: the keyword program answers this person, so an invite code would change something
-type InviteProps = { me: Me | null; offline: boolean; onTried: () => void };
+type AgainProps = { name: string; onDone: () => void; onGuest: () => void };
 
-export function InviteCode({ me, offline, onTried }: InviteProps) {
-  const [joined, setJoined] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const onModel = joined && me !== null && me.provider !== "fake";
-  if (!offline && !onModel) return null;
-
-  function tried(worked: boolean) {
-    setJoined(worked);
-    onTried();
-    // the form is gone after a code that worked
-    if (worked) heading.current?.focus();
-  }
-
+// the server took the token back while the page was open. What is in the box stays there
+export function SignInAgain({ name, onDone, onGuest }: AgainProps) {
   return (
-    <section aria-label="Replies from an AI model">
-      <h2 ref={heading} tabIndex={-1}>
-        Replies from an AI model
-      </h2>
-      {/* always on the page, or a screen reader would not read out what appears in it */}
-      <p role="status">{onModel && "An AI model writes the replies to your answers."}</p>
-      {offline && (
-        <details>
-          <summary>I have an invite code</summary>
-          <InviteForm onTried={tried} />
-        </details>
-      )}
+    <section aria-label="Sign in again" className="sign-in-again">
+      <h2>Your sign-in has ended</h2>
+      <p>It lasts 30 days. Sign in again to go on.</p>
+      <AccountForm name={name} onDone={onDone} />
+      <button type="button" className="text" onClick={onGuest}>
+        Go on without the account
+      </button>
     </section>
   );
 }

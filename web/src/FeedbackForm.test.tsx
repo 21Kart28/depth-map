@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { IN_DANGER } from "./crisis";
 import { reads } from "./fakeServer";
 import { FeedbackForm } from "./FeedbackForm";
-import { IN_DANGER } from "./Notice";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -24,7 +24,7 @@ test("sends the text and says it was saved", async () => {
   expect(screen.getByRole("button", { name: "Sending..." })).toHaveProperty("disabled", true);
   expect(await screen.findByText("Thanks, it was saved.")).toBeTruthy();
   expect(screen.getByText("Nobody reads these as they come in.")).toBeTruthy();
-  expect(screen.getByText(reads(IN_DANGER))).toBeTruthy();
+  expect(screen.getByText(reads(`${IN_DANGER} Outside the US`))).toBeTruthy();
   const body = JSON.parse(fetch.mock.calls[0][1]!.body as string);
   expect(body).toEqual({ text: "The Map confused me." });
 });

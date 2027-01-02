@@ -1,0 +1,111 @@
+/* For privacy.html alone, which is not part of the app's build. The colors are those of
+   src/tokens.css, and scripts/privacy.test.mjs fails when they are not */
+@font-face {
+  font-family: "Instrument Sans Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url(/instrument-sans.woff2) format("woff2");
+}
+
+/* without JavaScript the page follows the device. theme.js sets what was chosen in the app */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fbfbfa, #161718);
+  --ink: light-dark(#2a2d2f, #e4e6e7);
+  --quiet: light-dark(#575d60, #a6abae);
+  --line: light-dark(#e1e5e3, #2f3335);
+  --font: "Instrument Sans Variable", system-ui, sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  font: 400 16px/26px var(--font);
+  color: var(--ink);
+  background: var(--page);
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 48px 28px;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+h1 {
+  margin-top: 28px;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 39px;
+}
+
+h2 {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+p,
+ul {
+  margin-top: 8px;
+}
+
+ul {
+  padding-left: 1.25rem;
+}
+
+li + li {
+  margin-top: 8px;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+/* alone on its line, so there is room for a finger */
+.back {
+  display: inline-block;
+  padding: 9px 0;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@media (max-width: 40rem) {
+  main {
+    padding: 16px 16px 48px;
+  }
+
+  h1 {
+    margin-top: 16px;
+    font-size: 26px;
+    line-height: 32px;
+  }
+}

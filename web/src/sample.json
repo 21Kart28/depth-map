@@ -77,7 +77,7 @@
   },
   {
    "id": "went-well",
-   "label": "Something went well",
+   "label": "Something that went well",
    "source": "codebook",
    "branch": "daily-life",
    "count": 5,
@@ -228,7 +228,7 @@
   },
   {
    "id": "putting-off-task",
-   "label": "Putting off a task",
+   "label": "Putting things off",
    "source": "codebook",
    "branch": "actions",
    "count": 3,
@@ -324,7 +324,7 @@
  "emerging": [
   {
    "id": "naming-a-need",
-   "label": "Naming a need out loud",
+   "label": "Asking for something directly",
    "source": "codebook",
    "branch": "people",
    "count": 2,
@@ -361,7 +361,7 @@
   },
   {
    "id": "routine-and-sleep",
-   "label": "Routine and sleep",
+   "label": "Sleep and routine",
    "source": "codebook",
    "branch": "body",
    "count": 2,
@@ -431,7 +431,7 @@
   },
   {
    "id": "self-criticism-after-mistake",
-   "label": "Hard on self after a mistake",
+   "label": "Harsh self-talk after a mistake",
    "source": "codebook",
    "branch": "self",
    "count": 2,
@@ -465,7 +465,7 @@
   },
   {
    "id": "wanting-change",
-   "label": "Wanting something different",
+   "label": "Wanting something to change",
    "source": "codebook",
    "branch": "matters",
    "count": 2,
@@ -525,7 +525,7 @@
   },
   {
    "id": "self-kindness",
-   "label": "Going easy on self",
+   "label": "Self-kindness",
    "source": "codebook",
    "branch": "self",
    "count": 1,
@@ -553,7 +553,7 @@
   },
   {
    "id": "personal-value",
-   "label": "Something that matters",
+   "label": "What matters, and why",
    "source": "codebook",
    "branch": "matters",
    "count": 1,
@@ -579,7 +579,7 @@
   },
   {
    "id": "getting-support",
-   "label": "Being backed up by someone",
+   "label": "Getting help from someone",
    "source": "codebook",
    "branch": "people",
    "count": 1,
@@ -607,7 +607,7 @@
   },
   {
    "id": "activity-dropped-or-resumed",
-   "label": "Something dropped or picked back up",
+   "label": "Stopping or returning to an activity",
    "source": "codebook",
    "branch": "daily-life",
    "count": 1,
@@ -663,7 +663,7 @@
   },
   {
    "id": "avoiding-person",
-   "label": "Avoiding a person or a reminder of them",
+   "label": "Steering clear of someone",
    "source": "codebook",
    "branch": "actions",
    "count": 1,
@@ -771,7 +771,7 @@
   },
   {
    "id": "mixed-feelings",
-   "label": "Two feelings at once",
+   "label": "Mixed feelings",
    "source": "codebook",
    "branch": "feelings",
    "count": 1,
@@ -829,41 +829,49 @@
   {
    "id": "feelings",
    "label": "Feelings",
+   "clinical": "Emotions",
    "covers": "What was felt, in your own words, including two feelings at once."
   },
   {
    "id": "thoughts",
    "label": "Thoughts",
+   "clinical": null,
    "covers": "What went through your head: replaying, picturing ahead, looking again."
   },
   {
    "id": "body",
    "label": "Body and sleep",
+   "clinical": null,
    "covers": "What your body, sleep and energy were doing."
   },
   {
    "id": "actions",
-   "label": "What I do",
+   "label": "What you do",
+   "clinical": "Behavior",
    "covers": "What you did or left undone when it counted."
   },
   {
    "id": "people",
    "label": "People",
+   "clinical": "Relationships",
    "covers": "What happened between you and other people."
   },
   {
    "id": "self",
-   "label": "How I see myself",
+   "label": "How you see yourself",
+   "clinical": "Self-view",
    "covers": "How you spoke to yourself and saw yourself."
   },
   {
    "id": "matters",
    "label": "What matters",
+   "clinical": "Values and motivation",
    "covers": "What you want, what you want to keep, and why."
   },
   {
    "id": "daily-life",
    "label": "Daily life",
+   "clinical": null,
    "covers": "Work, school and the things that make up a week."
   }
  ],

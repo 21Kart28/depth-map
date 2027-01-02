@@ -1,0 +1,39 @@
+/* light-dark(light, dark): data-theme on the page picks the side. scripts/tokens.test.mjs checks that
+   words and marks can be read on everything they are drawn on */
+:root {
+  color-scheme: light;
+  --page: light-dark(#fbfbfa, #161718);
+  --side: light-dark(#f0f2f1, #202223);
+  /* from light to strong: under the pointer, picked, and the line that draws a voice */
+  --tint-1: light-dark(#f0f2f1, #202223);
+  --tint-2: light-dark(#e3ebe4, #26302d);
+  --tint-3: light-dark(#d2ddd4, #2f3d38);
+  --tint-4: light-dark(#b9cabf, #3c4f48);
+  --ink: light-dark(#2a2d2f, #e4e6e7);
+  --quiet: light-dark(#575d60, #a6abae);
+  --edge: light-dark(#858b8e, #7d8386);
+  --line: light-dark(#e1e5e3, #2f3335);
+  --accent: light-dark(#3a625e, #9fc4be);
+  --helped: light-dark(#2d6a56, #86cbb0);
+  --hindered: light-dark(#9a5230, #e2a580);
+  /* since the last session */
+  --new: light-dark(#77477f, #d0a3d7);
+  /* the microphone while it listens */
+  --live: light-dark(#77477f, #d0a3d7);
+  --alert: light-dark(#94332e, #f0aca3);
+  /* the map: what came up again is on this, and each part of life has a color */
+  --ring: light-dark(#f3f5f4, #1c1f20);
+  --part-self: light-dark(#86709f, #a993c3);
+  --part-people: light-dark(#a96f60, #cc9485);
+  --part-daily: light-dark(#53857e, #7fb0a8);
+  --part-actions: light-dark(#8f7945, #c0a86f);
+  --part-body: light-dark(#6d82a3, #94a9ca);
+  --part-feelings: light-dark(#a86f88, #cb96ad);
+  --part-matters: light-dark(#6f8753, #9db37f);
+  --part-thoughts: light-dark(#5d8098, #88aac1);
+  --font: "Instrument Sans Variable", system-ui, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

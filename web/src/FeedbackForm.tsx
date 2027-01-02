@@ -1,7 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { postFeedback } from "./api";
-import { Linked } from "./Linked";
-import { IN_DANGER } from "./Notice";
+import { CrisisLine } from "./Notice";
 
 export function FeedbackForm() {
   const [text, setText] = useState("");
@@ -25,7 +24,7 @@ export function FeedbackForm() {
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="feedback" onSubmit={submit}>
       <label htmlFor="feedback">What confused you, or what would you change?</label>
       <textarea
         id="feedback"
@@ -35,7 +34,7 @@ export function FeedbackForm() {
         readOnly={busy}
         onChange={(event) => setText(event.target.value)}
       />
-      <button type="submit" disabled={busy || !text.trim()}>
+      <button type="submit" className="outlined" disabled={busy || !text.trim()}>
         {busy ? "Sending..." : "Send feedback"}
       </button>
       <div role="status">
@@ -44,9 +43,7 @@ export function FeedbackForm() {
           <>
             <p>Thanks, it was saved.</p>
             <p>Nobody reads these as they come in.</p>
-            <p>
-              <Linked text={IN_DANGER} />
-            </p>
+            <CrisisLine />
           </>
         )}
       </div>

@@ -1,26 +1,54 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { MapResponse, MapTheme, Moment } from "./api";
 import { answers, day } from "./kinds";
+import sampleJson from "./sample.json";
+import { short } from "./short";
 
 const MOST_THEMES = 5;
 const QUOTES = 2;
 // five themes with two quotes of this length still fit one page
 const QUOTE_LENGTH = 160;
 
-type Props = { map: MapResponse; madeUp: boolean; onClose: () => void };
+type ScreenProps = {
+  // null until the server has answered
+  own: MapResponse | null;
+  // the made-up person as the visitor changed them on the example Map
+  example: MapResponse | null;
+  isExample: boolean;
+};
+
+export function SummaryScreen({ own, example, isExample }: ScreenProps) {
+  const isReady = own !== null && own.themes.some((theme) => theme.recurring_since);
+  if (isExample) {
+    return (
+      <Summary key="example" map={example ?? (sampleJson as unknown as MapResponse)} madeUp>
+        {isReady && <a href="#summary">See my own summary</a>}
+      </Summary>
+    );
+  }
+  if (isReady) return <Summary key="own" map={own} madeUp={false} />;
+  return (
+    <div className="empty">
+      <p>
+        {own
+          ? "Your summary is one page to print. It starts once a theme has come up in at least 3 answers over at least 14 days."
+          : "Your summary shows here once the server answers."}
+      </p>
+      <p>
+        <a href="#summary/example">See an example</a>
+      </p>
+    </div>
+  );
+}
+
+type Props = { map: MapResponse; madeUp: boolean; children?: ReactNode };
 
 // one page to print, counted from the Map. No model writes any of it
-export function Summary({ map, madeUp, onClose }: Props) {
+export function Summary({ map, madeUp, children }: Props) {
   const [leftOut, setLeftOut] = useState<string[]>([]);
-  const heading = useRef<HTMLHeadingElement>(null);
   const { moments } = map;
   const [first, last] = [moments[0].created_at, moments[moments.length - 1].created_at];
   const themes = withQuotes(map);
-
-  useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView();
-  }, []);
 
   // what is left out stays on the screen, to be ticked again, and is not printed
   const tick = (key: string, name: string) => (
@@ -36,23 +64,19 @@ export function Summary({ map, madeUp, onClose }: Props) {
   const look = (key: string) => (leftOut.includes(key) ? "left-out" : undefined);
 
   return (
-    <main className="summary">
+    <div className="summary">
       <div className="on-screen">
-        <div className="choices">
-          <button type="button" onClick={() => window.print()}>
+        <div className="actions">
+          <button type="button" className="main" onClick={() => window.print()}>
             Print
           </button>
-          <button type="button" className="outlined" onClick={onClose}>
-            Back to the Map
-          </button>
+          {children}
         </div>
         <p className="hint">
           Untick what you do not want on the paper. Some of your answers may not be included.
         </p>
       </div>
-      <h1 ref={heading} tabIndex={-1}>
-        What keeps coming back in my answers
-      </h1>
+      <h2 className="title">What keeps coming back in my answers</h2>
       <p>
         {withYear(first)} to {withYear(last)}. {answers(moments.length)}.
         {madeUp && " This is an example. The person and the answers are made up."}
@@ -60,7 +84,7 @@ export function Summary({ map, madeUp, onClose }: Props) {
       {themes.map(({ theme, quotes }) => (
         <section key={theme.id} className={look(theme.id)}>
           <Row tick={tick(theme.id, theme.label)}>
-            <h2>{theme.label}</h2>
+            <h3>{theme.label}</h3>
             <p>
               In {theme.entry_ids.length} of {answers(moments.length)}, {day(theme.first_seen)} to{" "}
               {day(theme.last_seen)}.
@@ -75,7 +99,7 @@ export function Summary({ map, madeUp, onClose }: Props) {
               <div key={key} className={look(key)}>
                 <Row tick={tick(key, `the answer of ${day(moment.created_at)}`)}>
                   <blockquote>
-                    <span className="note">{day(moment.created_at)}</span> {short(moment.text)}
+                    <span className="note">{day(moment.created_at)}:</span> {short(moment.text, QUOTE_LENGTH)}
                   </blockquote>
                 </Row>
               </div>
@@ -83,19 +107,14 @@ export function Summary({ map, madeUp, onClose }: Props) {
           })}
         </section>
       ))}
-      <h2>What I want to talk about</h2>
+      <h3>What I want to talk about</h3>
       <div className="blank" />
       <p className="note">Sorted by software, which misses themes. Not an assessment.</p>
-    </main>
+    </div>
   );
 }
 
 const withYear = (iso: string) => `${day(iso)}, ${new Date(iso).getFullYear()}`;
-
-const short = (text: string) =>
-  text.length <= QUOTE_LENGTH
-    ? text
-    : `${text.slice(0, QUOTE_LENGTH).replace(/\s+\S*$/, "")}...`;
 
 function Row({ tick, children }: { tick: ReactNode; children: ReactNode }) {
   return (

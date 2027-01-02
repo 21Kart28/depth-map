@@ -1,15 +1,24 @@
-import { savedSession, saveSession } from "./session";
+import { keepGuest } from "./google/guests";
+import { savedSession, saveSession, sideOf } from "./session";
 
 // set when the app is built; the deployed app needs the Render address here
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export type Question = { id: string; text: string; framing?: string };
 
+// what someone wanted from another person, what that person did, and what they did. Worded by the model
+export type Episode = { wish: string; response_of_other: string; response_of_self: string };
+
 export type Analysis = {
   themes: string[];
-  tone: { labels: string[] };
-  reflection: string;
-  follow_up_question: string;
+  relational_episode?: Episode | null;
+  // quotes from the answer, for and against a change
+  change_talk?: string | null;
+  sustain_talk?: string | null;
+  // null for someone with a therapist, to whom no model writes back
+  tone: { labels: string[] } | null;
+  reflection: string | null;
+  follow_up_question: string | null;
 };
 
 // how GET /entries lists an answer. One the risk check flagged has no analysis
@@ -19,7 +28,11 @@ export type StoredEntry = {
   question_text: string;
   response: string;
   follow_up_to: string | null;
+  // what sorted it: the name of a model, or "fake" for the keyword program
+  provider?: string;
   analysis: Analysis | null;
+  // the themes its writer gave it instead of the ones in the analysis
+  own_themes?: string[] | null;
 };
 
 export type Entry = { id: string; created_at: string; provider: string; analysis: Analysis };
@@ -39,7 +52,8 @@ export type SafeResponse = CrisisHelp & {
   closing: string;
 };
 
-export type Branch = { id: string; label: string; covers: string };
+// clinical is the name on a therapist's page, and null where that is the same
+export type Branch = { id: string; label: string; clinical: string | null; covers: string };
 
 export type Effect = "helped" | "hindered" | "both" | "neither";
 
@@ -65,11 +79,7 @@ export type Moment = {
   question_text: string;
   text: string;
   client_emotion: string | null;
-  relational_episode: {
-    wish: string;
-    response_of_other: string;
-    response_of_self: string;
-  } | null;
+  relational_episode: Episode | null;
   change_talk: string | null;
   sustain_talk: string | null;
 };
@@ -94,58 +104,185 @@ export type MapAction =
 // provider writes the reply; risk_check is the model that only looks for danger, if there is one
 export type Readers = { provider: string; risk_check?: string | null };
 export type Health = Readers & { sharing: boolean };
-// made_up_name is set only for a made-up person of the demo, who has no username
+// made_up_name is set only for a made-up person of the demo, who has no username. name is what someone
+// typed as the name other people see
 export type Me = Readers & {
   username: string | null;
+  name: string | null;
   answers: number;
-  role: "patient" | "therapist";
+  role: "client" | "therapist";
   made_up_name: string | null;
+  has_therapist: boolean;
+  // had one once, and has the answers of that time still
+  was_client: boolean;
 };
 
 export type Credentials = { username: string; password: string };
 
-// a theme the person could share, with how many of their answers carry it
-export type ThemeChoice = { id: string; label: string; answers: number };
+// a theme a client could share, with how many of their answers carry it
+export type ThemeChoice = { id: string; label: string; clinical: string | null; answers: number };
 
-// therapist is null, and expires_at set, until the code has been used
+// one share as the client sees it. A day is YYYY-MM-DD, a time a full timestamp: day() takes both
 export type Share = {
   id: string;
-  therapist: string | null;
+  therapist: string;
   themes: string[];
-  answers: number;
+  // ids of the answers the client shared, and of those the therapist sees right now. An answer is in
+  // the first and not in the second while one of its themes is not shared
+  released: string[];
+  shown: string[];
+  emergency: string;
+  // the client said yes to this version of the text, at created_at
+  consent_version: string;
   created_at: string;
-  accepted_at: string | null;
-  expires_at: string | null;
+  last_session_on: string | null;
+  next_session_on: string | null;
+  agreed: string | null;
+  agreed_at: string | null;
+  agenda: string | null;
+  agenda_at: string | null;
+  // when the danger check held a line back, until the next one is sent or the session has been
+  unsent_agenda_at: string | null;
 };
-
-export type NewShare = Share & { code: string };
 
 export type View = { therapist: string; viewed_at: string; themes: string[] };
 
-export type MySharing = { allowed: boolean; choices: ThemeChoice[]; shares: Share[]; views: View[] };
+// allowed: whether this person may accept an invitation. ended: what a therapist ended in the last
+// 30 days
+export type MySharing = {
+  allowed: boolean;
+  choices: ThemeChoice[];
+  shares: Share[];
+  ended: { therapist: string; ended_at: string }[];
+  views: View[];
+};
 
-// all a therapist knows of a patient before the Map: the id of the share and a name
-export type Patient = {
+export type AgendaReply = {
+  sent: boolean;
+  // flagged: no line of this client is left with the therapist. not_checked: an earlier one stays
+  reason: "sent" | "cleared" | "flagged" | "not_checked";
+  agenda: string | null;
+  agenda_at: string | null;
+  unsent_agenda_at: string | null;
+  safe_response: SafeResponse | null;
+  lines: CrisisHelp | null;
+};
+
+export type Invitation = { id: string; emergency: string; created_at: string; expires_at: string };
+// the code is in no other reply and cannot be asked for again
+export type NewInvitation = Invitation & { code: string };
+// what someone with the code reads before they have an account
+export type OpenInvitation = { therapist: string; made_up: boolean; emergency: string; expires_at: string };
+
+// one client in a therapist's list. The share's id stands for the client
+export type ClientRow = {
   share_id: string;
   name: string;
   made_up: boolean;
-  themes: number;
-  shared_since: string;
-  changed_at: string;
+  last_session_on: string | null;
+  next_session_on: string | null;
+  answers: number;
+  new_answers: number;
+  // stopped: the client ended it at stopped_on, and the page is gone. The row stays for 30 days
+  state: "sharing" | "nothing_shared" | "stopped";
+  stopped_on: string | null;
+  // another one as soon as the client's page shows something else. null once the page is gone
+  version: string | null;
 };
 
-export type SharedTheme = { id: string; label: string };
+export type ThemeKind = "pattern" | "area" | "helped" | "change" | "feeling";
 
-export type TherapistMap = {
+// clinical is null where the two names are the same, and for a theme the client added
+export type PageTheme = { id: string; label: string; clinical: string | null; kind: ThemeKind };
+
+export type PageAnswer = {
+  id: string;
+  created_at: string;
+  question: string;
+  text: string;
+  themes: string[];
+  // the client picked a theme that the model had not found
+  sorted_by_client: boolean;
+  // the ones of these themes that the question asks about
+  asked: string[];
+  marks: Record<string, Effect>;
+  follow_up_to: string | null;
+  // worded by the model. change and sustain are quotes from the answer
+  moment: Episode | null;
+  change: string | null;
+  sustain: string | null;
+};
+
+// A recurring theme: 3 answers or more, over 14 days or more. asked is how many of them followed a
+// question about it, and the same as count when it only came up that way
+export type Again = {
+  theme: string;
+  count: number;
+  asked: number;
+  last_on: string;
+  marks: Record<Effect | "unmarked", number>;
+  // oldest first
+  answers: string[];
+};
+
+// first_on, last_on and Again.last_on are created_at of the answer they stand for, so the page shows
+// the same day for an answer everywhere
+export type Brief = {
+  since: string | null;
+  total: number;
+  first_on: string | null;
+  last_on: string | null;
+  // newest first. Empty while there is no last session: then nothing can be called new
+  new: string[];
+  // themes that no shared answer had before the last session, and that the question of their oldest
+  // answer did not ask about. Empty when there is no answer from before to compare with
+  first_themes: string[];
+  // every recurring theme of the map has its row in one of these two: areas are the parts of life
+  // such as work, recurring is the rest. Most answers first, then fewest asked about, then newest
+  recurring: Again[];
+  areas: Again[];
+  // newest first, one line for each answer. theme is the one that helped, or the opposite one
+  different: { answer: string; theme: string; why: "helped" | "other way" }[];
+  moments: number;
+  change: number;
+};
+
+// what a therapist reads about one client, and what the client can look at first
+export type ClientPage = {
+  share_id: string;
   name: string;
   made_up: boolean;
-  themes: SharedTheme[];
+  last_session_on: string | null;
+  next_session_on: string | null;
+  agreed: string | null;
+  agreed_at: string | null;
+  // null when there is no line, and also when one was withheld
+  agenda: string | null;
+  agenda_at: string | null;
+  // most answers first
+  themes: PageTheme[];
+  // oldest first
+  answers: PageAnswer[];
+  brief: Brief;
   map: MapResponse;
-  changed_at: string;
+  // what the list has for this client too. Once the two differ the page has to be read again
+  version: string;
 };
 
+// what the therapist types on a client's page. What is left out stays as it is
+export type Typed = {
+  last_session_on?: string | null;
+  next_session_on?: string | null;
+  agreed?: string | null;
+};
+export type Sessions = Pick<
+  ClientPage,
+  "last_session_on" | "next_session_on" | "agreed" | "agreed_at" | "agenda" | "agenda_at" | "brief" | "version"
+>;
+
 export type DemoPerson = { name: string; token: string };
-export type DemoPeople = { therapist: DemoPerson; patients: DemoPerson[] };
+// the ids of these people's answers and shares are the ones in demo/snapshot.json behind this prefix
+export type DemoPeople = { prefix: string; therapist: DemoPerson; clients: DemoPerson[] };
 
 export class ApiError extends Error {
   status: number;
@@ -166,9 +303,9 @@ const BROKEN = "Something went wrong on the server. Try again in a minute.";
 const NOT_SAVED = "so your answer was not saved. It is still in the box";
 
 const MESSAGES: Record<string, string> = {
-  too_many_requests: `Too many answers came in, ${NOT_SAVED}, and you can send it again in 10 minutes.`,
+  too_many_requests: "Not saved yet: too many tries from here. Your text is still in the box. Try again in 10 minutes.",
   daily_limit_reached: `Too many answers came in, ${NOT_SAVED}, and you can send it again tomorrow.`,
-  budget_reached: `This month's money for the AI model is used up, ${NOT_SAVED}, but the model is off until next month. Until then the recorded reply below shows what it writes, and the example Map shows how themes add up.`,
+  budget_reached: `This month's money for the AI model is used up, ${NOT_SAVED}, but the model is off until next month. Until then a recorded reply under Settings shows what it writes, and the example Map shows how themes add up.`,
   answers_deleted: `Your answers were deleted while this one was being read, ${NOT_SAVED}, and you can send it again.`,
   not_stored: "Your answer could not be saved. It is still in the box.",
   service_unavailable: "The server is busy. Try again in a minute.",
@@ -177,22 +314,40 @@ const MESSAGES: Record<string, string> = {
   already_signed_in: "This browser is signed in already. Reload the page to see the account.",
   wrong_invite_code: "That invite code is not right.",
   wrong_username_or_password: "No account has that name and password.",
-  wrong_share_code: "That code is not right, was used before, or is more than 7 days old.",
-  sharing_off: "Sharing with a therapist is not turned on here.",
+  wrong_invitation: "This invitation is not open. It may have been used, taken back, or be more than 7 days old. Ask your therapist for a new one.",
+  name_needed: "An invitation needs an account, so that you can come back to your answers.",
+  theme_not_shared: "This answer stays with you, because it has a theme you do not share.",
+  not_shareable: "This answer stays with you. It cannot be shared on its own.",
+  example_full: "This demo has taken all the answers it takes. Nothing was sent.",
+  no_replies: "No model writes back to someone who has a therapist here.",
+  sharing_off: "Inviting real clients is switched off in this version.",
   not_a_therapist: "This is not a therapist's account.",
+  no_map: "A therapist's account has no Map, so nothing was moved.",
   made_up: "A made-up person cannot do that.",
   has_answers: "This browser already has answers, so it cannot become a therapist's account.",
+  google_sign_in_failed: "Google did not confirm this sign-in. It may have taken too long. Try again.",
+  google_unavailable: "Google sign-in does not work right now, and nothing was changed. Try again in a minute, or go on without Google.",
+  google_account_in_use: "That Google account opens another account here, so nothing was changed.",
+  only_way_in: "This account has no password, so Google is the only way in.",
+  wrong_password: "That password is not right.",
 };
 
 export const TOO_LATE = `This question can no longer be answered, ${NOT_SAVED}, so you can copy it before you go on.`;
 
 function explain(path: string, status: number, error: string, detail: string): string {
-  const counted = ["/accounts", "/sessions", "/me/invite", "/therapist/patients", "/demo"];
-  if (error === "too_many_requests" && counted.includes(path)) {
+  // the demo starts with the first thing a visitor changes in it
+  if (error === "too_many_requests" && path === "/demo") {
+    return "Not saved yet: too many tries from here. Try again in 10 minutes.";
+  }
+  // everything else that has a limit takes no answer
+  if (error === "too_many_requests" && path !== "/entries") {
     return "Too many tries. Wait 10 minutes and try again.";
   }
-  if (path === "/me/shares" && status === 409) return "You have 10 invites. Take one back first.";
-  if (path.startsWith("/me/shares/") && status === 404) return "That invite is gone.";
+  if (path === "/therapist/invitations" && status === 409) {
+    return "You have 20 open invitations. Take one back first.";
+  }
+  if (error === "not_found" && path.startsWith("/me/shares/")) return "You no longer share with this therapist.";
+  if (error === "not_found" && path.startsWith("/therapist/clients/")) return "This client no longer shares with you.";
   // most likely the earlier answer it is about was deleted in another tab
   if (path === "/entries" && ["not_found", "conflict"].includes(error)) return TOO_LATE;
   if (path === "/entries" && status === 503) {
@@ -205,7 +360,7 @@ function explain(path: string, status: number, error: string, detail: string): s
 
 // token says whose request it is. The demo gives the token of a made-up person, or null for
 // nobody, and so its calls never read the visitor's own session
-async function call<T>(
+export async function call<T>(
   path: string,
   method = "GET",
   body?: object,
@@ -229,10 +384,18 @@ async function call<T>(
   return reply.status === 204 ? (undefined as T) : reply.json();
 }
 
-// these three answer with a token, and from then on this browser is that person
-async function enter(path: string, body: object): Promise<void> {
-  const { token, username } = await call<Me & { token: string }>(path, "POST", body);
-  saveSession({ token, username });
+type Entered = Me & { token: string; guest_answers?: number };
+
+// these answer with a token, and from then on this browser is that person
+export async function enter(path: string, body: object): Promise<void> {
+  const before = savedSession();
+  const entered = await call<Entered>(path, "POST", body);
+  const { token, username, guest_answers } = entered;
+  // a guest who makes an account goes on where they were
+  const wasGuest = before?.token && !before.username && path === "/accounts";
+  saveSession({ token, username, side: sideOf(entered, wasGuest ? "journal" : undefined) });
+  // only the token from before opens what the guest wrote
+  if (before?.token && username && guest_answers) keepGuest(before.token, username, guest_answers);
 }
 
 let makingGuest: Promise<void> | undefined;
@@ -244,7 +407,8 @@ export const newGuest = () =>
     makingGuest = undefined;
   }));
 
-export const newAccount = (typed: Credentials & { therapist?: boolean }) => enter("/accounts", typed);
+// name: what other people see
+export const newAccount = (typed: Credentials & { therapist?: boolean; name?: string }) => enter("/accounts", typed);
 
 export const signIn = ({ username, password }: Credentials) =>
   enter("/sessions", { username, password });
@@ -259,6 +423,8 @@ export const signOut = () => call<void>("/sessions", "DELETE");
 
 export const getMe = () => call<Me>("/me");
 
+export const putName = (name: string) => call<Me>("/me/name", "PUT", { name });
+
 export const getExport = () => call<object>("/me/export");
 
 export const deleteAnswers = () => call<void>("/me/answers", "DELETE");
@@ -267,8 +433,11 @@ export const deleteMe = () => call<void>("/me", "DELETE");
 
 export const getHealth = () => call<Health>("/health");
 
+const asked = (skip: string[]) =>
+  `/questions/next?${new URLSearchParams(skip.map((id) => ["skip", id]))}`;
+
 export const getNextQuestion = (skip: string[]) =>
-  call<Question>(`/questions/next?${new URLSearchParams(skip.map((id) => ["skip", id]))}`);
+  call<Question>(asked(skip));
 
 export const postEntry = (to: AnswerTo, response: string) =>
   call<Entry | SafeResponse>("/entries", "POST", { ...to, response });
@@ -286,33 +455,59 @@ export const getMap = () => call<MapResponse>("/map");
 
 export const postMapAction = (action: MapAction) => call<unknown>("/map/actions", "POST", action);
 
-export const getSharing = (token?: string) => call<MySharing>("/me/sharing", "GET", undefined, token);
+// Asks the server as one person: the account of this browser, or a made-up person of the demo
+export type Ask = <T>(path: string, method?: string, body?: object) => Promise<T>;
 
-export const postShare = (themes: string[], token?: string) =>
-  call<NewShare>("/me/shares", "POST", { themes }, token);
+export const askAsMe: Ask = (path, method, body) => call(path, method, body);
 
-export const putShare = (id: string, themes: string[], token?: string) =>
-  call<Share>(`/me/shares/${id}`, "PUT", { themes }, token);
+// what someone who answers for a therapist can do
+export const clientCalls = (ask: Ask) => ({
+  getSharing: () => ask<MySharing>("/me/sharing"),
+  getEntries: () => ask<StoredEntry[]>(`/entries?limit=${LISTED}`),
+  getNextQuestion: (skip: string[]) => ask<Question>(asked(skip)),
+  postEntry: (question_id: string, response: string) =>
+    ask<Entry | SafeResponse>("/entries", "POST", { question_id, response }),
+  deleteEntry: (id: string) => ask<void>(`/entries/${id}`, "DELETE"),
+  // the themes of one answer, or null for the ones the model found. Taking a theme off shows the
+  // therapist nothing new: where it would, the server takes the sharing of that answer back
+  putSort: (id: string, themes: string[] | null) => ask<MySharing>(`/entries/${id}/themes`, "PUT", { themes }),
+  putThemes: (share: string, themes: string[]) => ask<Share>(`/me/shares/${share}`, "PUT", { themes }),
+  putRelease: (share: string, entry_id: string, released: boolean) =>
+    ask<Share>(`/me/shares/${share}/answers`, "PUT", { entry_id, released }),
+  // null takes the line back
+  putAgenda: (share: string, text: string | null) =>
+    ask<AgendaReply>(`/me/shares/${share}/agenda`, "PUT", { text }),
+  deleteShare: (share: string) => ask<void>(`/me/shares/${share}`, "DELETE"),
+  // the page the therapist of this share gets. Looking at it is not logged
+  getPreview: (share: string) => ask<ClientPage>(`/me/shares/${share}/preview`),
+});
 
-export const deleteShare = (id: string, token?: string) =>
-  call<void>(`/me/shares/${id}`, "DELETE", undefined, token);
+// what a therapist can do with the clients they have
+export const therapistCalls = (ask: Ask) => ({
+  getClients: () => ask<ClientRow[]>("/therapist/clients"),
+  // the server writes each of these into the log that the client can read. One that is open and
+  // only reads what changed is still the same opening
+  getClient: (share: string, isOpen = false) =>
+    ask<ClientPage>(`/therapist/clients/${share}${isOpen ? "?is_open=true" : ""}`),
+  putClient: (share: string, typed: Typed) => ask<Sessions>(`/therapist/clients/${share}`, "PUT", typed),
+  deleteClient: (share: string) => ask<void>(`/therapist/clients/${share}`, "DELETE"),
+});
 
-// what the therapist gets for this share. Looking at it is not logged
-export const getSharePreview = (id: string, token?: string) =>
-  call<TherapistMap>(`/me/shares/${id}/preview`, "GET", undefined, token);
+export const getInvitations = () => call<Invitation[]>("/therapist/invitations");
 
-export const getPatients = (token?: string) =>
-  call<Patient[]>("/therapist/patients", "GET", undefined, token);
+// told: the therapist has told the client what the invitation is, and that it is optional
+export const postInvitation = (emergency: string) =>
+  call<NewInvitation>("/therapist/invitations", "POST", { emergency, told: true });
 
-export const postPatient = (code: string, token?: string) =>
-  call<Patient>("/therapist/patients", "POST", { code }, token);
+export const deleteInvitation = (id: string) => call<void>(`/therapist/invitations/${id}`, "DELETE");
 
-// the server writes each of these into the log that the patient can read
-export const getPatientMap = (shareId: string, token?: string) =>
-  call<TherapistMap>(`/therapist/patients/${shareId}/map`, "GET", undefined, token);
+// before there is an account, so without a token
+export const getInvitation = (code: string) =>
+  call<OpenInvitation>(`/invitations/${encodeURIComponent(code)}`, "GET", undefined, null);
 
-export const deletePatient = (shareId: string, token?: string) =>
-  call<void>(`/therapist/patients/${shareId}`, "DELETE", undefined, token);
+// consent_version: the text the person read before
+export const acceptInvitation = (code: string, consent_version: string) =>
+  call<Share>("/me/therapist", "POST", { code, consent_version });
 
 let makingDemo: Promise<DemoPeople> | undefined;
 

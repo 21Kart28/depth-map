@@ -1,0 +1,189 @@
+/* Google's own colors, for its light and its dark button. The rest of this file uses the tokens */
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid light-dark(#747775, #8e918f);
+  border-radius: 10px;
+  font: 500 16px/24px var(--font);
+  color: light-dark(#1f1f1f, #e3e3e3);
+  background: light-dark(#ffffff, #131314);
+  cursor: pointer;
+}
+
+.google-button:hover:enabled {
+  border-color: light-dark(#747775, #8e918f);
+  background: light-dark(#f7f8f8, #202122);
+}
+
+.google-button:disabled {
+  border-color: var(--line);
+  color: var(--quiet);
+  cursor: not-allowed;
+}
+
+.google-button:disabled img {
+  opacity: 0.4;
+}
+
+.google-sign-in {
+  display: grid;
+  gap: 8px;
+}
+
+.google-small {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--quiet);
+}
+
+.google-box {
+  display: grid;
+  gap: 8px;
+  max-width: 40rem;
+  color: var(--ink);
+}
+
+.google-box :is(h2, h3, p, dl, dd) {
+  margin: 0;
+}
+
+.google-box h2 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.google-box h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+/* always there, or a screen reader would not read out what appears in it. Takes back the gap */
+.google-box [role="status"]:empty {
+  margin-top: -8px;
+}
+
+.google-box button:not(.google-button) {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font: 500 16px/24px var(--font);
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+.google-box button:not(.google-button):hover:enabled {
+  border-color: var(--ink);
+}
+
+.google-box button:not(.google-button).is-quiet {
+  padding-inline: 0;
+  border-color: transparent;
+  color: var(--quiet);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.google-box button:not(.google-button).is-quiet:hover:enabled {
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.google-box button:not(.google-button).is-danger {
+  border-color: var(--alert);
+  color: var(--alert);
+}
+
+.google-box button:not(.google-button):disabled {
+  border-color: var(--line);
+  color: var(--quiet);
+  cursor: not-allowed;
+}
+
+.google-box :focus-visible,
+.google-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.google-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+
+.google-box form {
+  display: grid;
+  gap: 8px;
+}
+
+.google-box input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 22rem;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font: 400 16px/24px var(--font);
+  color: var(--ink);
+  background: var(--page);
+}
+
+.google-error {
+  color: var(--alert);
+}
+
+.google-move {
+  max-width: 44rem;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.google-sure {
+  display: grid;
+  gap: 12px;
+}
+
+/* each choice with what it does beside it */
+.google-move dl {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.google-move dl > div {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: 4px 16px;
+  align-items: center;
+}
+
+.google-move dt > button {
+  width: 100%;
+}
+
+.google-move dt > .is-quiet {
+  text-align: left;
+}
+
+.google-move dd {
+  color: var(--quiet);
+}
+
+@media (max-width: 30rem) {
+  .google-move dl > div {
+    grid-template-columns: 1fr;
+  }
+}

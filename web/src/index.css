@@ -1,1257 +1,872 @@
-/* light-dark(light, dark): data-theme picks the side */
 :root {
-  color-scheme: light;
   /* everything grows with the window on a screen wider than 2050px */
   font-size: clamp(100%, 0.78vw, 125%);
-  --ground: light-dark(#fafbfa, #212523);
-  --field: light-dark(#ffffff, #272c2a);
-  --ink: light-dark(#3f4a46, #dce2df);
-  --muted: light-dark(#5f6b66, #a6b0ac);
-  --line: light-dark(#e2e7e4, #373e3b);
-  --edge: light-dark(#87938e, #7f8b86);
-  --trunk: light-dark(#bcc6c1, #56615c);
-  --sage: light-dark(#d5e6dc, #3b5045);
-  --sage-edge: light-dark(#6d9580, #9cbfab);
-  --rose: light-dark(#f2dadb, #553f42);
-  --rose-edge: light-dark(#b57f84, #d4a7aa);
-  --periwinkle: light-dark(#dce1f3, #3f4661);
-  --periwinkle-edge: light-dark(#7f8bb8, #aab4da);
-  --tint: light-dark(#edf4f0, #2d3532);
-  --alert: light-dark(#9c4a48, #e3aaa6);
+  /* the bar on top of every screen, and the tabs along the bottom of a phone */
+  --bar: 3.5rem;
+  --tabs: 0rem;
+  /* the line over everything in the demo sets this to its height */
+  --demo: 0rem;
+  --side-pad: 1.75rem;
+  --corner: 0.625rem;
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
-  font-size: 1.0625rem;
-  font-weight: 350;
-  line-height: 1.6;
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
   color: var(--ink);
-  background: var(--ground);
+  background: var(--page);
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
 }
 
 ::selection {
-  background: var(--sage);
-}
-
-main {
-  overflow-wrap: anywhere;
-}
-
-/* each band is as wide as the page, with its content held to 84rem in the middle */
-header,
-.map,
-.ask,
-.your-answers,
-footer {
-  padding: 2.5rem
-    max(1.25rem, calc((100% - 84rem) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
+  background: var(--tint-3);
 }
 
 h1,
 h2,
 h3,
-p {
+p,
+blockquote,
+figure {
   margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 p {
   text-wrap: pretty;
 }
 
-h1,
-h2,
-h3 {
-  font-size: 1.0625rem;
-  font-weight: 500;
-  line-height: 1.4;
+blockquote {
+  white-space: pre-wrap;
 }
 
 a {
   color: inherit;
 }
 
-a,
-summary,
-.text {
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.25em;
-}
-
 :focus-visible {
-  outline: 2px solid var(--sage-edge);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 
+/* takes the focus when a screen or a part opens, and is nothing to press */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* buttons. One without a class has no look of its own */
+
 button {
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding: 0.5rem 1.375rem;
-  border: 1px solid var(--sage);
-  border-radius: 0.5rem;
+  padding: 0;
+  border: 0;
   font: inherit;
-  font-weight: 450;
-  color: var(--ink);
-  background: var(--sage);
+  color: inherit;
+  background: none;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-button:hover:enabled {
-  border-color: var(--sage-edge);
-}
-
 button:disabled {
-  color: var(--muted);
-  background: transparent;
-  border-color: var(--line);
-  cursor: not-allowed;
+  cursor: default;
 }
 
-.outlined {
-  border-color: var(--edge);
-  background: transparent;
-}
-
-.danger {
-  border-color: var(--rose-edge);
-  background: var(--rose);
-}
-
-.danger:hover:enabled {
-  border-color: var(--alert);
-}
-
-.outline {
-  margin-right: -1rem;
-  padding-inline: 1rem;
-  border-color: transparent;
-  color: var(--muted);
-  background: transparent;
-}
-
-textarea {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin: 1rem 0;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--edge);
-  border-radius: 0.5rem;
-  font: inherit;
-  color: inherit;
-  caret-color: var(--sage-edge);
-  background: var(--field);
-  resize: vertical;
-}
-
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-block: 1rem 0;
-}
-
-/* the Map: names and dots are laid out by the browser, and MindMap.tsx draws the lines */
-
-.map {
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--line);
-}
-
-.map h2 {
-  scroll-margin-top: 1rem;
-  font-size: 1.75rem;
-  font-weight: 400;
-  line-height: 1.2;
-}
-
-.map ul,
-.map ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.map-intro,
-.example-label,
-.views {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.map-intro {
-  gap: 1.25rem;
-  margin-bottom: 1rem;
-}
-
-.map-intro p {
-  max-width: 42rem;
-  margin-top: 0.5rem;
-}
-
-.example-label {
-  column-gap: 1.5rem;
-  margin-bottom: 1rem;
-  padding: 0.625rem 1rem;
-  border-radius: 0.5rem;
-  background: var(--tint);
-}
-
-.example-label p {
-  font-size: 0.9375rem;
-}
-
-/* the change it is about can be a long way down the page */
-.map [role="alert"] {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  width: fit-content;
-  margin-bottom: 0.5rem;
-  padding-block: 0.5rem;
-  color: var(--alert);
-  background: var(--ground);
-}
-
-.text {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0.125rem;
-  text-align: left;
-  text-decoration-line: underline;
-  text-decoration-color: var(--edge);
-  background: none;
-}
-
-.text:hover {
-  text-decoration-color: currentColor;
-}
-
-.tabs {
-  display: flex;
-  gap: 1.5rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabs button {
-  flex: none;
-  padding: 0.5rem 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  font-weight: 350;
-  color: var(--muted);
-  background: none;
-}
-
-.tabs button[aria-pressed="true"] {
-  border-color: var(--sage-edge);
-  color: var(--ink);
-}
-
-/* the row of tabs scrolls sideways and would cut an outline off */
-.tabs button:focus-visible {
-  outline-offset: -2px;
-}
-
-.until {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 1rem;
-  padding-top: 0.5rem;
-}
-
-/* as wide as its longest name, so the slider stays where it is */
-.until .chip {
-  justify-content: center;
-  min-width: 10.5rem;
-}
-
-/* the line keeps its place when it is empty */
-.until p {
-  width: 100%;
-  min-height: 1.5rem;
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.until input {
-  flex: 1;
-  min-width: 4rem;
-  height: 2.75rem;
-  margin: 0;
-  background: none;
-  appearance: none;
-  cursor: pointer;
-}
-
-.until input::-webkit-slider-runnable-track {
-  height: 1px;
-  background: var(--edge);
-}
-
-.until input::-moz-range-track {
-  height: 1px;
-  background: var(--edge);
-}
-
-.until input::-webkit-slider-thumb {
-  width: 1.25rem;
-  height: 1.25rem;
-  margin-top: calc(-0.625rem + 0.5px);
-  border: 1.5px solid var(--sage-edge);
-  border-radius: 50%;
-  background: var(--sage);
-  appearance: none;
-}
-
-.until input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 1.5px solid var(--sage-edge);
-  border-radius: 50%;
-  background: var(--sage);
-}
-
-.until .as-of {
-  min-width: 9.5rem;
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  color: var(--muted);
-}
-
-.views {
-  column-gap: 1.5rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.views .text {
+.main,
+.outlined,
+.danger,
+.quiet {
   min-height: 2.75rem;
-  font-size: 0.9375rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--corner);
 }
 
-.views .text + .text {
-  margin-left: 1.25rem;
+.main {
+  font-weight: 600;
+  color: var(--page);
+  background: var(--accent);
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
+.main:hover:enabled {
+  background: color-mix(in oklab, var(--accent) 88%, var(--ink));
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2.25rem;
-  padding: 0.25rem 0.75rem;
-  border-color: var(--line);
-  font-size: 0.9375rem;
-  font-weight: 350;
-  background: transparent;
+.main:disabled {
+  opacity: 0.6;
 }
 
-.chip[aria-pressed="true"] {
+.outlined,
+.danger {
   border-color: var(--edge);
-  background: var(--tint);
-}
-
-.chip.helped[aria-pressed="true"] {
-  border-color: var(--sage-edge);
-  background: var(--sage);
-}
-
-.chip.hindered[aria-pressed="true"] {
-  border-color: var(--rose-edge);
-  background: var(--rose);
-}
-
-/* in the button's own color it would look like the empty dot of "Not marked" */
-.chip.helped[aria-pressed="true"] .bead {
-  fill: var(--sage-edge);
-}
-
-.chip.hindered[aria-pressed="true"] .bead {
-  fill: var(--rose-edge);
-}
-
-.removed {
-  margin-top: 0.75rem;
-}
-
-.bead {
-  display: block;
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  fill: var(--ground);
-  stroke: var(--edge);
-  stroke-width: 1.5;
-}
-
-.bead.neither {
-  stroke: var(--muted);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-
-.bead.helped,
-.bead .helped {
-  fill: var(--sage);
-  stroke: var(--sage-edge);
-}
-
-.bead.hindered,
-.bead .hindered {
-  fill: var(--rose);
-  stroke: var(--rose-edge);
-}
-
-.board {
-  display: grid;
-  gap: 1.5rem;
-  margin-top: 0.75rem;
-}
-
-.canvas {
-  container-type: inline-size;
-  min-width: 0;
-}
-
-.canvas > .chips {
-  margin-top: 1.25rem;
-}
-
-.tree {
-  position: relative;
-}
-
-.lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: var(--edge);
-  stroke-linecap: round;
-  pointer-events: none;
-}
-
-.lines .trunk {
-  stroke: var(--trunk);
-}
-
-.lines .twig {
-  stroke-dasharray: 3 3;
-}
-
-.lines .twig.recurring {
-  stroke-dasharray: none;
-}
-
-.lines .arc {
-  stroke: var(--periwinkle-edge);
-  stroke-dasharray: 4 4;
-}
-
-.lines .arc.kept {
-  stroke-dasharray: none;
-}
-
-.lines marker path {
-  stroke: var(--periwinkle-edge);
-  stroke-dasharray: none;
-}
-
-.words {
-  position: absolute;
-  z-index: 1;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: 6.5rem;
-  padding: 0.0625rem 0.5rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  line-height: 1.25;
-  text-align: center;
-  background: var(--periwinkle);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-.you {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(3.5rem, 18cqi);
-  height: min(3.5rem, 18cqi);
-  border: 1px solid var(--sage-edge);
-  border-radius: 50%;
-  background: var(--sage);
-}
-
-/* the cqi keep room for the names when the text is set very large */
-.branch {
-  padding: 0.625rem min(2.25rem, 8cqi) 0.625rem min(2.75rem, 13cqi);
-}
-
-.pill {
-  position: relative;
-  padding: 0.375rem 1rem;
-  border-color: var(--trunk);
-  border-radius: 1.375rem;
-  line-height: 1.25;
-  text-wrap: balance;
-  background: var(--ground);
-}
-
-.pill:hover:enabled {
-  background: var(--tint);
-}
-
-.pill.quiet {
-  border-color: var(--line);
-  color: var(--muted);
-}
-
-.folded {
-  margin-left: 0.5rem;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--muted);
-}
-
-.branch ul {
-  padding-left: min(2.25rem, 8cqi);
-}
-
-.theme {
-  display: block;
-  max-width: 100%;
-  min-height: 3.25rem;
-  scroll-margin-block: 0.5rem;
-  padding: 0.375rem 0 0.25rem;
-  border: 0;
-  border-radius: 0.25rem;
-  font-weight: 350;
-  line-height: 1.3;
-  text-align: left;
-  text-wrap: balance;
-  background: none;
-  transition: opacity 150ms ease-out;
-}
-
-.theme:hover,
-.theme[aria-pressed="true"] {
-  background: var(--tint);
-  box-shadow: -0.375rem 0 var(--tint), 0.375rem 0 var(--tint);
-}
-
-/* the dots move closer together, and then over each other, when there are more than fit */
-.beads {
-  position: relative;
-  display: flex;
-  min-height: 1rem;
-  padding: 0.125rem 0.75rem;
-}
-
-.beads::before {
-  content: "";
-  position: absolute;
-  inset: calc(50% - 0.5px) 0 auto;
-  border-top: 1px dashed var(--edge);
-}
-
-.recurring .beads::before {
-  border-top-style: solid;
-}
-
-.beads > span {
-  position: relative;
-  flex: 0 1 1.25rem;
-  min-width: 0;
-  transition: opacity 150ms ease-out;
-}
-
-/* a thin ring around the visitor's own answer on the example */
-.yours .bead {
-  border-radius: 50%;
-  outline: 1px solid var(--muted);
-}
-
-.theme.faded {
-  color: var(--muted);
-}
-
-.theme.faded .beads,
-.theme:not(.faded) .faded,
-.lines .faded {
-  opacity: 0.45;
-}
-
-.detail {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-}
-
-.detail h3,
-.pulls h3,
-.as-list h3 {
-  font-size: 1.1875rem;
-}
-
-.detail h3 {
-  scroll-margin-block: 0.75rem;
-}
-
-/* the panel scrolls and would cut an outline off */
-.detail :focus-visible {
-  outline-offset: -2px;
-}
-
-.detail h3:focus {
-  outline: none;
-}
-
-.detail p {
-  margin-top: 0.5rem;
-}
-
-.detail .note {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.detail h4 {
-  margin: 1.5rem 0 0.25rem;
-  font-size: 1.0625rem;
   font-weight: 500;
 }
 
-.panel-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  background: var(--ground);
+.danger {
+  border-color: var(--alert);
+  color: var(--alert);
 }
 
-.panel-head button {
-  flex: none;
-  min-height: 2.75rem;
+:is(.outlined, .danger):hover:enabled {
+  background: var(--tint-1);
 }
 
-.panel-head + p {
-  margin-top: 0;
+:is(.outlined, .danger, .quiet, .text):disabled {
+  opacity: 0.6;
 }
 
-.how p {
-  max-width: 40rem;
-  margin-bottom: 0.5rem;
+/* a button too, and a lighter one than .outlined */
+.quiet {
+  padding-inline: 0.875rem;
+  border-color: var(--line);
+  color: var(--ink);
 }
 
-.detail li + li {
-  margin-top: 0.5rem;
+.quiet:hover:enabled {
+  background: var(--tint-1);
 }
 
-.moments > li {
-  padding-block: 0.75rem;
-  border-top: 1px solid var(--line);
-}
-
-.detail .moments > li {
-  margin-top: 0;
-}
-
-.moments:first-of-type {
-  margin-top: 0.75rem;
-}
-
-.moments .note {
-  margin-top: 0;
-}
-
-.map blockquote {
-  margin-top: 0.125rem;
-}
-
-.moments .chips {
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-}
-
-.moments .chip {
-  gap: 0.25rem;
-  padding-inline: 0.5rem;
+.small {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem;
   font-size: 0.875rem;
 }
 
-.detail summary,
-.how summary {
-  padding-block: 0.625rem;
+.text,
+a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
 }
 
-.detail details {
-  margin-top: 0.5rem;
-  border-top: 1px solid var(--line);
+.text:hover:enabled,
+a:hover {
+  text-decoration-thickness: 2px;
 }
 
-.detail form {
-  display: grid;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
 }
 
-.detail input,
-.detail select,
-.account-form input {
-  width: 100%;
-  min-height: 2.75rem;
-  box-sizing: border-box;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--edge);
-  border-radius: 0.5rem;
-  font: inherit;
+/* text */
+
+.note,
+.hint,
+.notice,
+.crisis-line,
+.waiting {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+
+.error {
+  font-weight: 500;
+  color: var(--alert);
+}
+
+.brand {
+  font-weight: 600;
+}
+
+a[href^="tel:"],
+a[href^="sms:"] {
+  white-space: nowrap;
+}
+
+.crisis-line :is(a, button) {
+  font-weight: 600;
   color: var(--ink);
-  background-color: var(--field);
-}
-
-.as-list {
-  columns: 20rem;
-  column-gap: 2.5rem;
-}
-
-.as-list > li {
-  break-inside: avoid;
-  padding-bottom: 1.25rem;
-}
-
-.as-list li li {
-  margin-top: 0.375rem;
-}
-
-.episodes li {
-  display: grid;
-  gap: 0.5rem 2rem;
-  padding-block: 0.875rem;
-  border-bottom: 1px solid var(--line);
-}
-
-.episodes .heads {
-  display: none;
-}
-
-.map time,
-.episodes p::before {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.episodes p::before {
-  content: attr(data-head);
-  display: block;
-}
-
-.pulls {
-  display: grid;
-  gap: 2rem;
-  margin-top: 1rem;
-}
-
-.pulls li {
-  margin-top: 0.75rem;
-}
-
-/* wide enough for branches on both sides of "You" */
-@container (min-width: 43rem) {
-  .tree {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 4rem minmax(0, 1fr);
-    align-items: center;
-    column-gap: 1.75rem;
-    padding-inline: 1.5rem;
-  }
-
-  .you {
-    grid-row: 1;
-    grid-column: 2;
-    width: 4rem;
-    height: 4rem;
-  }
-
-  .right {
-    grid-row: 1;
-    grid-column: 3;
-  }
-
-  .left {
-    grid-row: 1;
-    grid-column: 1;
-    direction: rtl;
-  }
-
-  .left button {
-    direction: ltr;
-  }
-
-  .left .theme {
-    text-align: right;
-  }
-
-  .branch {
-    display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    align-items: center;
-    column-gap: 1.25rem;
-    min-height: 3.25rem;
-    padding: 0.625rem 0;
-  }
-
-  .pill {
-    padding-inline: 0.5rem;
-  }
-
-  /* on the border, so a long name has the whole width */
-  .folded {
-    position: absolute;
-    top: -0.5625rem;
-    right: 0.875rem;
-    margin: 0;
-    padding-inline: 0.25rem;
-    line-height: 1.25;
-    background: var(--ground);
-  }
-
-  .branch ul {
-    padding: 0;
-  }
-}
-
-@container (min-width: 50rem) {
-  .tree {
-    column-gap: 2.75rem;
-    padding-inline: 2rem;
-  }
-
-  .branch {
-    grid-template-columns: 8.5rem minmax(0, 1fr);
-    column-gap: 1.75rem;
-  }
-}
-
-@media (min-width: 45rem) {
-  .episodes li {
-    grid-template-columns: 4rem repeat(3, minmax(0, 1fr));
-  }
-
-  .episodes .heads {
-    display: grid;
-    font-weight: 500;
-  }
-
-  .episodes .heads span:first-child {
-    grid-column: 2;
-  }
-
-  .episodes p::before {
-    content: none;
-  }
-
-  .pulls {
-    grid-template-columns: 1fr 1fr;
-    gap: 4rem;
-  }
-}
-
-/* The panel is beside the map on a wide screen and on a phone held sideways. Everywhere else it
-   rises from the bottom edge, and stays with the map when the page scrolls on */
-@media (min-width: 72rem), (min-width: 40rem) and (max-height: 30rem) {
-  .board {
-    grid-template-columns: minmax(0, 1fr) clamp(17rem, 25vw, 21rem);
-    gap: 2rem;
-  }
-
-  .detail {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    box-sizing: border-box;
-    max-height: 100svh;
-    padding-bottom: 1rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .how {
-    display: none;
-  }
-}
-
-@media (max-width: 71.99rem) and (min-height: 30.01rem), (max-width: 39.99rem) {
-  .board:not(.has-pick) .detail {
-    display: none;
-  }
-
-  .has-pick {
-    --sheet: min(55svh, 30rem);
-  }
-
-  .has-pick .detail {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    box-sizing: border-box;
-    max-height: var(--sheet);
-    /* over the padding of the section, out to the edges of the screen */
-    margin: 0 -1.25rem -2.5rem;
-    padding: 0 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--edge);
-    border-radius: 1rem 1rem 0 0;
-    background: var(--ground);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  /* padding on the panel itself would show the text that scrolls by above the heading */
-  .has-pick .panel-head {
-    padding-top: 0.5rem;
-  }
-
-  .has-pick .detail > :not(.panel-head) {
-    max-width: 40rem;
-  }
-
-  .has-pick .canvas button {
-    scroll-margin-block: 1rem calc(var(--sheet) + 1rem);
-  }
-}
-
-@media (min-width: 40rem) {
-  .has-pick {
-    --sheet: 40svh;
-  }
-
-  .map-intro {
-    flex-wrap: nowrap;
-  }
-
-  .map-intro button {
-    flex: none;
-  }
-}
-
-@media (max-width: 39.99rem) {
-  .until p {
-    min-height: 3.2rem;
-  }
-}
-
-@media (pointer: coarse) {
-  .chip,
-  .removed .text,
-  .as-list .text,
-  .detail li .text {
-    min-height: 2.75rem;
-  }
-
-  .recorded > .text,
-  .account-form .text,
-  .your-answers .text,
-  .saved .text,
-  .map-intro .text,
-  footer > a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
-  }
-
-  footer summary {
-    padding-block: 0.625rem;
-  }
-
-  .crisis-lines a {
-    padding-block: 0.625rem;
-  }
-}
-
-/* high contrast mode replaces the colors that say what is pressed */
-@media (forced-colors: active) {
-  .tabs button[aria-pressed="false"] {
-    border-color: Canvas;
-  }
-
-  :is(.chip, .theme)[aria-pressed="true"]:not(:focus-visible) {
-    outline: 2px solid Highlight;
-  }
-
-  .until input::-webkit-slider-runnable-track {
-    forced-color-adjust: none;
-    background: CanvasText;
-  }
-
-  .until input::-moz-range-track {
-    forced-color-adjust: none;
-    background: CanvasText;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .bead {
-    transition: scale 200ms ease-out;
-  }
-
-  .branch li,
-  .lines path {
-    transition: opacity 200ms ease-out;
-  }
-
-  @starting-style {
-    .bead {
-      scale: 0;
-    }
-
-    .branch li,
-    .lines path {
-      opacity: 0;
-    }
-  }
 }
 
 summary {
   width: fit-content;
-  padding: 0.125rem 0;
-  font-size: 0.9375rem;
-  color: var(--muted);
+  color: var(--quiet);
   cursor: pointer;
 }
 
-summary:hover {
-  text-decoration-line: underline;
+/* boxes to fill in */
+
+input:not([type="checkbox"], [type="range"]),
+.feedback textarea {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  font: inherit;
+  color: inherit;
+  background: var(--page);
 }
 
-/* the question and its reply */
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
 
-.ask {
+/* the frame around every screen */
+
+.app {
+  /* the width of what stands beside the screen, for what is fixed to the window */
+  --beside: 14.5rem;
   display: grid;
-  gap: 1.75rem;
-  padding-block: 1.25rem 1.5rem;
+  grid-template-columns: var(--beside) minmax(0, 1fr);
+  min-height: calc(100dvh - var(--demo));
 }
 
-header > div {
+.side {
+  position: sticky;
+  top: var(--demo);
   display: flex;
-  align-items: center;
-  gap: 1.25rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  height: calc(100dvh - var(--demo));
+  padding: 1rem 0.75rem;
+  background: var(--side);
+  overflow-y: auto;
 }
 
-header button {
-  flex: none;
-}
-
-header h1 {
+.side .brand {
+  padding: 0.375rem 0 1.25rem 0.625rem;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
-.account {
-  position: relative;
-  outline: none;
+.brand span {
+  margin-left: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--quiet);
 }
 
-.account > button {
+.side .row {
+  width: 100%;
+}
+
+.side :is(a, .row) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+.side :is(a, .row):hover {
+  background: var(--tint-2);
+}
+
+.side :is(a, .row)[aria-current] {
+  font-weight: 600;
+  background: var(--line);
+}
+
+/* the nav scrolls on a low screen and would cut an outline off */
+.side :is(a, .row):focus-visible {
+  outline-offset: -2px;
+}
+
+.count {
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+}
+
+.foot {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.who {
+  padding: 0.25rem 0.625rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--quiet);
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pane > header {
+  position: sticky;
+  top: var(--demo);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: var(--bar);
+  padding-inline: var(--side-pad);
+  background: var(--page);
+}
+
+.pane > header > button {
+  margin-left: auto;
+}
+
+.pane > main {
+  flex: 1;
+  padding: 0.25rem var(--side-pad) 3rem;
+}
+
+.pane > main > .error,
+.sign-in-again {
+  max-width: 40rem;
+  margin: 0 auto 1.75rem;
+}
+
+.sign-in-again {
+  padding: 1.25rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.sign-in-again > * + * {
+  margin-top: 0.5rem;
+}
+
+.empty {
+  max-width: 32rem;
+}
+
+.empty > p + p {
+  margin-top: 0.5rem;
+}
+
+/* today: one question */
+
+.today {
+  max-width: 40rem;
+  margin: clamp(1rem, 9dvh, 5.5rem) auto 0;
+  scroll-margin-top: calc(var(--bar) + 1rem);
+}
+
+.today:has(.reply, .message) {
+  margin-top: 1rem;
+}
+
+.framing {
+  margin-bottom: 0.5rem;
+  color: var(--quiet);
+}
+
+.question label {
   display: block;
-  max-width: min(14rem, 32vw);
+  font-size: 2rem;
+  line-height: 1.21875;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+.box {
+  margin-top: 1.75rem;
+}
+
+/* the line over the answer shows that the box has the focus. An outline would draw a second box */
+.box:has(textarea:focus-visible) .line {
+  --edge: var(--ink);
+}
+
+.box textarea {
+  display: block;
+  width: 100%;
+  min-height: 8rem;
+  max-height: 60dvh;
+  padding: 0.625rem 0;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 1.1875rem;
+  line-height: 1.58;
+  color: inherit;
+  background: none;
+  resize: none;
+  field-sizing: content;
+}
+
+.box .actions {
+  margin-top: 0.75rem;
+}
+
+.today > .actions {
+  margin-top: 1.25rem;
+}
+
+.actions > .text {
+  min-height: 2.75rem;
+}
+
+/* room for its first line, so that nothing below moves when a wait starts */
+.waiting {
+  min-height: 1.3125rem;
+  margin-block: 0.75rem;
+}
+
+.failed {
+  margin-block: 0.5rem 1.25rem;
+}
+
+.failed > * + * {
+  margin-top: 0.5rem;
+}
+
+.notice {
+  margin-top: 0.75rem;
+}
+
+/* what the person wrote is large, and what software wrote is not */
+.sent blockquote,
+article blockquote {
+  margin-top: 0.5rem;
+  font-size: 1.1875rem;
+  line-height: 1.58;
+}
+
+.sent > button {
+  margin-top: 0.5rem;
+}
+
+.reply {
+  margin-block: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.reply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+}
+
+.reply h2 {
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.reply > p {
+  line-height: 1.625;
+}
+
+.reply > p + p {
+  margin-top: 0.75rem;
+}
+
+.reply + .note {
+  margin-block: -1rem 1.75rem;
+}
+
+.recorded {
+  margin-top: 1.25rem;
+}
+
+.recorded > :not(button) {
+  margin-top: 0.75rem;
+}
+
+/* the fixed reply and the crisis lines */
+
+.calls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.625rem;
+}
+
+.calls a {
+  display: grid;
+  place-items: center;
+  min-height: 3.5rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--corner);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--page);
+  background: var(--ink);
+}
+
+.calls a:last-child {
+  color: var(--ink);
+  background: none;
+}
+
+.message-text {
+  margin-block: 1.75rem 0.75rem;
+}
+
+.message-text > p + p {
+  margin-top: 0.75rem;
+}
+
+.emergency {
+  font-weight: 600;
+}
+
+.crisis-lines {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+dialog .crisis-lines {
+  margin-bottom: 0;
+}
+
+.crisis-lines li {
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+/* the answers: a list, and the open one beside it */
+
+.screen-answers {
+  display: grid;
+}
+
+.answers ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list a {
+  display: grid;
+  gap: 0.25rem;
+  margin-inline: -0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+  scroll-margin-block: calc(var(--bar) + 0.5rem) calc(var(--tabs) + 0.5rem);
+}
+
+.list a:not([aria-current]):hover {
+  background: var(--tint-1);
+}
+
+.list a:focus-visible {
+  outline-offset: -2px;
+}
+
+/* two lines of what the person wrote and one of the rest, so every row is as high */
+.start {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.list a .note {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.account-panel {
-  position: absolute;
-  top: calc(100% + 0.375rem);
-  right: 0;
-  z-index: 4;
+.list .hint {
+  margin-top: 1rem;
+}
+
+article {
+  max-width: 40rem;
+}
+
+article > h2 {
+  scroll-margin-top: calc(var(--bar) + 4rem);
+}
+
+article > .note {
+  margin-top: 0.25rem;
+}
+
+article blockquote {
+  margin-top: 1rem;
+}
+
+.sure {
+  padding: 1rem;
+  border: 1px solid var(--alert);
+  border-radius: var(--corner);
+}
+
+.sure .actions {
+  margin-top: 0.75rem;
+}
+
+/* settings */
+
+.settings {
+  min-width: 0;
+  max-width: 56rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings > section {
   display: grid;
-  min-width: 11rem;
-  padding: 0.375rem;
-  border: 1px solid var(--edge);
-  border-radius: 0.5rem;
-  background: var(--field);
+  align-items: baseline;
+  gap: 0.75rem 3rem;
+  padding-block: 1.75rem;
 }
 
-.account-panel button {
-  border-color: transparent;
-  text-align: left;
-  font-weight: 350;
-  background: none;
+.settings > section:first-child {
+  padding-top: 1rem;
 }
 
-.account-panel button:hover {
-  border-color: transparent;
-  background: var(--tint);
-}
-
-dialog {
-  box-sizing: border-box;
-  width: min(28rem, 100vw - 2rem);
-  padding: 1.5rem;
-  border: 1px solid var(--edge);
-  border-radius: 0.75rem;
-  color: var(--ink);
-  background: var(--ground);
-}
-
-dialog::backdrop {
-  background: rgb(33 37 35 / 0.35);
-}
-
-dialog h2 {
-  font-size: 1.375rem;
-  font-weight: 400;
-}
-
-dialog h2 + p {
-  margin-top: 0.5rem;
-}
-
-dialog .choices {
-  justify-content: space-between;
-}
-
-/* keeps its height until the server has said how many answers there are */
-.lead {
-  max-width: 44rem;
-  min-height: 1.7rem;
-  margin-bottom: 0.75rem;
-  color: var(--muted);
-}
-
-/* the answers so far */
-
-.your-answers {
+.settings > section + section {
   border-top: 1px solid var(--line);
 }
 
-.your-answers > h2 {
-  scroll-margin-top: 1rem;
-  font-size: 1.75rem;
-  font-weight: 400;
-  line-height: 1.2;
+.settings > section > div {
+  max-width: 36rem;
 }
 
-.your-answers > h2:focus {
-  outline: none;
+.settings > section > div > * + *,
+.feedback > * + * {
+  margin-top: 0.75rem;
 }
 
-.your-answers > [role="status"] {
-  min-height: 1.6rem;
-  color: var(--muted);
+.settings p:empty,
+[role="status"]:empty + * {
+  margin-top: 0;
 }
 
-.your-answers > details {
-  border-bottom: 1px solid var(--line);
+.settings details ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.125rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
 }
 
-.your-answers > details > summary {
+.settings details li {
+  margin-top: 0.5rem;
+}
+
+.account-form {
   display: grid;
-  grid-template-columns: 8.5rem minmax(0, 44rem) 1fr;
-  align-items: baseline;
-  gap: 0 1.25rem;
-  width: auto;
-  padding-block: 0.75rem;
-  font-size: inherit;
-  color: inherit;
+  gap: 1rem;
+  max-width: 26rem;
 }
 
-/* a grid has no triangle of its own */
-.your-answers > details > summary::after {
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+}
+
+.field > * {
+  grid-column: 1 / -1;
+}
+
+.field label,
+.feedback label {
+  font-weight: 500;
+}
+
+/* in the row of the label, but after the field for the tab key */
+.field .show {
+  grid-row: 1;
+  grid-column: 2;
+  position: relative;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+/* as high as a finger needs, without moving the row */
+.field .show::after {
   content: "";
-  justify-self: end;
-  width: 0.4375rem;
-  height: 0.4375rem;
-  margin-right: 0.5rem;
-  border: solid var(--edge);
-  border-width: 0 1px 1px 0;
-  transform: rotate(45deg);
+  position: absolute;
+  inset: -1rem 0 -0.25rem;
 }
 
-.your-answers > details[open] > summary::after {
-  transform: rotate(225deg);
+.field:has(.show) label {
+  grid-row: 1;
+  grid-column: 1;
 }
 
-.your-answers > details > summary:hover {
+.account-form [role="status"]:empty {
+  display: none;
+}
+
+/* the sign-in screen and an invitation: one narrow column with a line on top */
+
+:is(.sign-in, .invitation) {
+  min-height: 100dvh;
+}
+
+:is(.sign-in, .invitation) > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--bar);
+  padding-inline: var(--side-pad);
+}
+
+:is(.sign-in, .invitation) .brand {
   text-decoration: none;
-  background: var(--tint);
 }
 
-.your-answers > details > summary span span {
-  display: block;
+:is(.sign-in, .invitation) > main {
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: clamp(0.5rem, 6dvh, 4rem) var(--side-pad) 3rem;
 }
 
-.your-answers > details > div {
-  max-width: 44rem;
-  padding: 0 0 1.25rem 9.75rem;
+/* as wide as the form */
+.sign-in > main {
+  max-width: calc(26rem + 2 * var(--side-pad));
 }
 
-.your-answers blockquote {
-  margin: 0 0 1.25rem;
+.sign-in .account-form {
+  margin-top: 1.5rem;
 }
 
-.your-answers .hint {
+:is(.sign-in, .invitation) h1 {
+  font-size: 2rem;
+  line-height: 1.21875;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.settings .account-form .outlined {
+  justify-self: start;
+}
+
+.lead {
+  margin-top: 0.75rem;
+  color: var(--quiet);
+}
+
+.farewell {
+  font-weight: 500;
+}
+
+.farewell:not(:empty) {
   margin-bottom: 1rem;
 }
 
-.your-answers > button,
-.your-answers > .hint {
-  margin-top: 1.25rem;
+.swap {
+  margin-top: 0.75rem;
+  min-height: 2.75rem;
 }
 
-.note {
-  font-size: 0.9375rem;
-  color: var(--muted);
+.ways {
+  display: grid;
+  gap: 1.5rem;
+  margin-block: 2rem 1.5rem;
+}
+
+.ways > section {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.ways h2 {
+  font-size: 1rem;
+}
+
+/* what shows before the script has loaded */
+.before {
+  max-width: 30rem;
+  padding: 1rem var(--side-pad);
+}
+
+.before h1 {
+  margin-bottom: 1.75rem;
+}
+
+.before p + p {
+  margin-top: 0.75rem;
+}
+
+/* dialogs */
+
+dialog {
+  width: min(32rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  color: var(--ink);
+  background: var(--page);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.25);
+  /* whatever the line looks like that its button stands in */
+  font-size: 1rem;
+  text-align: start;
+  white-space: normal;
+}
+
+dialog::backdrop {
+  background: rgb(13 27 36 / 0.45);
+}
+
+dialog h2 {
+  margin-bottom: 1rem;
+  line-height: 1.75rem;
+}
+
+dialog > * + p,
+dialog .calls + p {
+  margin-top: 1rem;
+}
+
+dialog .account-form {
+  max-width: none;
+  margin-block: 1rem 0.75rem;
+}
+
+dialog .close {
+  position: absolute;
+  top: 0.9375rem;
+  right: 0.75rem;
 }
 
 /* the page to print */
 
 .summary {
-  box-sizing: border-box;
-  max-width: 50rem;
-  margin-inline: auto;
-  padding: 1.25rem 1.25rem 3rem;
+  max-width: 46rem;
 }
 
-.summary h1 {
-  margin-top: 1.5rem;
-  scroll-margin-top: 1rem;
-  font-size: 1.75rem;
-  font-weight: 400;
-}
-
-.summary h1:focus {
-  outline: none;
-}
-
-.summary .on-screen p {
+.summary .hint {
   margin-top: 0.75rem;
 }
 
-.summary section {
+.summary .title {
+  margin-top: 1.75rem;
+  font-size: 2rem;
+  line-height: 1.21875;
+  letter-spacing: -0.012em;
+}
+
+.summary .title + p {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+}
+
+.summary section,
+.summary > h3 {
   margin-top: 1.25rem;
   padding-top: 1rem;
   border-top: 1px solid var(--line);
@@ -1267,11 +882,7 @@ dialog .choices {
   width: 1.125rem;
   height: 1.125rem;
   margin: 0.25rem 0 0;
-  accent-color: var(--sage-edge);
-}
-
-.summary blockquote {
-  margin-top: 0;
+  accent-color: var(--ink);
 }
 
 .summary section > div + div {
@@ -1279,21 +890,265 @@ dialog .choices {
 }
 
 .left-out .row > div {
-  opacity: 0.6;
+  opacity: 0.7;
   text-decoration: line-through;
-}
-
-.summary > h2 {
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
 }
 
 .blank {
   height: 9rem;
   margin-block: 0.5rem 1rem;
   border: 1px solid var(--edge);
+  border-radius: var(--corner);
+}
+
+/* boxes to tick */
+
+.ticks {
+  display: grid;
+  min-width: 0;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.ticks legend {
+  padding: 0;
+  font-weight: 500;
+}
+
+.ticks label,
+.tick {
+  display: flex;
+  align-items: start;
+  gap: 0.625rem;
+  padding-block: 0.625rem;
+}
+
+:is(.ticks, .tick) input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.1875rem 0 0;
+  accent-color: var(--ink);
+}
+
+.code {
+  width: fit-content;
+  margin-top: 0.5rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px dashed var(--edge);
   border-radius: 0.5rem;
+  font-family: ui-monospace, monospace;
+  font-size: 1.25rem;
+  user-select: all;
+}
+
+
+@media (min-width: 60rem) {
+  .settings > section {
+    grid-template-columns: 12rem minmax(0, 1fr);
+  }
+
+  /* both scroll by themselves, as in a mail program */
+  .screen-answers:has(.answers) {
+    padding-block: 0;
+  }
+
+  .answers {
+    display: grid;
+    grid-template-columns: clamp(17rem, 30vw, 24rem) minmax(0, 1fr);
+  }
+
+  .answers > * {
+    position: sticky;
+    top: calc(var(--demo) + var(--bar));
+    height: calc(100dvh - var(--demo) - var(--bar));
+    padding-block: 0.25rem 2rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  /* room for the color of a row on both sides of its text */
+  .list {
+    margin-left: -0.75rem;
+    padding-inline: 0.75rem 2rem;
+  }
+
+  article {
+    max-width: none;
+    padding-inline: 2.5rem 0;
+    border-left: 1px solid var(--line);
+  }
+
+  article > * {
+    max-width: 40rem;
+  }
+
+  .list [aria-current] {
+    background: var(--tint-2);
+  }
+
+  .all {
+    display: none;
+  }
+}
+
+/* one at a time where there is no room for both */
+@media (max-width: 59.99rem) {
+  .answers:not(.has-picked) > article,
+  .has-picked > .list {
+    display: none;
+  }
+
+  .all {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-bottom: 0.5rem;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  :root {
+    --tabs: calc(4rem + env(safe-area-inset-bottom));
+    --side-pad: 1.25rem;
+  }
+
+  .app {
+    display: block;
+    --beside: 0rem;
+  }
+
+  .app:has(.tabs) {
+    padding-bottom: var(--tabs);
+  }
+
+  .tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    flex-direction: row;
+    gap: 0.25rem;
+    height: var(--tabs);
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+
+  .tabs .brand,
+  .tabs [data-to="summary"],
+  .tabs .who,
+  .tabs .count {
+    display: none;
+  }
+
+  .tabs > a,
+  .tabs .foot {
+    flex: 1;
+  }
+
+  .side.tabs a {
+    justify-content: center;
+    min-height: 3rem;
+    padding-inline: 0;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  /* a client has the settings in Sharing */
+  .tabs.three .foot {
+    display: none;
+  }
+
+  .tabs a[data-within] {
+    font-weight: 600;
+    background: var(--line);
+  }
+
+  .tabs .foot {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .question label,
+  :is(.sign-in, .invitation) h1,
+  .summary .title {
+    font-size: 1.625rem;
+    line-height: 1.23;
+  }
+
+  .today {
+    margin-top: 0.75rem;
+  }
+
+  .box {
+    margin-top: 1.25rem;
+  }
+
+  .box .actions {
+    gap: 0.5rem;
+  }
+
+  .box .actions .quiet {
+    padding-inline: 0.75rem;
+  }
+
+  .calls {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* so that the button under the box can be seen without scrolling */
+@media (max-height: 32rem) {
+  .box textarea {
+    min-height: 5rem;
+  }
+
+  .box:has([data-open="true"]) textarea {
+    min-height: 8rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .small {
+    min-height: 2.75rem;
+  }
+
+  .crisis-lines a {
+    padding-block: 0.625rem;
+  }
+
+  /* words in a line of text are as high as a finger needs, without moving the lines */
+  :is(.text, .theme, .demo-ways a, .brand, .pane > header a, main a:not([class])) {
+    position: relative;
+  }
+
+  :is(.text, .theme, .demo-ways a, .brand, .pane > header a, main a:not([class]))::after {
+    content: "";
+    position: absolute;
+    inset: -0.9375rem -0.25rem;
+  }
+}
+
+/* high contrast mode replaces the color that says what is open */
+@media (forced-colors: active) {
+  :is(nav, .list) [aria-current]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transition: opacity 150ms ease-out;
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+    }
+  }
 }
 
 @media print {
@@ -1309,22 +1164,34 @@ dialog .choices {
 
   body {
     line-height: 1.4;
-    background: none;
   }
 
+  /* the height of a window is more than a sheet has, and would fill a second one with nothing */
+  .app {
+    display: block;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .side,
+  .pane > header,
   .on-screen,
   .left-out,
   .summary input {
     display: none;
   }
 
-  .summary {
-    max-width: none;
+  .pane > main {
     padding: 0;
   }
 
-  .summary h1 {
+  .summary {
+    max-width: none;
+  }
+
+  .summary .title {
     margin-top: 0;
+    font-size: 1.625rem;
   }
 
   .summary section {
@@ -1345,463 +1212,4 @@ dialog .choices {
     height: 7rem;
     break-inside: avoid;
   }
-}
-
-.ask:focus,
-.ask .panel:focus,
-.map h2:focus {
-  outline: none;
-}
-
-.ask label {
-  display: block;
-  max-width: 44rem;
-  margin-top: 0.375rem;
-  font-size: 1.375rem;
-  font-weight: 450;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-
-.ask [role="alert"] {
-  margin-block: 0.5rem 1rem;
-}
-
-/* room for its first line, so that nothing below moves when a wait starts */
-.waiting {
-  min-height: 1.5rem;
-  margin-top: 0.75rem;
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-/* an error takes the place of the wait */
-.waiting:has(+ [role="alert"]) {
-  min-height: 0;
-}
-
-a[href^="tel:"],
-a[href^="sms:"] {
-  white-space: nowrap;
-}
-
-.ask p[role="alert"],
-.ask .error {
-  font-weight: 500;
-  color: var(--alert);
-}
-
-.ask .error {
-  margin-bottom: 0.5rem;
-}
-
-.notice {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.notice p + p {
-  margin-top: 0.625rem;
-}
-
-.panel {
-  margin-bottom: 1.75rem;
-  scroll-margin-top: 1.25rem;
-}
-
-.panel h2 {
-  margin-top: 1.25rem;
-}
-
-.panel h2:first-child {
-  margin-top: 0;
-}
-
-.panel > p + p {
-  margin-top: 0.75rem;
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.375rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tags li {
-  padding: 0.125rem 0.75rem;
-  border-radius: 0.5rem;
-  background: var(--sage);
-}
-
-.emergency {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.crisis-lines {
-  margin: 0.75rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.crisis-lines li {
-  padding: 0.625rem 0;
-  border-top: 1px solid var(--line);
-}
-
-.saved {
-  margin-bottom: 1rem;
-  color: var(--muted);
-}
-
-.answered {
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--line);
-}
-
-.recorded {
-  margin-top: 0.5rem;
-}
-
-.recorded > :not(button) {
-  margin-top: 0.75rem;
-}
-
-blockquote {
-  margin: 0.5rem 0 0;
-  white-space: pre-wrap;
-}
-
-/* feedback, what is stored and the link to the code */
-
-footer {
-  display: grid;
-  gap: 2.5rem;
-  border-top: 1px solid var(--line);
-}
-
-footer label {
-  font-weight: 500;
-}
-
-footer h2:focus {
-  outline: none;
-}
-
-footer [role="status"],
-footer details {
-  margin-top: 0.75rem;
-}
-
-footer [role="status"]:empty {
-  margin: 0;
-}
-
-/* only there to switch everything in it off at once */
-.plain {
-  display: contents;
-}
-
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.choices .text {
-  min-height: 2.75rem;
-}
-
-.sure {
-  margin-top: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--rose-edge);
-  border-radius: 0.5rem;
-}
-
-.account-form {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  max-width: 26rem;
-  margin-block: 0.75rem 1rem;
-}
-
-.account-form label {
-  margin-top: 0.25rem;
-  font-size: 1.0625rem;
-  font-weight: 500;
-}
-
-.account-form details {
-  width: 100%;
-  margin-top: 0;
-}
-
-.account-form [type="submit"] {
-  margin-top: 0.5rem;
-}
-
-.account-form [role="alert"] {
-  color: var(--alert);
-}
-
-.hint {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-/* above the answer box, so the crisis lines stay right under the box */
-.sign-in {
-  padding: 1rem 1.25rem 1.25rem;
-  border-radius: 0.5rem;
-  background: var(--tint);
-}
-
-.about ul {
-  margin: 0.5rem 0 0;
-  padding-left: 1.125rem;
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.about li {
-  margin-top: 0.5rem;
-}
-
-.about li::marker {
-  color: var(--edge);
-}
-
-@media (min-width: 56rem) {
-  .ask {
-    grid-template-columns: minmax(0, 1fr) 20rem;
-    gap: 2rem 4rem;
-  }
-
-  footer {
-    grid-template-columns: 1fr 1fr;
-    gap: 2.5rem 5rem;
-  }
-}
-
-@media (max-width: 40rem) {
-  .your-answers > details > summary {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  /* under the date and the arrow */
-  .your-answers > details > summary > span + span {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-
-  .your-answers > details > div {
-    padding-left: 0;
-  }
-}
-
-@media (max-width: 30rem) {
-  /* leaves the slider room to be dragged */
-  .until .as-of {
-    min-width: 3.25rem;
-  }
-
-  .until .as-of span {
-    display: none;
-  }
-
-  .ask button:not(.text),
-  footer button:not(.text) {
-    width: 100%;
-  }
-
-  /* grows with the answer, so all of it can be read before it is sent */
-  .ask textarea {
-    min-height: 8.75rem;
-    max-height: 60svh;
-    field-sizing: content;
-  }
-}
-
-/* sharing with a therapist, and the demo of it with made-up people */
-
-.band {
-  padding: 1.25rem
-    max(1.25rem, calc((100% - 84rem) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
-}
-
-/* stays at the top of the screen, so no part of the demo is on it without these words */
-.made-up {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1.25rem;
-  padding: 0.5rem
-    max(1.25rem, calc((100% - 84rem) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
-  border-bottom: 1px solid var(--periwinkle-edge);
-  background: var(--periwinkle);
-}
-
-.made-up p {
-  flex: none;
-  font-size: 0.75rem;
-}
-
-h2 .made-up-note {
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
-/* one row that scrolls sideways when the names do not fit */
-.made-up .chips {
-  flex-wrap: nowrap;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.made-up .chip {
-  flex: none;
-  border-color: var(--periwinkle-edge);
-}
-
-.made-up .chip[aria-pressed="true"] {
-  background: var(--ground);
-}
-
-/* the row scrolls and would cut an outline off */
-.made-up .chip:focus-visible {
-  outline-offset: -2px;
-}
-
-/* what the Map scrolls to would end up under the bar */
-.demo .canvas button,
-.demo .detail h3 {
-  scroll-margin-top: 7rem;
-}
-
-.patients,
-.shares {
-  margin: 0.75rem 0 1.25rem;
-  padding: 0;
-  list-style: none;
-}
-
-.patients li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.5rem;
-}
-
-.map .tags {
-  margin-bottom: 1.25rem;
-}
-
-.sharing > p,
-.sharing form,
-.sharing .sure {
-  max-width: 44rem;
-}
-
-.sharing h3 {
-  margin-top: 1.75rem;
-}
-
-.shares > li {
-  padding-block: 0.875rem;
-  border-top: 1px solid var(--line);
-}
-
-.ticks {
-  display: grid;
-  margin: 1rem 0;
-  padding: 0;
-  border: 0;
-}
-
-.ticks legend {
-  padding: 0;
-  font-weight: 500;
-}
-
-.ticks label,
-.account-form .tick {
-  display: flex;
-  align-items: start;
-  gap: 0.625rem;
-  padding-block: 0.5rem;
-  font-weight: 350;
-}
-
-.ticks input,
-.account-form .tick input {
-  flex: none;
-  width: 1.125rem;
-  min-height: 0;
-  height: 1.125rem;
-  margin: 0.25rem 0 0;
-  padding: 0;
-  accent-color: var(--sage-edge);
-}
-
-.code {
-  width: fit-content;
-  margin-top: 0.5rem;
-  padding: 0.375rem 0.875rem;
-  border: 1px dashed var(--edge);
-  border-radius: 0.5rem;
-  font-family: ui-monospace, monospace;
-  font-size: 1.25rem;
-  user-select: all;
-}
-
-/* the Map a therapist gets, inside the list of invites. The room below is for the panel of a
-   picked theme, which on a phone reaches 2.5rem past the end of the Map */
-.preview {
-  margin-top: 1rem;
-  padding: 0 0 2.5rem;
-  border: 0;
-}
-
-@media (min-width: 40rem) {
-  .made-up {
-    flex-wrap: nowrap;
-  }
-}
-
-/* the panel beside the Map starts under the bar */
-@media (min-width: 72rem), (min-width: 40rem) and (max-height: 30rem) {
-  .demo .detail {
-    top: 4rem;
-    max-height: calc(100svh - 4rem);
-  }
-}
-
-@media (min-width: 56rem) {
-  footer .sharing {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 30rem) {
-  /* the names and dots of the Map keep their own width */
-  .preview button:not(.text) {
-    width: auto;
-  }
-}
-
-.band [role="alert"] {
-  margin-bottom: 0.75rem;
-  color: var(--alert);
 }

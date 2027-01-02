@@ -1,13 +1,38 @@
 import { useRef, useState } from "react";
 import { type Me, deleteAnswers, deleteMe, getExport, isUnknownToken } from "./api";
 import { answers } from "./kinds";
-import { saveSession } from "./session";
+import type { Side } from "./session";
+import { Section } from "./shell/Section";
 
 type Choice = "answers" | "everything";
 
-type Props = { me: Me | null; onDeleted: () => void; onLost: () => void };
+type Props = {
+  me: Me | null;
+  side: Side;
+  onAnswersDeleted: () => void;
+  onEverythingDeleted: () => void;
+  onLost: () => void;
+};
 
-export function YourData({ me, onDeleted, onLost }: Props) {
+// what there is of this person, and what goes with it
+const STORED: Record<Side, (count: string) => string> = {
+  therapist: () =>
+    "Your account, your open invitations, and for each client the dates and the agreement you entered.",
+  client: (count) =>
+    `${count} stored, with their themes, your line for the next session, what you share, who looked and any feedback you sent.`,
+  journal: (count) => `${count} stored, with the replies, your changes to the map and any feedback you sent.`,
+  none: (count) => `${count} stored.`,
+};
+const GONE: Record<Side, (count: string) => string> = {
+  therapist: () =>
+    "your invitations, and the dates and agreements you entered. Your clients keep their answers, and you can no longer open them. Their list of who looked keeps your name",
+  client: (count) =>
+    `${count} and the map made from them, your line for the next session, your feedback, and the connection to your therapist with the list of who looked. What your therapist has read or copied stays with them`,
+  journal: (count) => `${count}, your map and your feedback`,
+  none: (count) => `${count}, your map and your feedback`,
+};
+
+export function YourData({ me, side, onAnswersDeleted, onEverythingDeleted, onLost }: Props) {
   const [asking, setAsking] = useState<Choice | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -38,15 +63,14 @@ export function YourData({ me, onDeleted, onLost }: Props) {
 
   function remove(choice: Choice) {
     return run(async () => {
-      if (choice === "answers") {
-        await deleteAnswers();
-      } else {
+      if (choice === "everything") {
         await deleteMe();
-        saveSession(null);
+        return onEverythingDeleted();
       }
-      setMessage(choice === "answers" ? "Your answers are deleted." : "Everything is deleted.");
+      await deleteAnswers();
+      setMessage("Your answers are deleted.");
       close();
-      onDeleted();
+      onAnswersDeleted();
     });
   }
 
@@ -56,24 +80,18 @@ export function YourData({ me, onDeleted, onLost }: Props) {
   }
 
   return (
-    <section aria-label="Your data">
-      <h2 id="your-data" ref={heading} tabIndex={-1}>
-        Your data
-      </h2>
+    <Section title="Your data" heading={heading}>
       {me ? (
-        <p>
-          {answers(me.answers)} stored, with the replies, your changes to the Map and any feedback
-          you sent.
-        </p>
+        <p>{STORED[side](answers(me.answers))}</p>
       ) : (
         <p>Nothing is stored about you. That starts with the first answer you send.</p>
       )}
       {me && !asking && (
-        <div className="choices">
+        <div className="actions">
           <button type="button" className="outlined" onClick={download} disabled={busy}>
             Download my data
           </button>
-          {me.username && (
+          {me.username && side !== "therapist" && (
             <button type="button" className="outlined" onClick={() => setAsking("answers")}>
               Delete my answers
             </button>
@@ -86,12 +104,14 @@ export function YourData({ me, onDeleted, onLost }: Props) {
       {me && asking && (
         <div role="group" aria-label="Are you sure?" className="sure">
           <p id="sure">
-            {asking === "answers"
-              ? `This deletes ${answers(me.answers)}, your Map and your feedback. Your account stays.`
-              : `This deletes ${answers(me.answers)}, your Map, your feedback${me.username ? " and your account" : ""}.`}{" "}
+            This deletes {asking === "everything" && me.username && "your account, "}
+            {GONE[side](answers(me.answers))}. {asking === "answers" && "Your account stays. "}
+            {asking === "answers" &&
+              me.has_therapist &&
+              "For 30 days your therapist's list says that you no longer share. "}
             It cannot be undone.
           </p>
-          <div className="choices">
+          <div className="actions">
             {/* the focus starts on the answer that does no harm */}
             <button type="button" className="outlined" aria-describedby="sure" autoFocus onClick={close}>
               Keep it
@@ -103,6 +123,6 @@ export function YourData({ me, onDeleted, onLost }: Props) {
         </div>
       )}
       {message && <p role="status">{message}</p>}
-    </section>
+    </Section>
   );
 }

@@ -1,9 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
-import crisis from "../../src/depthmap/data/crisis_resources.json";
-import { About } from "./About";
-import { reads } from "./fakeServer";
-import { IN_DANGER, Notice } from "./Notice";
+import { WhatIsStored } from "./About";
+import { IN_DANGER } from "./crisis";
+import { CrisisLine, Notice } from "./Notice";
 
 test("says when no AI model is behind the replies", () => {
   render(<Notice readers={{ provider: "fake", risk_check: null }} />);
@@ -29,16 +28,16 @@ test("says when a model writes the replies", () => {
   expect(screen.getByText(/open AI model.*writes the reply/)).toBeTruthy();
 });
 
-test("the emergency numbers do not wait for the server", () => {
-  render(<Notice />);
-  expect(screen.getByText(reads(IN_DANGER))).toBeTruthy();
-  const outside = crisis.locales["en-US"].resources.find((line) => line.id === "outside-us")!;
-  expect(screen.getByText(reads(`${outside.name}: ${outside.contact}`))).toBeTruthy();
+test("the emergency numbers can be tapped", () => {
+  const { container } = render(<CrisisLine />);
+  expect(container.textContent).toBe(`${IN_DANGER} Outside the US`);
+  const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+  expect(links).toEqual(["tel:911", "tel:988"]);
 });
 
 test("deleting is not said to reach what Anthropic got, whatever it was sent for", () => {
-  const { rerender } = render(<About readers={{ provider: "fake", risk_check: "anthropic" }} />);
+  const { rerender } = render(<WhatIsStored side="journal" readers={{ provider: "fake", risk_check: "anthropic" }} />);
   expect(screen.getByText(/does not reach what was sent to Anthropic/)).toBeTruthy();
-  rerender(<About readers={{ provider: "fake", risk_check: null }} />);
+  rerender(<WhatIsStored side="journal" readers={{ provider: "fake", risk_check: null }} />);
   expect(screen.queryByText(/does not reach what was sent to Anthropic/)).toBeNull();
 });

@@ -1,0 +1,293 @@
+/* the client's own screens. What the client wrote is large, as on the therapist's page */
+
+.today.client-today {
+  margin-top: clamp(0.5rem, 4dvh, 2.25rem);
+}
+
+.client-today .question label {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.client-today .box {
+  margin-top: 1.25rem;
+}
+
+.client-today .crisis-line {
+  margin-top: 0.75rem;
+}
+
+.saved {
+  scroll-margin-top: calc(var(--bar) + var(--demo) + 1rem);
+}
+
+.saved :is(p, .actions, [role="status"]:not(:empty)) {
+  margin-top: 0.75rem;
+}
+
+.saved [role="status"] > p {
+  margin-top: 0;
+}
+
+.saved > h2 {
+  font-size: 1.25rem;
+}
+
+.saved > blockquote {
+  margin-top: 0.25rem;
+  font-size: 1.1875rem;
+  line-height: 1.58;
+}
+
+/* two answers of the same weight */
+.choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.for-session {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.for-session h2 {
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.for-session h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.for-session [role="status"]:empty {
+  display: none;
+}
+
+.for-session blockquote {
+  margin-top: 0.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.for-session :is(label, .note, textarea) {
+  display: block;
+}
+
+.for-session .actions {
+  display: flex;
+  margin-top: 0.25rem;
+}
+
+.line-to-send > h3 + p {
+  margin-top: 0.25rem;
+}
+
+.for-session form > * + * {
+  margin-top: 0.5rem;
+}
+
+.for-session form > .actions {
+  margin-top: 0.75rem;
+}
+
+.for-session label {
+  font-weight: 600;
+}
+
+.for-session textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  font: inherit;
+  color: inherit;
+  background: var(--page);
+  resize: vertical;
+}
+
+.not-sent:empty {
+  display: none;
+}
+
+.not-sent > * + * {
+  margin-top: 0.75rem;
+}
+
+/* under an answer: how it is sorted, what goes with it, and who can read it */
+
+.who-reads {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.who-reads > *,
+.saved .who-reads :is(p, .actions, [role="status"]) {
+  margin-top: 0;
+}
+
+.who-reads [role="status"]:empty {
+  display: none;
+}
+
+.sorted ul {
+  max-width: 26rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sorted li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.sorted li > button {
+  flex: none;
+  min-height: 2.75rem;
+}
+
+.sorted .off {
+  color: var(--quiet);
+}
+
+.worded {
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.worded h3 {
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.worded dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.125rem 0.75rem;
+  margin: 0.25rem 0 0;
+}
+
+.worded dd {
+  margin: 0;
+}
+
+.worded dl + p {
+  margin-top: 0.5rem;
+}
+
+.pick {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.pick > * + * {
+  margin-top: 0.25rem;
+}
+
+.pick label {
+  font-weight: 500;
+}
+
+.pick select {
+  width: 100%;
+  max-width: 26rem;
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  font: inherit;
+  color: inherit;
+  background: var(--page);
+}
+
+.who-reads + .error {
+  margin-top: 0.75rem;
+}
+
+.who-reads ~ :is(.actions, .sure) {
+  margin-top: 1.25rem;
+}
+
+.settings .log {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings .log li {
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.told > * + * {
+  margin-top: 0.75rem;
+}
+
+.told ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding-left: 1.125rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* the therapist's page, for the client to look at */
+.own-preview {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.own-preview > .note {
+  max-width: 40rem;
+}
+
+.own-preview > .client-page {
+  margin-top: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.invitation main > p,
+.invitation main > .actions,
+.invitation form > * + *,
+.invitation main > form {
+  margin-top: 1rem;
+}
+
+.invitation h1 + .actions {
+  margin-top: 1.5rem;
+}
+
+.code-form + p {
+  margin-top: 1rem;
+}
+
+.code-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 30rem) {
+  .code-form {
+    grid-template-columns: 1fr;
+  }
+}
