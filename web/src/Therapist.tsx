@@ -215,7 +215,7 @@ export function Therapist({ token, onLost }: Props) {
               <div>
                 <h2>
                   {picked.name}
-                  {picked.made_up && ", made up"}
+                  {picked.made_up && <small className="made-up-note">, made up</small>}
                 </h2>
                 <p>Only what {picked.name} chose to share. They can see each time you open it.</p>
               </div>
