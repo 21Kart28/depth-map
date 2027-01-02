@@ -73,7 +73,7 @@ export const refuse = (status: number, error: string, rest: object = {}) =>
 export const reads = (text: string) => (_: string, node: Element | null) => node?.textContent === text;
 
 type Override = () => Response | Promise<Response>;
-type Known = { username: string | null; answers: number; provider?: string };
+type Known = { username: string | null; answers: number; provider?: string; role?: string };
 
 // the parts of the API the page uses. people is who the server knows, by token; answers replaces
 // the reply of one route, such as "POST /entries"
@@ -90,7 +90,7 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     const enter = (who: Known) => {
       const token = `token-${++made}`;
       people.set(token, who);
-      return Response.json({ provider: "fake", ...who, token }, { status: 201 });
+      return Response.json({ provider: "fake", role: "patient", ...who, token }, { status: 201 });
     };
 
     if (answers[route]) return answers[route]();
@@ -98,7 +98,8 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     if (route === "GET /questions/next") return Response.json(QUESTION);
     if (route === "POST /guests") return enter({ username: null, answers: 0 });
     if (route === "POST /accounts") {
-      return enter({ username: body.username, answers: person?.answers ?? 0 });
+      const role = body.therapist ? "therapist" : "patient";
+      return enter({ username: body.username, answers: person?.answers ?? 0, role });
     }
     if (route === "POST /sessions") return enter({ username: body.username, answers: 1 });
     if (route === "POST /feedback") return Response.json({}, { status: 201 });
@@ -110,7 +111,7 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     }
     if (route === "POST /me/invite") person.provider = "anthropic";
     if (route === "GET /me" || route === "POST /me/invite") {
-      return Response.json({ provider: "fake", ...person });
+      return Response.json({ provider: "fake", role: "patient", ...person });
     }
     if (route === "GET /entries") {
       return Response.json(Array.from({ length: person.answers }, (_, n) => listed(person.answers - n)));
@@ -118,6 +119,9 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     if (route.startsWith("DELETE /entries/")) person.answers--;
     if (route === "GET /me/export") return Response.json({ username: person.username, entries: [] });
     if (route === "GET /map") return Response.json(person.answers ? MAP : NO_MAP);
+    if (route === "GET /me/sharing") {
+      return Response.json({ allowed: false, choices: [], shares: [], views: [] });
+    }
     if (route === "DELETE /me/answers") person.answers = 0;
     if (route === "DELETE /me" || route === "DELETE /sessions") people.delete(sent);
     return init?.method === "DELETE"

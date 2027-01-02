@@ -20,12 +20,14 @@ type Props = {
   only: Kind | null;
   // the themes that have nothing to do with the one that is picked, or with the filter
   dim: Set<string>;
+  readOnly: boolean;
   onTheme: (id: string) => void;
   onBranch: (id: string) => void;
 };
 
-export const themeButton = (id: string) => `theme-${id}`;
-export const branchButton = (id: string) => `branch-${id}`;
+// the shared Map has ids of its own, because it can be on the page with the person's own Map
+export const themeButton = (id: string, shared = false) => `${shared ? "shared-" : ""}theme-${id}`;
+export const branchButton = (id: string, shared = false) => `${shared ? "shared-" : ""}branch-${id}`;
 export const tieKey = (link: Pick<MapLink, "source" | "target">) => `${link.source} ${link.target}`;
 
 export function MindMap(props: Props) {
@@ -36,7 +38,7 @@ export function MindMap(props: Props) {
   return (
     <div className="tree">
       <Lines {...props} />
-      <p className="you">You</p>
+      <p className="you">{props.readOnly ? "Person" : "You"}</p>
       {[rows.slice(0, half), rows.slice(half)].map((side, n) => (
         <ul key={n} className={n === 0 ? "side right" : "side left"}>
           {side.map((row) => (
@@ -45,6 +47,7 @@ export function MindMap(props: Props) {
                 row={row}
                 shown={shown}
                 quiet={(picked ?? only) !== null && row.themes.every((theme) => dim.has(theme.id))}
+                readOnly={props.readOnly}
                 onPress={() => props.onBranch(row.branch.id)}
               />
               <ul>
@@ -60,7 +63,13 @@ export function MindMap(props: Props) {
   );
 }
 
-function BranchButton(props: { row: Row; shown: Map<string, Moment>; quiet: boolean; onPress: () => void }) {
+function BranchButton(props: {
+  row: Row;
+  shown: Map<string, Moment>;
+  quiet: boolean;
+  readOnly: boolean;
+  onPress: () => void;
+}) {
   const { row, shown, quiet, onPress } = props;
   const { branch, folded, foldable, open } = row;
   const count = row.themes.filter((theme) => theme.entry_ids.some((id) => shown.has(id))).length + folded;
@@ -69,7 +78,7 @@ function BranchButton(props: { row: Row; shown: Map<string, Moment>; quiet: bool
   return (
     <button
       type="button"
-      id={branchButton(branch.id)}
+      id={branchButton(branch.id, props.readOnly)}
       className={quiet || !count ? "pill quiet" : "pill"}
       aria-label={`${name}, ${count === 1 ? "1 theme" : `${count} themes`}`}
       aria-expanded={foldable ? open : undefined}
@@ -86,7 +95,8 @@ function BranchButton(props: { row: Row; shown: Map<string, Moment>; quiet: bool
   );
 }
 
-function ThemeNode({ theme, shown, yours, asOf, picked, only, dim, onTheme }: { theme: MapTheme } & Props) {
+function ThemeNode(props: { theme: MapTheme } & Props) {
+  const { theme, shown, yours, asOf, picked, only, dim, readOnly, onTheme } = props;
   const ids = theme.entry_ids.filter((id) => shown.has(id));
   const own = ids.filter((id) => yours.has(id)).length;
   return (
@@ -94,7 +104,7 @@ function ThemeNode({ theme, shown, yours, asOf, picked, only, dim, onTheme }: { 
     <li style={{ visibility: ids.length ? undefined : "hidden" }}>
       <button
         type="button"
-        id={themeButton(theme.id)}
+        id={themeButton(theme.id, readOnly)}
         className={`theme${dim.has(theme.id) ? " faded" : ""}${isRecurring(theme, asOf) ? " recurring" : ""}`}
         aria-label={`${theme.label}, ${answers(ids.length)}${own ? `, ${own} of them yours` : ""}: ${marked(theme, ids)}`}
         aria-pressed={picked === theme.id}
@@ -129,7 +139,7 @@ type Drawing = {
 };
 
 // The browser lays out the names and the dots; the lines are drawn between where they ended up
-function Lines({ rows, ties, shown, asOf, dim, picked }: Props) {
+function Lines({ rows, ties, shown, asOf, dim, picked, readOnly }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [drawing, setDrawing] = useState<Drawing>({ trunks: [], twigs: [], arcs: [] });
 
@@ -152,11 +162,11 @@ function Lines({ rows, ties, shown, asOf, dim, picked }: Props) {
     const names: Box[] = [];
     const next: Drawing = { trunks: [], twigs: [], arcs: [] };
     for (const { branch, themes } of rows) {
-      const pill = box(document.getElementById(branchButton(branch.id))!);
+      const pill = box(document.getElementById(branchButton(branch.id, readOnly))!);
       pills.push(pill);
       next.trunks.push(trunk(you, pill, twoSided));
       for (const theme of themes.filter((item) => item.entry_ids.some((id) => shown.has(id)))) {
-        const button = document.getElementById(themeButton(theme.id))!;
+        const button = document.getElementById(themeButton(theme.id, readOnly))!;
         names.push(box(button));
         const beads = box(button.querySelector(".beads")!);
         const y = (beads.top + beads.bottom) / 2;

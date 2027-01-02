@@ -1628,3 +1628,175 @@ footer [role="status"]:empty {
     field-sizing: content;
   }
 }
+
+/* sharing with a therapist, and the demo of it with made-up people */
+
+.band {
+  padding: 1.25rem
+    max(1.25rem, calc((100% - 84rem) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+/* stays at the top of the screen, so no part of the demo is on it without these words */
+.made-up {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.5rem
+    max(1.25rem, calc((100% - 84rem) / 2), env(safe-area-inset-left), env(safe-area-inset-right));
+  border-bottom: 1px solid var(--periwinkle-edge);
+  background: var(--periwinkle);
+}
+
+.made-up p {
+  flex: none;
+  font-weight: 500;
+}
+
+/* one row that scrolls sideways when the names do not fit */
+.made-up .chips {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.made-up .chip {
+  flex: none;
+  border-color: var(--periwinkle-edge);
+}
+
+.made-up .chip[aria-pressed="true"] {
+  background: var(--ground);
+}
+
+/* the row scrolls and would cut an outline off */
+.made-up .chip:focus-visible {
+  outline-offset: -2px;
+}
+
+/* what the Map scrolls to would end up under the bar */
+.demo .canvas button,
+.demo .detail h3 {
+  scroll-margin-top: 7rem;
+}
+
+.patients,
+.shares {
+  margin: 0.75rem 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.patients li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.map .tags {
+  margin-bottom: 1.25rem;
+}
+
+.sharing > p,
+.sharing form,
+.sharing .sure {
+  max-width: 44rem;
+}
+
+.sharing h3 {
+  margin-top: 1.75rem;
+}
+
+.shares > li {
+  padding-block: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.ticks {
+  display: grid;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.ticks legend {
+  padding: 0;
+  font-weight: 500;
+}
+
+.ticks label,
+.account-form .tick {
+  display: flex;
+  align-items: start;
+  gap: 0.625rem;
+  padding-block: 0.5rem;
+  font-weight: 350;
+}
+
+.ticks input,
+.account-form .tick input {
+  flex: none;
+  width: 1.125rem;
+  min-height: 0;
+  height: 1.125rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  accent-color: var(--sage-edge);
+}
+
+.code {
+  width: fit-content;
+  margin-top: 0.5rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px dashed var(--edge);
+  border-radius: 0.5rem;
+  font-family: ui-monospace, monospace;
+  font-size: 1.25rem;
+  user-select: all;
+}
+
+/* the Map a therapist gets, inside the list of invites. The room below is for the panel of a
+   picked theme, which on a phone reaches 2.5rem past the end of the Map */
+.preview {
+  margin-top: 1rem;
+  padding: 0 0 2.5rem;
+  border: 0;
+}
+
+@media (min-width: 40rem) {
+  .made-up {
+    flex-wrap: nowrap;
+  }
+}
+
+/* the panel beside the Map starts under the bar */
+@media (min-width: 72rem), (min-width: 40rem) and (max-height: 30rem) {
+  .demo .detail {
+    top: 4rem;
+    max-height: calc(100svh - 4rem);
+  }
+}
+
+@media (min-width: 56rem) {
+  footer .sharing {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 30rem) {
+  /* the names and dots of the Map keep their own width */
+  .preview button:not(.text) {
+    width: auto;
+  }
+}
+
+.band [role="alert"] {
+  margin-bottom: 0.75rem;
+  color: var(--alert);
+}

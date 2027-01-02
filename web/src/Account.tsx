@@ -2,12 +2,14 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { type Credentials, type Me, newAccount, sendInviteCode, signIn } from "./api";
 import { answers } from "./kinds";
 
-type FormProps = { isNew?: boolean; name?: string; onDone: () => void };
+// sharing: real accounts can share with a therapist here, so a new one can be a therapist's
+type FormProps = { isNew?: boolean; sharing?: boolean; name?: string; onDone: () => void };
 
-export function AccountForm({ isNew = false, name, onDone }: FormProps) {
+export function AccountForm({ isNew = false, sharing = false, name, onDone }: FormProps) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [therapist, setTherapist] = useState(false);
   const id = useId();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -18,7 +20,7 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
     setBusy(true);
     setError("");
     try {
-      await (isNew ? newAccount(typed) : signIn(typed));
+      await (isNew ? newAccount(therapist ? { ...typed, therapist } : typed) : signIn(typed));
       onDone();
     } catch (failure) {
       setError((failure as Error).message);
@@ -61,6 +63,15 @@ export function AccountForm({ isNew = false, name, onDone }: FormProps) {
           At least 15 characters, for example a few words in a row. Keep it somewhere safe: this
           page never asks for your email, so there is no password reset.
         </p>
+      )}
+      {isNew && sharing && (
+        <label className="tick">
+          <input type="checkbox" checked={therapist} onChange={() => setTherapist(!therapist)} />
+          <span>
+            This account is for a therapist{" "}
+            <span className="note">It has no journal. It reads what patients share with it.</span>
+          </span>
+        </label>
       )}
       <button type="submit" disabled={busy}>
         {isNew ? "Make the account" : "Sign in"}
@@ -110,6 +121,7 @@ function InviteForm({ onTried }: { onTried: (joined: boolean) => void }) {
 
 type DialogProps = {
   isNew: boolean;
+  sharing: boolean;
   me: Me | null | undefined;
   name?: string;
   onSwap: () => void;
@@ -117,7 +129,7 @@ type DialogProps = {
   onClose: () => void;
 };
 
-export function AccountDialog({ isNew, me, name, onSwap, onDone, onClose }: DialogProps) {
+export function AccountDialog({ isNew, sharing, me, name, onSwap, onDone, onClose }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const written = me && !me.username ? me.answers : 0;
@@ -141,7 +153,7 @@ export function AccountDialog({ isNew, me, name, onSwap, onDone, onClose }: Dial
           </p>
         )
       )}
-      <AccountForm key={String(isNew)} isNew={isNew} name={name} onDone={onDone} />
+      <AccountForm key={String(isNew)} isNew={isNew} sharing={sharing} name={name} onDone={onDone} />
       <div className="choices">
         <button type="button" className="text" onClick={onSwap}>
           {isNew ? "I have an account" : "Make an account"}

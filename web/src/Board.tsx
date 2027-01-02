@@ -23,11 +23,14 @@ type Props = {
   madeUp?: boolean;
   // on the example, the entries that are the visitor's own
   yours?: Set<string>;
-  onAction: (action: MapAction) => void;
-  onSummary: () => void;
+  // for a Map someone else shared: nothing on it can be changed, and there is no summary to print
+  readOnly?: boolean;
+  onAction?: (action: MapAction) => void;
+  onSummary?: () => void;
 };
 
-export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary }: Props) {
+export function Board(props: Props) {
+  const { map, madeUp = false, yours = NOBODY, readOnly = false, onAction, onSummary } = props;
   const [lens, setLens] = useState<(typeof LENSES)[number]>(LENSES[0]);
   const [asList, setAsList] = useState(false);
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -122,7 +125,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: "nearest" });
     // on a phone the panel covers the lower part of the map
-    document.getElementById(themeButton(id))?.scrollIntoView({ block: "nearest" });
+    document.getElementById(themeButton(id, readOnly))?.scrollIntoView({ block: "nearest" });
   }
 
   function pickBranch(id: string) {
@@ -132,14 +135,14 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
       setOpened(next);
       setSelected({ type: "branch", id });
     });
-    document.getElementById(branchButton(id))?.scrollIntoView({ block: "nearest" });
+    document.getElementById(branchButton(id, readOnly))?.scrollIntoView({ block: "nearest" });
   }
 
   function close() {
     flushSync(() => setSelected(null));
     const button =
-      (theme && document.getElementById(themeButton(theme.id))) ??
-      document.getElementById(branchButton(theme ? branchOf(theme) : selected!.id));
+      (theme && document.getElementById(themeButton(theme.id, readOnly))) ??
+      document.getElementById(branchButton(theme ? branchOf(theme) : selected!.id, readOnly));
     button?.focus({ preventScroll: true });
     button?.scrollIntoView({ block: "nearest" });
   }
@@ -150,7 +153,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
         setRemoved(theme!);
         setSelected(null);
       }
-      onAction(action);
+      onAction?.(action);
     });
     // these take away the button that was used, and the focus with it
     if (action.action === "retire") putBack.current?.focus();
@@ -184,7 +187,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
               {asList ? "Show as a map" : "Show as a list"}
             </button>
           )}
-          {map.themes.some((theme) => theme.recurring_since) && (
+          {!readOnly && map.themes.some((theme) => theme.recurring_since) && (
             <button type="button" className="text" id="summary-link" onClick={onSummary}>
               One-page summary
             </button>
@@ -239,7 +242,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
                 className="text"
                 ref={putBack}
                 onClick={() => {
-                  onAction({ action: "add", theme_id: removed.id });
+                  onAction?.({ action: "add", theme_id: removed.id });
                   setRemoved(null);
                   canvas.current?.focus({ preventScroll: true });
                 }}
@@ -257,6 +260,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
                   branchOf={branchOf}
                   isShown={(id) => shown.has(id)}
                   yours={yours}
+                  readOnly={readOnly}
                   onTheme={pickTheme}
                 />
               ) : (
@@ -269,6 +273,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
                   picked={theme?.id ?? null}
                   only={only}
                   dim={dim}
+                  readOnly={readOnly}
                   onTheme={pickTheme}
                   onBranch={pickBranch}
                 />
@@ -290,7 +295,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
               <details className="how">
                 <summary>How to read this map</summary>
                 <Basics />
-                <Rest />
+                <Rest readOnly={readOnly} />
               </details>
             </div>
             {/* the key makes it a new panel, scrolled to its top, for each theme */}
@@ -299,6 +304,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
                 <ThemePanel
                   map={map}
                   madeUp={madeUp}
+                  readOnly={readOnly}
                   theme={theme}
                   shown={shown}
                   yours={yours}
@@ -324,7 +330,7 @@ export function Board({ map, madeUp = false, yours = NOBODY, onAction, onSummary
                   <Basics />
                   <details>
                     <summary>More about the lines and dots</summary>
-                    <Rest />
+                    <Rest readOnly={readOnly} />
                   </details>
                 </>
               )}
@@ -348,15 +354,19 @@ function Basics() {
   );
 }
 
-function Rest() {
+function Rest({ readOnly }: { readOnly: boolean }) {
+  const [who, whom] = readOnly ? ["the person has", "them"] : ["you have", "you"];
   return (
     <>
       <p>+2 on a branch: two more themes that have not come back yet. Pick the branch to see them.</p>
       <p>
-        Empty dot: you have not said what the theme did for you that time. The same thing can help
+        Empty dot: {who} not said what the theme did for {whom} that time. The same thing can help
         one week and get in the way the next.
       </p>
-      <p>Arrow: a connection you drew. Dashed curve: the two were in the same answers.</p>
+      <p>
+        Arrow: a connection {readOnly ? "the person" : "you"} drew. Dashed curve: the two were in the
+        same answers.
+      </p>
     </>
   );
 }
@@ -367,6 +377,7 @@ function ThemeList(props: {
   branchOf: (theme: MapTheme) => string;
   isShown: (entryId: string) => boolean;
   yours: Set<string>;
+  readOnly: boolean;
   onTheme: (id: string) => void;
 }) {
   return (
@@ -385,7 +396,7 @@ function ThemeList(props: {
                     <button
                       type="button"
                       className="text"
-                      id={themeButton(theme.id)}
+                      id={themeButton(theme.id, props.readOnly)}
                       onClick={() => props.onTheme(theme.id)}
                     >
                       {theme.label}

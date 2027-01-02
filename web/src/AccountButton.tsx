@@ -4,6 +4,8 @@ type Props = {
   // null for someone who is not signed in
   name: string | null;
   hasAnswers: boolean;
+  // the page has the part where this person picks what a therapist sees
+  sharing: boolean;
   disabled: boolean;
   button: Ref<HTMLButtonElement>;
   onSignIn: () => void;
@@ -11,7 +13,8 @@ type Props = {
   onGo: (heading: string) => void;
 };
 
-export function AccountButton({ name, hasAnswers, disabled, button, onSignIn, onSignOut, onGo }: Props) {
+export function AccountButton(props: Props) {
+  const { name, hasAnswers, sharing, disabled, button, onSignIn, onSignOut, onGo } = props;
   const [open, setOpen] = useState(false);
   const shown = open && name !== null && !disabled;
 
@@ -50,6 +53,11 @@ export function AccountButton({ name, hasAnswers, disabled, button, onSignIn, on
           {hasAnswers && (
             <button type="button" onClick={() => pick(() => onGo("your-answers"))}>
               Your answers
+            </button>
+          )}
+          {sharing && (
+            <button type="button" onClick={() => pick(() => onGo("sharing"))}>
+              Sharing
             </button>
           )}
           <button type="button" onClick={() => pick(() => onGo("your-data"))}>

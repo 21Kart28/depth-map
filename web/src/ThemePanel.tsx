@@ -7,6 +7,8 @@ import { tieKey } from "./MindMap";
 type Props = {
   map: MapResponse;
   madeUp: boolean;
+  // nothing here changes the Map, and the reader is not the person who wrote the answers
+  readOnly: boolean;
   theme: MapTheme;
   shown: Map<string, Moment>;
   yours: Set<string>;
@@ -32,7 +34,8 @@ export function PanelHead(props: { title: string; heading?: Ref<HTMLHeadingEleme
   );
 }
 
-export function ThemePanel({ map, madeUp, theme, shown, yours, asOf, heading, onSelect, onAction, onClose }: Props) {
+export function ThemePanel(props: Props) {
+  const { map, madeUp, readOnly, theme, shown, yours, asOf, heading, onSelect, onAction, onClose } = props;
   const all = [...map.themes, ...map.emerging];
   const labels = new Map(all.map((other) => [other.id, other.label]));
   const moments = theme.entry_ids.flatMap((id) => shown.get(id) ?? []);
@@ -53,7 +56,7 @@ export function ThemePanel({ map, madeUp, theme, shown, yours, asOf, heading, on
       <PanelHead title={theme.label} heading={heading} onClose={onClose} />
       <p className="note">
         {comesBack
-          ? `In ${moments.length} of ${madeUp ? "" : "your "}${answers(shown.size)}`
+          ? `In ${moments.length} of ${madeUp || readOnly ? "" : "your "}${answers(shown.size)}`
           : answers(moments.length)}
         {moments.length > 1 && (first === last ? ` on ${first}` : `, ${first} to ${last}`)}
         .{" "}
@@ -74,24 +77,27 @@ export function ThemePanel({ map, madeUp, theme, shown, yours, asOf, heading, on
               {day(moment.created_at)}
               {yours.has(moment.entry_id) && ", your answer"}
               {moment.client_emotion && `, felt ${moment.client_emotion}`}
+              {readOnly && theme.marks[moment.entry_id] && `, marked: ${markOf(theme, moment.entry_id)}`}
             </p>
             <blockquote>{moment.text}</blockquote>
-            <div className="chips" role="group" aria-label={`What it did for you on ${day(moment.created_at)}`}>
-              {EFFECTS.map(({ effect, label }) => (
-                <button
-                  key={effect}
-                  type="button"
-                  className={`chip ${effect}`}
-                  aria-pressed={theme.marks[moment.entry_id] === effect}
-                  onClick={() =>
-                    onAction({ action: "mark", theme_id: theme.id, entry_ids: [moment.entry_id], effect })
-                  }
-                >
-                  <Bead kind={effect} />
-                  {label}
-                </button>
-              ))}
-            </div>
+            {!readOnly && (
+              <div className="chips" role="group" aria-label={`What it did for you on ${day(moment.created_at)}`}>
+                {EFFECTS.map(({ effect, label }) => (
+                  <button
+                    key={effect}
+                    type="button"
+                    className={`chip ${effect}`}
+                    aria-pressed={theme.marks[moment.entry_id] === effect}
+                    onClick={() =>
+                      onAction({ action: "mark", theme_id: theme.id, entry_ids: [moment.entry_id], effect })
+                    }
+                  >
+                    <Bead kind={effect} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ol>
@@ -133,38 +139,48 @@ export function ThemePanel({ map, madeUp, theme, shown, yours, asOf, heading, on
 
       {links.length > 0 && (
         <>
-          <h4>Connections you drew</h4>
+          <h4>{readOnly ? "Connections the person drew" : "Connections you drew"}</h4>
           <ul>
             {links.map((link) => (
               <li key={tieKey(link)}>
                 {labels.get(link.source)} <em>{link.label}</em> {labels.get(link.target)}{" "}
-                <button
-                  type="button"
-                  className="text"
-                  onClick={() => onAction({ action: "unlink", theme_id: link.source, into: link.target })}
-                >
-                  Remove
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="text"
+                    onClick={() => onAction({ action: "unlink", theme_id: link.source, into: link.target })}
+                  >
+                    Remove
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </>
       )}
 
-      <details>
-        <summary>Connect it to another theme</summary>
-        <LinkForm theme={theme} others={all.filter((other) => other.id !== theme.id)} onAction={onAction} />
-      </details>
-      <details>
-        <summary>This does not fit</summary>
-        <RenameForm key={theme.label} theme={theme} onAction={onAction} />
-        <button type="button" className="chip" onClick={() => onAction({ action: "retire", theme_id: theme.id })}>
-          Take it off my Map
-        </button>
-      </details>
+      {!readOnly && (
+        <>
+          <details>
+            <summary>Connect it to another theme</summary>
+            <LinkForm theme={theme} others={all.filter((other) => other.id !== theme.id)} onAction={onAction} />
+          </details>
+          <details>
+            <summary>This does not fit</summary>
+            <RenameForm key={theme.label} theme={theme} onAction={onAction} />
+            <button type="button" className="chip" onClick={() => onAction({ action: "retire", theme_id: theme.id })}>
+              Take it off my Map
+            </button>
+          </details>
+        </>
+      )}
     </>
   );
 }
+
+// "got in the way"
+const markOf = (theme: MapTheme, entryId: string) =>
+  EFFECTS.find(({ effect }) => effect === theme.marks[entryId])!.label.toLowerCase();
 
 function LinkForm(props: { theme: MapTheme; others: MapTheme[]; onAction: (action: MapAction) => void }) {
   const [choice, setChoice] = useState(WORDS[0]);

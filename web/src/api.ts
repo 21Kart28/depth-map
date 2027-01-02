@@ -93,9 +93,59 @@ export type MapAction =
 
 // provider writes the reply; risk_check is the model that only looks for danger, if there is one
 export type Readers = { provider: string; risk_check?: string | null };
-export type Me = Readers & { username: string | null; answers: number };
+export type Health = Readers & { sharing: boolean };
+// made_up_name is set only for a made-up person of the demo, who has no username
+export type Me = Readers & {
+  username: string | null;
+  answers: number;
+  role: "patient" | "therapist";
+  made_up_name: string | null;
+};
 
 export type Credentials = { username: string; password: string };
+
+// a theme the person could share, with how many of their answers carry it
+export type ThemeChoice = { id: string; label: string; answers: number };
+
+// therapist is null, and expires_at set, until the code has been used
+export type Share = {
+  id: string;
+  therapist: string | null;
+  themes: string[];
+  answers: number;
+  created_at: string;
+  accepted_at: string | null;
+  expires_at: string | null;
+};
+
+export type NewShare = Share & { code: string };
+
+export type View = { therapist: string; viewed_at: string; themes: string[] };
+
+export type MySharing = { allowed: boolean; choices: ThemeChoice[]; shares: Share[]; views: View[] };
+
+// all a therapist knows of a patient before the Map: the id of the share and a name
+export type Patient = {
+  share_id: string;
+  name: string;
+  made_up: boolean;
+  themes: number;
+  shared_since: string;
+  changed_at: string;
+};
+
+export type SharedTheme = { id: string; label: string };
+
+export type TherapistMap = {
+  name: string;
+  made_up: boolean;
+  themes: SharedTheme[];
+  map: MapResponse;
+  changed_at: string;
+};
+
+export type DemoPerson = { name: string; token: string };
+export type DemoPeople = { therapist: DemoPerson; patients: DemoPerson[] };
 
 export class ApiError extends Error {
   status: number;
@@ -127,14 +177,22 @@ const MESSAGES: Record<string, string> = {
   already_signed_in: "This browser is signed in already. Reload the page to see the account.",
   wrong_invite_code: "That invite code is not right.",
   wrong_username_or_password: "No account has that name and password.",
+  wrong_share_code: "That code is not right, was used before, or is more than 7 days old.",
+  sharing_off: "Sharing with a therapist is not turned on here.",
+  not_a_therapist: "This is not a therapist's account.",
+  made_up: "A made-up person cannot do that.",
+  has_answers: "This browser already has answers, so it cannot become a therapist's account.",
 };
 
 export const TOO_LATE = `This question can no longer be answered, ${NOT_SAVED}, so you can copy it before you go on.`;
 
 function explain(path: string, status: number, error: string, detail: string): string {
-  if (error === "too_many_requests" && ["/accounts", "/sessions", "/me/invite"].includes(path)) {
+  const counted = ["/accounts", "/sessions", "/me/invite", "/therapist/patients", "/demo"];
+  if (error === "too_many_requests" && counted.includes(path)) {
     return "Too many tries. Wait 10 minutes and try again.";
   }
+  if (path === "/me/shares" && status === 409) return "You have 10 invites. Take one back first.";
+  if (path.startsWith("/me/shares/") && status === 404) return "That invite is gone.";
   // most likely the earlier answer it is about was deleted in another tab
   if (path === "/entries" && ["not_found", "conflict"].includes(error)) return TOO_LATE;
   if (path === "/entries" && status === 503) {
@@ -145,9 +203,15 @@ function explain(path: string, status: number, error: string, detail: string): s
   return MESSAGES[error] ?? BROKEN;
 }
 
-async function call<T>(path: string, method = "GET", body?: object): Promise<T> {
+// token says whose request it is. The demo gives the token of a made-up person, or null for
+// nobody, and so its calls never read the visitor's own session
+async function call<T>(
+  path: string,
+  method = "GET",
+  body?: object,
+  token = savedSession()?.token,
+): Promise<T> {
   const headers: Record<string, string> = {};
-  const token = savedSession()?.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers["Content-Type"] = "application/json";
   let reply: Response;
@@ -180,7 +244,7 @@ export const newGuest = () =>
     makingGuest = undefined;
   }));
 
-export const newAccount = (typed: Credentials) => enter("/accounts", typed);
+export const newAccount = (typed: Credentials & { therapist?: boolean }) => enter("/accounts", typed);
 
 export const signIn = ({ username, password }: Credentials) =>
   enter("/sessions", { username, password });
@@ -201,7 +265,7 @@ export const deleteAnswers = () => call<void>("/me/answers", "DELETE");
 
 export const deleteMe = () => call<void>("/me", "DELETE");
 
-export const getHealth = () => call<Readers>("/health");
+export const getHealth = () => call<Health>("/health");
 
 export const getNextQuestion = (skip: string[]) =>
   call<Question>(`/questions/next?${new URLSearchParams(skip.map((id) => ["skip", id]))}`);
@@ -221,6 +285,42 @@ export const postFeedback = (text: string) => call<unknown>("/feedback", "POST",
 export const getMap = () => call<MapResponse>("/map");
 
 export const postMapAction = (action: MapAction) => call<unknown>("/map/actions", "POST", action);
+
+export const getSharing = (token?: string) => call<MySharing>("/me/sharing", "GET", undefined, token);
+
+export const postShare = (themes: string[], token?: string) =>
+  call<NewShare>("/me/shares", "POST", { themes }, token);
+
+export const putShare = (id: string, themes: string[], token?: string) =>
+  call<Share>(`/me/shares/${id}`, "PUT", { themes }, token);
+
+export const deleteShare = (id: string, token?: string) =>
+  call<void>(`/me/shares/${id}`, "DELETE", undefined, token);
+
+// what the therapist gets for this share. Looking at it is not logged
+export const getSharePreview = (id: string, token?: string) =>
+  call<TherapistMap>(`/me/shares/${id}/preview`, "GET", undefined, token);
+
+export const getPatients = (token?: string) =>
+  call<Patient[]>("/therapist/patients", "GET", undefined, token);
+
+export const postPatient = (code: string, token?: string) =>
+  call<Patient>("/therapist/patients", "POST", { code }, token);
+
+// the server writes each of these into the log that the patient can read
+export const getPatientMap = (shareId: string, token?: string) =>
+  call<TherapistMap>(`/therapist/patients/${shareId}/map`, "GET", undefined, token);
+
+export const deletePatient = (shareId: string, token?: string) =>
+  call<void>(`/therapist/patients/${shareId}`, "DELETE", undefined, token);
+
+let makingDemo: Promise<DemoPeople> | undefined;
+
+// two calls at the same moment get the same made-up people, as with newGuest
+export const newDemo = () =>
+  (makingDemo ??= call<DemoPeople>("/demo", "POST", {}, null).finally(() => {
+    makingDemo = undefined;
+  }));
 
 // a flagged answer gets the fixed reply, which has no analysis
 export function isSafeResponse(reply: Entry | SafeResponse): reply is SafeResponse {
