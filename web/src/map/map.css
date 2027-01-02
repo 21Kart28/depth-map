@@ -1,0 +1,971 @@
+/* the map: lines, circles and names in SVG, and over them the buttons */
+
+.map-sheet {
+  position: relative;
+  /* the map takes the width there is, and never holds the page open */
+  contain: inline-size;
+  overflow: hidden;
+}
+
+.map-inner {
+  position: relative;
+  margin-inline: auto;
+}
+
+.map-sheet svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+
+[data-part="self"] { --part: var(--part-self); }
+[data-part="people"] { --part: var(--part-people); }
+[data-part="daily-life"] { --part: var(--part-daily); }
+[data-part="actions"] { --part: var(--part-actions); }
+[data-part="body"] { --part: var(--part-body); }
+[data-part="feelings"] { --part: var(--part-feelings); }
+[data-part="matters"] { --part: var(--part-matters); }
+[data-part="thoughts"] { --part: var(--part-thoughts); }
+
+.map-sheet svg {
+  --part: var(--edge);
+}
+
+/* what is picked stays as it is, and the rest steps back. The ground of a circle stays, so that no
+   line shows through it */
+.map-sheet .map-inner > svg :is(path, .map-ties g, .map-number)[data-back],
+.map-sheet svg :is(.map-theme, .map-hub)[data-back] :is(.round, .edge, text, .map-dot) {
+  opacity: 0.25;
+}
+
+.map-sheet svg :is(path, circle, rect, text, g) {
+  transition: opacity 160ms ease-out;
+}
+
+.map-ring {
+  fill: var(--ring);
+}
+
+.map-branches path {
+  fill: none;
+  stroke: var(--part);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.map-branches [data-near] {
+  stroke-width: 2;
+}
+
+/* to a theme that had not come up by then */
+.map-sheet .map-branches [data-gone] {
+  opacity: 0;
+}
+
+.map-branches [data-stem] {
+  stroke-width: 1.25;
+  opacity: 0.5;
+}
+
+.map-branches [data-stem][data-near] {
+  stroke-width: 2.5;
+  opacity: 0.8;
+}
+
+/* the one line down the side of an upright map */
+.map-branches [data-part=""] {
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+
+.map-hub .ground {
+  fill: var(--page);
+}
+
+.map-hub .edge {
+  fill: none;
+  stroke: var(--part);
+}
+
+.map-hub text {
+  font-weight: 500;
+  fill: var(--ink);
+}
+
+.map-hub[data-empty] .edge {
+  stroke-opacity: 0.45;
+}
+
+.map-hub[data-empty] text {
+  font-weight: 450;
+  fill: var(--quiet);
+}
+
+/* on a small map a part is a point */
+.map-hub[data-point] .edge {
+  fill: var(--part);
+  stroke: none;
+}
+
+.map-hub[data-point][data-empty] {
+  opacity: 0.45;
+}
+
+.map-middle circle {
+  fill: var(--accent);
+}
+
+.map-middle text {
+  font-weight: 600;
+  fill: var(--page);
+}
+
+.map-theme .ground {
+  fill: var(--page);
+}
+
+/* scripts/tokens.test.mjs checks that the marks can be seen on this share of each color */
+.map-theme .round {
+  --share: 10%;
+  fill: color-mix(in srgb, var(--part) var(--share), var(--page));
+  stroke: var(--part);
+  stroke-width: 1.1;
+}
+
+.map-theme[data-again] .round {
+  --share: 26%;
+  stroke-width: 1.6;
+}
+
+.map-theme[data-lit] .round {
+  stroke-width: 2.2;
+}
+
+.map-theme[data-on] .round {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+
+.map-name {
+  font-weight: 450;
+  fill: var(--quiet);
+}
+
+[data-again] > .map-name {
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+:is([data-on], [data-lit]) > .map-name {
+  fill: var(--ink);
+}
+
+/* lines between themes that were in the same answer */
+
+.map-ties path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.map-ties .under,
+.map-own .under {
+  stroke: var(--page);
+  stroke-linecap: butt;
+}
+
+.map-ties .tie {
+  stroke: color-mix(in srgb, var(--ink) 42%, var(--page));
+}
+
+.map-ties [data-on] .tie {
+  stroke: var(--ink);
+}
+
+.map-ties .hit {
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.map-number circle {
+  fill: var(--page);
+  stroke: color-mix(in srgb, var(--ink) 42%, var(--page));
+}
+
+.map-number text {
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.map-number[data-on] circle {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.map-number[data-on] text {
+  fill: var(--page);
+}
+
+/* a link the person drew */
+.map-own path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.map-own .under {
+  stroke-width: 5;
+  stroke-dasharray: none;
+}
+
+.map-own rect {
+  fill: var(--page);
+}
+
+.map-own text {
+  font-style: italic;
+  font-weight: 500;
+  fill: var(--ink);
+}
+
+.map-hint rect {
+  fill: var(--ink);
+}
+
+.map-hint text {
+  font-weight: 500;
+  fill: var(--page);
+}
+
+/* the columns of what helped and what got in the way */
+
+.map-zone path {
+  stroke: var(--line);
+}
+
+.map-zone text {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.map-zone .empty {
+  font-size: 0.875rem;
+  font-weight: 400;
+  fill: var(--quiet);
+}
+
+.map-place,
+.map-pair {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+}
+
+.map-pair {
+  width: 28px;
+  height: 28px;
+}
+
+.map-place:focus-visible {
+  outline-offset: -1px;
+}
+
+/* the circles travel from one arrangement to the next, and at no other time */
+[data-moving] .map-moving {
+  transition: transform 600ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Each has a shape and a size of its own, so the color is never the only difference */
+.mark-helped {
+  fill: var(--helped);
+}
+
+.mark-hindered {
+  fill: var(--hindered);
+}
+
+.mark-open {
+  fill: var(--ink);
+}
+
+.map-new {
+  fill: var(--page);
+  stroke: var(--new);
+}
+
+/* one row for each theme, with its answers at their own dates */
+
+.map-dates {
+  --names: clamp(9rem, 26%, 16rem);
+  position: relative;
+  padding-block: 2rem 2.5rem;
+}
+
+.map-months,
+.map-lines {
+  position: absolute;
+  inset: 0 0 0 var(--names);
+  pointer-events: none;
+}
+
+.map-months {
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.map-months span {
+  position: absolute;
+  white-space: nowrap;
+  padding-left: 0.375rem;
+}
+
+.map-lines i {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px solid var(--line);
+}
+
+.map-lines .session {
+  border-left: 2px solid var(--new);
+}
+
+.map-lines .session span {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--new);
+}
+
+.map-dates ol {
+  position: relative;
+  margin: 0;
+  padding: 0.375rem 0;
+  list-style: none;
+}
+
+.map-dates ol + ol {
+  border-top: 1px solid var(--edge);
+}
+
+.map-dates button {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: 2.25rem;
+  text-align: left;
+}
+
+.map-dates button > span:first-child {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+}
+
+.map-dates ol:is([aria-label="Came up again"], [aria-label="Areas of life"]) button > span:first-child {
+  font-weight: 600;
+}
+
+.map-dates button:is(:hover, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--tint-4) 32%, transparent);
+}
+
+.map-dates .track {
+  position: relative;
+  height: 1.25rem;
+}
+
+.map-dates .track::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--line);
+}
+
+.map-dates svg {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  translate: -50%;
+}
+
+/* the whole map: tools, the sheet, what is open beside it, and the same as a table */
+
+.person-map {
+  display: grid;
+  gap: 0.75rem 1.75rem;
+  outline: none;
+}
+
+.map-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.map-when {
+  margin-left: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.switch {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: var(--corner);
+  background: var(--side);
+}
+
+.switch button {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.switch button:hover {
+  color: var(--ink);
+}
+
+.switch button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--page);
+}
+
+.map-main,
+.map-side {
+  min-width: 0;
+}
+
+.map-side h2,
+.map-side h3 {
+  font-size: 1rem;
+  line-height: 1.375rem;
+}
+
+.map-side h2:has(.note) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.map-side h2 .note {
+  font-weight: 400;
+}
+
+.map-side > h2:not(:first-child),
+.map-side > section:not(:first-child) {
+  margin-top: 1.75rem;
+}
+
+.map-side ul,
+.map-side ol,
+.map-list {
+  margin: 0.375rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-side ul + .note {
+  margin-top: 1rem;
+}
+
+.map-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: calc(100% + 1rem);
+  margin-inline: -0.5rem;
+  padding: 0.4375rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+}
+
+.map-row > .note:last-child {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-row:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint-1);
+}
+
+.map-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.map-rest .map-row {
+  padding-block: 0.25rem;
+  color: var(--quiet);
+}
+
+.map-rest .map-row:hover {
+  color: var(--ink);
+}
+
+.map-list .map-row {
+  padding-block: 0.625rem;
+}
+
+.map-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.map-list time {
+  width: 3.5rem;
+  color: var(--quiet);
+}
+
+.map-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* the name of the theme and the way out stay, however far its answers are scrolled */
+[data-open] > .map-side > .map-head {
+  position: sticky;
+  /* it covers the room above it, which scrolls too */
+  top: calc(-1 * var(--above));
+  z-index: 1;
+  margin: calc(-1 * var(--above)) -0.75rem 0;
+  padding: var(--above) 0.75rem 0.125rem;
+  background: var(--page);
+}
+
+.map-head .text {
+  flex: none;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.map-side .map-head h2 {
+  font-size: 1.1875rem;
+  line-height: 1.5rem;
+}
+
+.map-side > p {
+  margin-top: 0.5rem;
+}
+
+.map-side > .clinical {
+  margin-top: 0;
+  color: var(--quiet);
+}
+
+.map-answers > li {
+  scroll-margin-block: 4rem 1rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.map-side > .map-answers {
+  margin-top: 1rem;
+}
+
+.map-answers > [data-picked] {
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  border-color: transparent;
+  border-radius: 0.5rem;
+  background: var(--tint-1);
+}
+
+.map-answers > [data-picked] + li {
+  border-color: transparent;
+}
+
+.map-answers .fresh {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  color: var(--new);
+}
+
+.map-answers blockquote {
+  margin-top: 0.125rem;
+}
+
+.map-effect {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.mark {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.map-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+.map-choices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0.125rem 0.625rem 0.125rem 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.map-choices button[aria-pressed="true"] {
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+.map-side details {
+  margin-top: 0.75rem;
+}
+
+.map-side form {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.map-side select {
+  min-height: 2.75rem;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  font: inherit;
+  color: inherit;
+  background: var(--page);
+}
+
+.map-side form button {
+  justify-self: start;
+}
+
+.map-legend {
+  margin-top: 0.5rem;
+}
+
+.map-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.map-legend > .note {
+  max-width: 46rem;
+  margin-bottom: 0.625rem;
+}
+
+.map-legend .round {
+  fill: color-mix(in srgb, var(--part-daily) 10%, var(--page));
+  stroke: var(--part-daily);
+}
+
+.map-legend .again {
+  fill: color-mix(in srgb, var(--part-daily) 26%, var(--page));
+  stroke-width: 1.6;
+}
+
+.map-legend .tie {
+  stroke: color-mix(in srgb, var(--ink) 42%, var(--page));
+  stroke-width: 2.6;
+}
+
+.map-legend summary {
+  width: fit-content;
+  padding-block: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.map-legend details > ul {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 46rem;
+  padding-left: 1.125rem;
+  list-style: disc;
+}
+
+.map-legend details li {
+  display: list-item;
+}
+
+.map-table {
+  grid-column: 1 / -1;
+}
+
+.map-table > summary {
+  min-height: 2.75rem;
+  padding-block: 0.625rem;
+}
+
+.map-table > div {
+  overflow-x: auto;
+}
+
+.map-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.map-table :is(th, td) {
+  padding: 0.375rem 1rem 0.375rem 0;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.map-table :is(thead, tbody) th {
+  font-weight: 600;
+}
+
+@media (min-width: 78rem) {
+  .person-map:has(> .map-side) {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+  }
+
+  .map-side {
+    padding-top: 1.25rem;
+  }
+
+  /* as high as the window, and scrolls by itself. The room on both sides is for the quotation marks
+     and the color of a picked answer, which it would cut off */
+  [data-open] > .map-side {
+    position: sticky;
+    top: calc(var(--demo) + var(--bar));
+    max-height: calc(100dvh - var(--demo) - var(--bar));
+    margin-inline: -0.75rem;
+    overflow-y: auto;
+    --above: 1.25rem;
+    padding: var(--above) 0.75rem 1.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+@media (min-width: 90rem) {
+  .person-map:has(> .map-side) {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+/* an open theme lies over the lower part of the screen where there is no room beside the map */
+@media (max-width: 77.99rem) {
+  [data-open] > .map-side {
+    position: fixed;
+    inset: auto 0 var(--tabs) var(--beside, 0);
+    z-index: 4;
+    max-height: 46dvh;
+    --above: 1rem;
+    padding: var(--above) var(--side-pad) 1.5rem;
+    overflow-y: auto;
+    border-top: 1px solid var(--line);
+    background: var(--page);
+  }
+
+  [data-open] > .map-main {
+    padding-bottom: 46dvh;
+  }
+
+  /* so that a picked theme is scrolled to where the panel does not cover it */
+  .map-place {
+    scroll-margin-block: 5rem calc(46dvh + var(--tabs) + 2rem);
+  }
+
+  .map-rest {
+    columns: 2;
+    column-gap: 2rem;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .switch {
+    width: 100%;
+  }
+
+  .switch button {
+    flex: auto;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+  }
+
+  .map-rest {
+    columns: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .map-row {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+
+  .map-choices button {
+    min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* names and lines come back once the circles have arrived */
+  [data-moving] :is(.map-name, .map-ring, .map-branches, .map-hub, .map-middle, .map-ties, .map-number, .map-zone) {
+    animation: map-shows 260ms 540ms ease-out both;
+  }
+
+  /* the first page draws the map once, from the middle outwards */
+  [data-drawn] .map-ring {
+    animation: map-shows 600ms 300ms ease-out both;
+  }
+
+  [data-drawn] .map-branches path {
+    stroke-dasharray: 1;
+    animation: map-draws 450ms 700ms ease-out both;
+  }
+
+  [data-drawn] .map-branches [data-near] {
+    animation-delay: 450ms;
+  }
+
+  [data-drawn] .map-branches [data-stem] {
+    animation-delay: 100ms;
+  }
+
+  [data-drawn] .map-hub {
+    animation: map-shows 300ms 350ms ease-out both;
+  }
+
+  [data-drawn] .map-theme .map-grows {
+    animation: map-grows 400ms 1100ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+
+  [data-drawn] .map-theme .map-name {
+    animation: map-shows 300ms 1250ms ease-out both;
+  }
+
+  [data-drawn] .map-theme[data-again] .map-grows {
+    animation-delay: 750ms;
+  }
+
+  [data-drawn] .map-theme[data-again] .map-name {
+    animation-delay: 900ms;
+  }
+
+  [data-drawn] .map-ties .tie {
+    stroke-dasharray: 1;
+    animation: map-draws 550ms 1550ms ease-in-out both;
+  }
+
+  [data-drawn] .map-ties .under {
+    animation: map-shows 1ms 1550ms both;
+  }
+
+  [data-drawn] .map-number {
+    animation: map-shows 250ms 2000ms ease-out both;
+  }
+
+  @keyframes map-shows {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes map-draws {
+    from {
+      stroke-dashoffset: 1;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes map-grows {
+    from {
+      transform: scale(0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-moving] .map-moving {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .map-place[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media print {
+  .map-tools,
+  .map-table > summary,
+  .map-legend details:not([open]),
+  .map-head .text {
+    display: none;
+  }
+
+  /* paper has a width of its own, and the picture is as wide */
+  .map-inner {
+    width: auto !important;
+    height: auto !important;
+  }
+
+  .map-sheet svg {
+    position: static;
+    width: 100%;
+    height: auto;
+    max-height: 4.5in;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .map-place,
+  .map-pair {
+    display: none;
+  }
+}
+
+/* someone's own map, with what stands over and under it */
+
+.own-map > .note,
+.own-map > .error,
+.own-map .removed {
+  margin-bottom: 1rem;
+}
+
+.own-map-foot {
+  margin-top: 1rem;
+}
