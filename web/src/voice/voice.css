@@ -1,0 +1,178 @@
+/* the line above the answer. While someone talks, the drawing stands in the box under the first
+   line of text, so that nothing on the page moves */
+
+.talk-trace {
+  position: relative;
+  height: 0;
+  border-top: 1.5px solid var(--edge);
+}
+
+.talk-trace[data-state="listening"] {
+  border-color: var(--live);
+}
+
+.talk-trace svg {
+  position: absolute;
+  top: 2.5rem;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+/* what was typed before is never under the drawing */
+.box:has(.talk-trace[data-open="true"]) textarea:not(:placeholder-shown) {
+  padding-bottom: 6.5rem;
+}
+
+.talk-trace g path:nth-child(1) {
+  fill: var(--tint-4);
+}
+
+.talk-trace g path:nth-child(2) {
+  fill: var(--tint-3);
+}
+
+.talk-trace g path:nth-child(3) {
+  fill: var(--tint-2);
+}
+
+.talk-trace g path:nth-child(4) {
+  fill: var(--tint-1);
+}
+
+.talk-trace .trace-line {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.talk-trace[data-state="listening"] .trace-line {
+  stroke: var(--live);
+  stroke-width: 2;
+}
+
+.talk-trace circle {
+  fill: var(--live);
+}
+
+.talk-level {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 6px;
+  background: var(--live);
+}
+
+/* the microphone. The element is named too, because a page has rules for every button */
+
+button.talk-button,
+button.talk-button:hover:enabled,
+button.talk-button:disabled {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  gap: 10px;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  font: 600 1rem/1 var(--font);
+  color: var(--ink);
+  background: var(--page);
+}
+
+button.talk-button:hover:enabled {
+  border-color: var(--ink);
+}
+
+button.talk-button:disabled,
+button.talk-button[aria-disabled="true"],
+button.talk-button[aria-disabled="true"]:hover:enabled {
+  border-color: var(--line);
+  color: var(--edge);
+}
+
+button.talk-button[aria-pressed="true"],
+button.talk-button[aria-pressed="true"]:hover:enabled {
+  width: auto;
+  padding: 0 20px 0 18px;
+  border: 2px solid var(--live);
+}
+
+.talk-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+.talk-stop {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--live);
+}
+
+.talk-state {
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+/* in a row that wraps, the words go under all of its buttons */
+.talk-words {
+  order: 1;
+  flex-basis: 100%;
+  max-width: 34rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+
+.talk-words:empty {
+  display: none;
+}
+
+.talk-words p {
+  margin: 0 0 4px;
+}
+
+.talk-words .talk-error {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+/* only for a screen reader */
+.talk-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.read-first {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+
+button.read-aloud,
+button.read-aloud:hover:enabled {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  font: 0.875rem/1.5 var(--font);
+  color: var(--quiet);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  background: none;
+}

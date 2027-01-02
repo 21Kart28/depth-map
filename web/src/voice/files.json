@@ -1,0 +1,25 @@
+{
+  "version": "f9a50fbd",
+  "files": {
+    "runtime": {
+      "bytes": 14848852,
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+    },
+    "pauses": {
+      "bytes": 1807522,
+      "sha256": "a35ebf52fd3ce5f1469b2a36158dba761bc47b973ea3382b3186ca15b1f5af28"
+    },
+    "encoder": {
+      "bytes": 7937661,
+      "sha256": "c6fc4b7bc5af75c0591fd157a1f3829b533d18e9769a888fd95a62e470dd4f4a"
+    },
+    "decoder": {
+      "bytes": 20243286,
+      "sha256": "eed87831c3a6103534aae7d47a5d485025c659a1323901513961c39fe8a1a367"
+    },
+    "words": {
+      "bytes": 307260,
+      "sha256": "608ca83fc874507e0ff72d0505dc39d9cc95b100e0ce979dbc1625aedd94b532"
+    }
+  }
+}

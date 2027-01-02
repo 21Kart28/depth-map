@@ -1,0 +1,2 @@
+# the speech model, which scripts/copy-voice-model.mjs puts there
+public/voice/
