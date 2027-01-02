@@ -197,6 +197,23 @@ class Actions:
         ]
 
 
+def sort_as_their_writer(themes_of: dict[str, set[str]], entries: list[Entry]) -> None:
+    """Puts the themes a client gave an answer before those of the model and of anyone else."""
+    for entry in entries:
+        if entry.own_themes is not None and entry.id in themes_of:
+            themes_of[entry.id] = set(entry.own_themes)
+
+
+def asked_about(
+    entry: Entry, themes_of: dict[str, set[str]], bank: QuestionBank | None
+) -> set[str]:
+    """The themes an answer's question may have brought up."""
+    question = bank.get(entry.question_id) if bank else None
+    # a follow-up question is about something in the answer before it. Which theme is not known, so
+    # all of that answer's count as brought up
+    return set(getattr(question, "targets", [])) | themes_of.get(entry.follow_up_to, set())
+
+
 def excerpt(text: str) -> str:
     text = " ".join(text.split())
     if len(text) <= PASSAGE_LENGTH:
@@ -235,6 +252,7 @@ def compute(
     for theme, entry_ids in state.added.items():
         for entry_id in entry_ids & themes_of.keys():
             themes_of[entry_id].add(theme)
+    sort_as_their_writer(themes_of, analyzed)
 
     occurrences: dict[str, list[Entry]] = {}
     for entry in analyzed:
@@ -246,11 +264,7 @@ def compute(
         return state.labels.get(theme) or (code.label if code else theme)
 
     def prompted(entry: Entry, theme: str) -> bool:
-        question = bank.get(entry.question_id) if bank else None
-        targets = set(getattr(question, "targets", []))
-        # a follow-up question is about something in the answer before it. Which theme is not
-        # known, so all of that answer's count as brought up
-        return theme in targets | themes_of.get(entry.follow_up_to, set())
+        return theme in asked_about(entry, themes_of, bank)
 
     shown: list[MapTheme] = []
     emerging: list[MapTheme] = []

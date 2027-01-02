@@ -11,7 +11,7 @@ from test_store import make_entry
 
 from depthmap.api import create_app
 from depthmap.config import Settings
-from depthmap.models import AnalysisOutput
+from depthmap.models import AnalysisOutput, Usage
 from depthmap.providers import FakeEmbeddingProvider
 from depthmap.store import QuestionGone
 
@@ -175,14 +175,14 @@ def test_the_limits_count_a_follow_up_like_any_answer(make_asking):
     assert provider.calls == calls
 
 
-def test_a_follow_up_leaves_the_next_question_alone(make_asking):
+def test_a_follow_up_leaves_the_next_question_alone(make_asking, repo):
     client = make_asking()
     first = client.get("/questions/next").json()
     entry = post_entry(client, first["id"]).json()
     after = client.get("/questions/next").json()
     answer_back(client, answer_back(client, entry["id"]).json()["id"])
     assert client.get("/questions/next").json() == after != first
-    assert client.get("/usage").json() == {"sessions": 1, "answers": 3}
+    assert repo.usage() == Usage(sessions=1, answers=3)
 
 
 def test_the_export_and_the_map_have_the_link_and_the_question(make_asking):

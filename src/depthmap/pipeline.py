@@ -22,6 +22,7 @@ from depthmap.prompts.analysis import ANALYSIS_PROMPT_VERSION
 from depthmap.providers import EmbeddingProvider, LLMProvider
 from depthmap.retrieval import best, vector_scores, word_scores
 from depthmap.safety import (
+    CrisisLines,
     Lexicon,
     SafeResponse,
     assess,
@@ -50,6 +51,13 @@ class DailyLimitReached(Exception):
 class BudgetReached(Exception):
     def __init__(self):
         super().__init__("the model's budget for this month is used up")
+
+
+class NotChecked(Exception):
+    """No model could read a text for the risk check, and it may only go on once one has."""
+
+    def __init__(self):
+        super().__init__("the risk check could not run")
 
 
 class FlaggedNotStored(Exception):
@@ -106,17 +114,19 @@ class Pipeline:
         response: str,
         client_id: str = DEFAULT_CLIENT_ID,
         follow_up_to: str | None = None,
+        themes_only: bool = False,
     ) -> Entry | SafeResponse:
         """Check, analyze and store one answer. A flagged answer gets the fixed reply instead.
 
         follow_up_to is the entry the question came from, when it is not from the bank.
+        themes_only is for someone with a therapist: what the model wrote to them is not kept.
         """
         self._claim_place(response)
         entry = self._new_entry(client_id, question.id, question.text, response)
         entry.follow_up_to = follow_up_to
         provider = TracedProvider(self.provider, entry.id, client_id)
         try:
-            return self._answer(entry, provider)
+            return self._answer(entry, provider, themes_only)
         finally:
             self._save_calls(provider.calls)
 
@@ -140,6 +150,30 @@ class Pipeline:
             self._save_calls(provider.calls)
         used = [entry for entry in found if entry.id in output.entry_ids]
         return AskReply(answer=output.answer, entries=sorted(used, key=lambda e: e.created_at))
+
+    def check_line(self, line: str, client_id: str) -> SafeResponse | None:
+        """Check a line for someone's therapist. A flagged one gets the fixed reply, and is kept
+        among the client's own answers, as that reply says."""
+        self._claim_place(line)
+        entry = self._new_entry(client_id, "agenda", "What I want to talk about", line)
+        provider = TracedProvider(self.provider, entry.id, client_id)
+        try:
+            if self._check_risk(entry, provider):
+                return self.safe_response
+        finally:
+            self._save_calls(provider.calls)
+        # the phrase lists miss a hint, so where a model reads answers they are not enough
+        if self.risk_reader and entry.risk.classifier != "clear":
+            raise NotChecked
+        return None
+
+    @property
+    def crisis_lines(self) -> CrisisLines:
+        return CrisisLines(**self.safe_response.model_dump(include=CrisisLines.model_fields.keys()))
+
+    def fixed_reply(self, emergency: str) -> SafeResponse:
+        """The fixed reply with a therapist's own instructions for an emergency in it."""
+        return build_safe_response(self.settings.review_latency, emergency)
 
     def _claim_place(self, text: str) -> None:
         """Count one use of the model against the day's limit, if the month's budget has room."""
@@ -201,7 +235,9 @@ class Pipeline:
         finally:
             self._save_calls(checker.calls)
 
-    def _answer(self, entry: Entry, provider: LLMProvider) -> Entry | SafeResponse:
+    def _answer(
+        self, entry: Entry, provider: LLMProvider, themes_only: bool
+    ) -> Entry | SafeResponse:
         if self._check_risk(entry, provider):
             return self.safe_response
 
@@ -227,6 +263,8 @@ class Pipeline:
             self.rules,
             earlier=earlier,
         )
+        if themes_only:
+            entry.analysis = entry.analysis.themes_only()
         return self.repo.add(entry, embedding, self.embedder.name if self.embedder else None)
 
     def _save_calls(self, calls: list[ModelCall]) -> None:

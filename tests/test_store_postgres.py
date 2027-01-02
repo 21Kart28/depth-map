@@ -20,8 +20,8 @@ def test_database_url_picks_postgres():
 
 
 def test_database_url_is_hidden_in_repr():
-    settings = Settings(_env_file=None, database_url="postgresql://user:secret@localhost/db")
-    assert "secret" not in repr(settings)
+    settings = Settings(_env_file=None, database_url="postgresql://user:hunter2@localhost/db")
+    assert "hunter2" not in repr(settings)
 
 
 def test_entries_survive_a_restart(postgres_url):
@@ -50,6 +50,7 @@ def test_each_migration_runs_once(postgres_url):
         "0009_answers_deleted.sql",
         "0010_client_indexes.sql",
         "0011_sharing.sql",
+        "0012_google_accounts.sql",
     ]
 
 

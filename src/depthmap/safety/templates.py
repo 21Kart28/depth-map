@@ -22,6 +22,14 @@ class CrisisResource(BaseModel):
     contact: str
 
 
+class CrisisLines(BaseModel):
+    """Where to call, for when the fixed reply does not fit: nothing was flagged, or saved."""
+
+    emergency: str
+    resources_intro: str
+    resources: list[CrisisResource]
+
+
 class SafeResponse(BaseModel):
     """What POST /entries returns in place of an analysis for a flagged entry."""
 

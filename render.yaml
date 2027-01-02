@@ -24,6 +24,11 @@ services:
       # dollars a month the Anthropic model may cost, for all visitors together
       - key: DEPTHMAP_MONTHLY_BUDGET
         value: "5"
+      # scrambles Google's number for a person. Render makes it once and then leaves it alone. Keep
+      # a copy: with another one, nobody who signs in with Google can be found again. The client id
+      # and secret are added by hand in the dashboard (DEPLOY.md), and until then it does nothing
+      - key: DEPTHMAP_GOOGLE_ID_KEY
+        generateValue: true
       # Render's servers are behind Cloudflare, which sets this header itself; a visitor can add
       # anything to X-Forwarded-For
       - key: DEPTHMAP_CLIENT_IP_HEADER

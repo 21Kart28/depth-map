@@ -76,7 +76,7 @@
       "id": "thought-03",
       "domain": "situated-thought",
       "mode": "concrete",
-      "framing": "Some comments land harder than their size.",
+      "framing": "This is about a comment that stayed with you.",
       "question": "Think of the most recent time a comment got under your skin. What was said, and what did you do in the minutes after?",
       "clinician_gated": false,
       "schema_hooks": ["themes"],

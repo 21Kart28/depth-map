@@ -26,6 +26,23 @@ def storable(text):
     return text
 
 
+def one_line(text):
+    """A name as people read it: no line break, and nothing that turns the reading direction."""
+    if isinstance(text, str):
+        text = storable(" ".join(text.split()))
+        return "".join(c for c in text if c.isprintable() or c in JOINERS)
+    return text
+
+
+# not printable, and part of the spelling of names in some scripts
+JOINERS = "\u200c\u200d"
+
+# what other people see instead of the name someone signs in with
+ShownName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+    BeforeValidator(one_line),
+]
 Written = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=5000),
@@ -61,8 +78,13 @@ class Branch(BaseModel):
     """One part of a person's life on the Map. Its codes hang off it."""
 
     id: str
+    # the plain name, and the one on a therapist's page where that differs
     label: str
+    clinical: str | None = None
     covers: str
+
+
+ThemeKind = Literal["pattern", "area", "helped", "change", "feeling"]
 
 
 class Code(BaseModel):
@@ -70,7 +92,11 @@ class Code(BaseModel):
 
     id: str
     branch: str
+    # what sort of theme it is. An area such as work is where things happened, not a pattern
+    kind: ThemeKind = "pattern"
+    # the plain name, and the clinical one where that differs. No prompt has either
     label: str
+    clinical: str | None = None
     definition: str
     example: str
     counter_example: str
@@ -144,9 +170,24 @@ class AnalysisOutput(BaseModel):
 class Analysis(AnalysisOutput):
     """One answer's analysis as stored: the model's part plus what the app adds."""
 
+    # None for someone with a therapist: the model writes them, and themes_only() drops them
+    tone: Tone | None
+    reflection: str | None = Field(min_length=40, max_length=1200)
+    follow_up_question: str | None = Field(min_length=10, max_length=300)
     client_emotion: str | None = None
     prompt_version: str
     codebook_version: str
+
+    @field_validator("follow_up_question")
+    @classmethod
+    def ends_with_question_mark(cls, value: str | None) -> str | None:
+        return value and super().ends_with_question_mark(value)
+
+    def themes_only(self) -> "Analysis":
+        """Without what the model says to the writer, or says about how the answer sounds."""
+        return self.model_copy(
+            update={"tone": None, "reflection": None, "follow_up_question": None}
+        )
 
 
 class RiskResult(BaseModel):
@@ -178,6 +219,8 @@ class Entry(BaseModel):
     response: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     analysis: Analysis | None = None
+    # the themes its writer gave it instead. The analysis stays as it was, and these go before it
+    own_themes: list[str] | None = None
     # left out of every reply: the screen must not reveal categories, and someone else could open
     # an export
     risk: RiskResult | None = Field(default=None, exclude=True)
@@ -244,12 +287,25 @@ class Person(BaseModel):
     id: str
     username: str | None = None
     password_hash: str | None = None
-    role: Literal["patient", "therapist"] = "patient"
+    role: Literal["client", "therapist"] = "client"
     # set only for a person made up for the example, who has no username and cannot sign in
     made_up_name: str | None = None
+    # the name other people see. Without one they see the username
+    name: str | None = None
     # gave the invite code
     invited: bool = False
+    # accepted an invitation, also when that share has ended since
+    was_client: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    @property
+    def is_guest(self) -> bool:
+        return not (self.username or self.made_up_name)
+
+    @property
+    def shown_name(self) -> str | None:
+        # in the order the stores read it in for a share
+        return self.name or self.made_up_name or self.username
 
 
 class Session(BaseModel):
@@ -279,6 +335,13 @@ class AccountRequest(BaseModel):
     invite_code: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
     # an account that reads the Maps people share with it, and answers no questions itself
     therapist: bool = False
+    name: ShownName | None = None
+
+
+class NameRequest(BaseModel):
+    """Body of PUT /me/name."""
+
+    name: ShownName
 
 
 class InviteRequest(BaseModel):
@@ -304,17 +367,36 @@ class Me(BaseModel):
     """Who the token belongs to, and which provider reads their answers."""
 
     username: str | None
-    role: Literal["patient", "therapist"]
+    role: Literal["client", "therapist"]
     made_up_name: str | None
+    # what they typed as the name other people see, if they did
+    name: str | None
     provider: str
     risk_check: str | None
     answers: int
+    # whether they accepted an invitation, and so answer for a therapist
+    has_therapist: bool
+    # whether they did once, and have not deleted their answers since
+    was_client: bool
 
 
 class NewMe(Me):
     """Me with a new token. The token is in no other reply and cannot be asked for again."""
 
     token: str
+
+
+class SignedInMe(NewMe):
+    """NewMe after a sign-in to an account that was there before."""
+
+    # answers that stayed with the guest whose token came along, for the page to ask about
+    guest_answers: int
+
+
+class GuestToken(BaseModel):
+    """Body of POST /me/guest."""
+
+    guest_token: Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class Feedback(BaseModel):
@@ -326,7 +408,7 @@ class Feedback(BaseModel):
 
 
 class Usage(BaseModel):
-    """Body of GET /usage. A session is one guest or account with at least one answer."""
+    """A session is one guest or account with at least one answer."""
 
     sessions: int
     answers: int

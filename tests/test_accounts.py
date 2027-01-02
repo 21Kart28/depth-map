@@ -1,4 +1,5 @@
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Event
@@ -7,6 +8,7 @@ import psycopg
 import pytest
 from conftest import StubProvider, add_guests, bearer, guest_client
 from fastapi.testclient import TestClient
+from psycopg.rows import dict_row
 from test_api import ANSWER, RISKY, WaitingProvider, post_entry
 from test_store import make_call, make_entry
 
@@ -15,10 +17,10 @@ from depthmap.api import create_app
 from depthmap.config import Settings
 from depthmap.db import connect
 from depthmap.map import ThemeAction
-from depthmap.models import Feedback, Person, Session
+from depthmap.models import Feedback, Person, Session, Usage
 from depthmap.providers import FakeEmbeddingProvider, Reply
 from depthmap.store import AnswersDeleted, NameTaken, PersonGone
-from depthmap.store_postgres import PostgresRepository
+from depthmap.store_postgres import PostgresRepository, check_person
 
 PASSWORD = "four words are enough"
 NAMED = {"username": "Sam", "password": PASSWORD}
@@ -79,7 +81,8 @@ def test_a_guest_gets_a_token_and_only_its_hash_is_stored(visitor, repo):
     assert reply.status_code == 201
     token = reply.json().pop("token")
     me = {"username": None, "provider": "fake", "risk_check": None, "answers": 0}
-    me |= {"role": "patient", "made_up_name": None}
+    me |= {"role": "client", "made_up_name": None, "name": None}
+    me |= {"has_therapist": False, "was_client": False}
     assert reply.json() == me | {"token": token}
     assert visitor.get("/me", headers=bearer(token)).json() == me
     now = datetime.now(UTC)
@@ -87,11 +90,11 @@ def test_a_guest_gets_a_token_and_only_its_hash_is_stored(visitor, repo):
     assert repo.find_person(accounts.token_hash(token), now + timedelta(days=9999))
 
 
-def test_smoke_guests_stay_out_of_the_counts(visitor):
+def test_smoke_guests_stay_out_of_the_counts(visitor, repo):
     token = new_token(visitor, body={"smoke": True})
     entry = post_entry(visitor, headers=bearer(token)).json()
     assert entry["client_id"].startswith("smoke-")
-    assert visitor.get("/usage").json() == {"sessions": 0, "answers": 0}
+    assert repo.usage() == Usage(sessions=0, answers=0)
 
 
 PRIVATE = [
@@ -99,6 +102,7 @@ PRIVATE = [
     ("GET", "/me/export"),
     ("DELETE", "/me/answers"),
     ("DELETE", "/me"),
+    ("POST", "/me/guest"),
     ("DELETE", "/sessions"),
     ("GET", "/entries"),
     ("GET", "/entries/any"),
@@ -113,7 +117,7 @@ PRIVATE = [
 @pytest.mark.parametrize("headers", [{}, bearer("wrong"), bearer(""), {"Authorization": "wrong"}])
 def test_private_routes_need_a_token(visitor, headers):
     body = {"question_id": "avoid-01", "response": ANSWER, "question": "What happened?"}
-    body |= {"theme_id": "went-well", "action": "retire"}
+    body |= {"theme_id": "went-well", "action": "retire", "guest_token": "any"}
     for method, path in PRIVATE:
         reply = visitor.request(method, path, json=body, headers=headers)
         assert refusal(reply) == (401, "not_signed_in"), path
@@ -146,6 +150,82 @@ def test_an_account_can_sign_in_whatever_the_case_of_its_name(visitor):
     reply = visitor.post("/sessions", json=NAMED | {"username": " SAM "})
     assert reply.status_code == 201
     assert reply.json()["username"] == "sam"
+
+
+def guest_with_an_older_account(visitor):
+    """A guest with one answer who signs in to an account with one. Gives both tokens."""
+    account = new_token(visitor, "/accounts", NAMED)
+    post_entry(visitor, headers=bearer(account))
+    guest = new_token(visitor)
+    post_entry(visitor, headers=bearer(guest))
+    me = visitor.post("/sessions", json=NAMED, headers=bearer(guest)).json()
+    assert (me["answers"], me["guest_answers"]) == (1, 1)
+    return guest, me["token"]
+
+
+def move(visitor, guest, account):
+    return visitor.post("/me/guest", json={"guest_token": guest}, headers=bearer(account))
+
+
+def test_an_older_account_takes_nothing_from_a_guest_without_asking(visitor):
+    guest, account = guest_with_an_older_account(visitor)
+    assert visitor.get("/me", headers=bearer(guest)).json()["answers"] == 1
+    # "delete them"
+    assert visitor.delete("/me", headers=bearer(guest)).status_code == 204
+    assert visitor.get("/me", headers=bearer(account)).json()["answers"] == 1
+
+
+def test_a_sign_in_without_a_guest_has_nothing_to_ask_about(visitor):
+    account = new_token(visitor, "/accounts", NAMED)
+    post_entry(visitor, headers=bearer(account))
+    other = new_token(visitor, "/accounts", NAMED | {"username": "other"})
+    for headers in [{}, bearer(new_token(visitor)), bearer(account), bearer(other)]:
+        reply = visitor.post("/sessions", json=NAMED, headers=headers)
+        assert reply.json()["guest_answers"] == 0
+
+
+def test_a_guests_answers_move_when_asked(visitor):
+    guest, account = guest_with_an_older_account(visitor)
+    visitor.post("/feedback", json={"text": "hi"}, headers=bearer(guest))
+    retire = {"theme_id": "went-well", "action": "retire"}
+    visitor.post("/map/actions", json=retire, headers=bearer(guest))
+    assert move(visitor, guest, account).status_code == 204
+    exported = visitor.get("/me/export", headers=bearer(account)).json()
+    found = [len(exported[part]) for part in ("entries", "theme_actions", "feedback")]
+    assert found == [2, 1, 1]
+    # the guest is gone, and with it a token that never ends
+    assert visitor.get("/me", headers=bearer(guest)).status_code == 401
+    assert move(visitor, guest, account).status_code == 404
+
+
+def test_only_a_guest_can_be_moved_and_only_into_an_account(visitor):
+    account = new_token(visitor, "/accounts", NAMED)
+    other = new_token(visitor, "/accounts", NAMED | {"username": "other"})
+    guest = new_token(visitor)
+    for theirs, mine in [(other, account), (account, account), (guest, guest), ("no", account)]:
+        assert move(visitor, theirs, mine).status_code == 404
+    assert move(visitor, new_token(visitor), guest).status_code == 404
+
+
+def test_moving_a_guest_on_postgres_waits_for_an_answer_being_stored(postgres_url, settings):
+    repo = PostgresRepository(postgres_url)
+    visitor = TestClient(create_app(settings, StubProvider(), repo))
+    guest, account = guest_with_an_older_account(visitor)
+    with psycopg.connect(postgres_url, row_factory=dict_row) as db, ThreadPoolExecutor(1) as pool:
+        who = repo.find_person(accounts.token_hash(guest), datetime.now(UTC)).id
+        db.execute(
+            "INSERT INTO entries (id, client_id, question_id, question_text, response, created_at,"
+            " prompt_version, codebook_version, provider)"
+            " VALUES ('late', %s, 'q', 'q', 'r', now(), 'p', 'c', 'fake')",
+            (who,),
+        )
+        check_person(db, who)
+        moving = pool.submit(move, visitor, guest, account)
+        time.sleep(0.3)
+        assert not moving.done()
+        db.commit()
+        assert moving.result().status_code == 204
+    assert visitor.get("/me", headers=bearer(account)).json()["answers"] == 3
 
 
 def test_a_guest_who_makes_an_account_keeps_the_answers(visitor):

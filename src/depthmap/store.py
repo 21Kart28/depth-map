@@ -18,7 +18,7 @@ from depthmap.models import (
     Session,
     Usage,
 )
-from depthmap.sharing import Share, View
+from depthmap.sharing import EndedBy, EndedShare, Invitation, Share, View
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -56,17 +56,33 @@ class Repository(Protocol):
     returns False when the person is no longer a guest, or is made up.
     find_person() goes by the hash of a token and skips one that has expired.
     delete_entry() takes the entry's follow-ups too, and does nothing for someone else's entry.
-    delete_answers() takes the person's shares and the log of who looked at their Map too.
-    delete_person() is delete_answers() plus the tokens, the person and the shares they held as a
-    therapist, in one transaction.
-    list_shares() is what one person shares, oldest first, also where the code is not used yet.
-    list_patients() is the shares one therapist holds, oldest first.
-    find_share_by_code() goes by the hash of a code, which is gone once the code was used.
-    accept_share() gives a share to a therapist and returns False when it has one already. An
-    older share between the same two people is deleted.
+    delete_answers() takes the person's shares and the log of who looked at their Map too. The
+    therapists of those shares are told that they have ended.
+    delete_person() takes all of that, the tokens, the person, the shares they held as a therapist
+    and what was left of ended ones, in one transaction. Nobody is told.
+    rename() sets the name other people see.
+    list_shares() is what one client shares, oldest first.
+    list_clients() is the shares one therapist holds, oldest first.
+    find_invitation() goes by the hash of a code.
+    accept_invitation() trades an invitation for a share and returns False when it is gone. An
+    older share between the same two people is deleted, and so is the note that one has ended.
+    release_answer() lets a share's therapist see one answer, or takes that back. The answers a
+    share shows one by one are in Share.released.
+    sort_answer() stores the themes a client gave an answer, or None for the ones of its analysis,
+    and takes the sharing of some answers back in the same transaction.
+    set_sessions() stores what the therapist typed on a share: both dates and what was agreed. A
+    line for the session from before the last one goes, and so does the note that one was held back.
+    set_agenda() stores a line that the risk check let pass, and returns False when the share is
+    gone. hold_agenda_back() is for one it did not: it takes the line before it away and keeps only
+    when that was.
+    end_share() deletes a share and what is in it, and keeps who ended it and when. It returns False
+    when the share is gone already.
+    list_ended() is the ended shares of a client or a therapist, oldest first, and forget_ended()
+    deletes everyone's from before a time.
     view_share() returns a share only to the therapist who holds it, and writes the row in the
-    log in the same transaction, so no Map is read that is not in the log.
-    list_views() is the log of one person's Map, newest first.
+    log in the same transaction, so nothing is read that is not in the log. With opened_since, an
+    opening from after that time is still the same one and gets no second row.
+    list_views() is the log of one client's page, newest first.
     add_made_up() stores one set of made-up people in one transaction.
     delete_made_up() deletes the made-up people from before a time with everything of theirs, and
     returns how many made-up therapists are left.
@@ -136,23 +152,51 @@ class Repository(Protocol):
 
     def delete_person(self, client_id: str) -> None: ...
 
-    def add_share(self, share: Share) -> None: ...
+    def rename(self, person_id: str, name: str) -> None: ...
 
-    def list_shares(self, patient_id: str) -> list[Share]: ...
+    def add_invitation(self, invitation: Invitation) -> None: ...
 
-    def list_patients(self, therapist_id: str) -> list[Share]: ...
+    def list_invitations(self, therapist_id: str) -> list[Invitation]: ...
 
-    def find_share_by_code(self, code_hash: str) -> Share | None: ...
+    def find_invitation(self, code_hash: str) -> Invitation | None: ...
 
-    def set_share_themes(self, share_id: str, themes: list[str], now: datetime) -> None: ...
+    def delete_invitation(self, therapist_id: str, invitation_id: str) -> bool: ...
 
-    def accept_share(self, share_id: str, therapist_id: str, now: datetime) -> bool: ...
+    def accept_invitation(self, invitation_id: str, share: Share) -> bool: ...
 
-    def delete_share(self, share_id: str) -> None: ...
+    def list_shares(self, client_id: str) -> list[Share]: ...
 
-    def view_share(self, share_id: str, therapist_id: str, now: datetime) -> Share | None: ...
+    def list_clients(self, therapist_id: str) -> list[Share]: ...
 
-    def list_views(self, patient_id: str, limit: int | None) -> list[View]: ...
+    def set_share_themes(self, share_id: str, themes: list[str]) -> None: ...
+
+    def release_answer(self, share_id: str, entry_id: str, released: bool) -> None: ...
+
+    def sort_answer(
+        self, entry_id: str, themes: list[str] | None, taken_back: list[tuple[str, str]]
+    ) -> None: ...
+
+    def set_sessions(self, share: Share) -> None: ...
+
+    def set_agenda(self, share_id: str, agenda: str | None, now: datetime) -> bool: ...
+
+    def hold_agenda_back(self, share_id: str, now: datetime) -> None: ...
+
+    def end_share(self, share_id: str, ended_by: EndedBy, now: datetime) -> bool: ...
+
+    def list_ended(self, person_id: str) -> list[EndedShare]: ...
+
+    def forget_ended(self, before: datetime) -> None: ...
+
+    def view_share(
+        self,
+        share_id: str,
+        therapist_id: str,
+        now: datetime,
+        opened_since: datetime | None = None,
+    ) -> Share | None: ...
+
+    def list_views(self, client_id: str, limit: int | None) -> list[View]: ...
 
     def add_made_up(
         self,

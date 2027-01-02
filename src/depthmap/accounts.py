@@ -13,6 +13,7 @@ from pydantic import SecretStr
 from depthmap.limits import RateLimiter
 from depthmap.models import AccountRequest, Person, Session, SignInRequest
 from depthmap.store import Repository
+from depthmap.store_accounts import AccountStore
 
 # scrypt's cost numbers. OWASP lists five sets of about equal strength; this one takes 16 MB, so
 # HASHES_AT_ONCE of them fit next to the app on a 512 MB host
@@ -32,11 +33,22 @@ REFUSALS = {
     "not_signed_in": (401, "this needs a valid token"),
     "wrong_username_or_password": (401, "wrong username or password"),
     "wrong_invite_code": (403, "wrong invite code"),
-    "sharing_off": (403, "sharing a Map is not open yet"),
+    "sharing_off": (403, "sharing between real accounts is not open yet"),
     "not_a_therapist": (403, "this needs a therapist's account"),
+    "no_map": (403, "a therapist's account has no Map of its own"),
     "made_up": (403, "a made-up person cannot do this"),
-    "wrong_share_code": (404, "wrong share code"),
+    "wrong_invitation": (404, "this invitation is not open"),
+    "name_needed": (403, "a guest cannot accept an invitation, it needs an account"),
+    "no_replies": (403, "no model writes back to someone who has a therapist here"),
+    "example_full": (409, "this example has taken all the answers it takes"),
+    "theme_not_shared": (409, "a theme on this answer is not shared"),
+    "not_shareable": (409, "this answer cannot be shared"),
     "has_answers": (409, "this browser already has answers"),
+    "google_sign_in_failed": (400, "Google did not confirm this sign-in"),
+    "wrong_password": (403, "wrong password"),
+    "google_account_in_use": (409, "this Google account opens another account"),
+    "only_way_in": (409, "this account has no password, so Google is the only way in"),
+    "google_unavailable": (503, "Google could not be asked, try again in a minute"),
     "already_signed_in": (409, "this token already belongs to an account"),
     "username_taken": (409, "this username is taken"),
     "too_many_requests": (429, "too many tries, try again in 10 minutes"),
@@ -79,10 +91,10 @@ def token_hash(token: str) -> str:
 class Accounts:
     """Makes guests and accounts, and finds the person behind a token."""
 
-    def __init__(self, repo: Repository, invite_code: SecretStr | None, sharing: bool = False):
+    def __init__(self, repo: Repository, invite_code: SecretStr | None):
         self._repo = repo
+        self._store = AccountStore(repo)
         self._invite_code = invite_code
-        self._sharing = sharing
         self._hash_places = BoundedSemaphore(HASHES_AT_ONCE)
         self._by_address = RateLimiter(TRIES, TRIES_TOTAL)
         self._wrong_tries = RateLimiter(WRONG_TRIES, math.inf)
@@ -109,8 +121,6 @@ class Accounts:
             raise Refused("already_signed_in")
         if guest and guest.made_up_name:
             raise Refused("made_up")
-        if request.therapist and not self._sharing:
-            raise Refused("sharing_off")
         # a therapist's account has no Map of its own, so the answers would be out of reach
         if request.therapist and guest and self._repo.count_entries(guest.id):
             raise Refused("has_answers")
@@ -122,7 +132,8 @@ class Accounts:
                 "username": request.username,
                 "password_hash": self._with_a_place(hash_password, request.password),
                 "invited": invited,
-                "role": "therapist" if request.therapist else "patient",
+                "role": "therapist" if request.therapist else "client",
+                "name": request.name,
             }
         )
         if not guest:
@@ -146,13 +157,28 @@ class Accounts:
         if not (self._by_address.allow(address) and self._wrong_tries.allow(who)):
             raise Refused("too_many_requests")
         person = self._repo.find_account(request.username)
-        # an unknown name is hashed against nothing, so it takes as long as a wrong password
-        stored = person.password_hash if person else f"{N}${R}${P}${'00' * 16}${'00' * 64}"
+        # an unknown name, or one that only Google opens, is hashed against nothing, so it takes
+        # as long as a wrong password
+        stored = (person and person.password_hash) or f"{N}${R}${P}${'00' * 16}${'00' * 64}"
         right = self._with_a_place(password_matches, request.password, stored)
-        if not (person and right):
+        if not (person and person.password_hash and right):
             raise Refused("wrong_username_or_password")
         self._wrong_tries.forget(who)
         return person, self._new_token(person)
+
+    def has_google(self, person: Person) -> bool:
+        return self._store.is_linked(person.id)
+
+    def take_over_guest(self, person: Person, guest_token: str) -> bool:
+        """Moves what someone wrote before signing in to their account, when they ask for it."""
+        # nobody could open the answers there
+        if person.role == "therapist":
+            raise Refused("no_map")
+        guest = self.find(guest_token)
+        if not (person.username and guest and guest.is_guest):
+            return False
+        self._store.move_guest(guest.id, person.id)
+        return True
 
     def sign_out(self, token: str) -> None:
         self._repo.delete_session(token_hash(token))

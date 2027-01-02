@@ -1,6 +1,7 @@
 """Every error the API answers with, as {"error", "detail"}, and what is logged about it."""
 
 import logging
+import re
 import sqlite3
 import traceback
 from http import HTTPStatus
@@ -22,6 +23,9 @@ from depthmap.store import AnswersDeleted, NameTaken, OldSchemaError, PersonGone
 
 logger = logging.getLogger(__name__)
 
+# where someone writes what the risk check reads
+TAKES_TEXT = {("POST", "/entries"), ("POST", "/ask")}
+AGENDA = re.compile("/me/shares/[^/]+/agenda")
 # the longest answer allowed takes about 60,000 bytes when every letter is an emoji
 MAX_BODY_BYTES = 100_000
 
@@ -33,7 +37,8 @@ def add_error_handling(app: FastAPI, safe_response: SafeResponse) -> None:
         body = {"error": error, "detail": detail}
         # with every error here, flagged or not: often the check has not read the text, or missed
         # what is in it. The whole fixed reply cannot go out, because it says the entry is saved
-        if request.method == "POST" and request.url.path in ("/entries", "/ask"):
+        path = request.url.path
+        if (request.method, path) in TAKES_TEXT or AGENDA.fullmatch(path):
             lines = {"emergency", "resources_intro", "resources"}
             body |= safe_response.model_dump(include=lines)
         return JSONResponse(body, status, headers)

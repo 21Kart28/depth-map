@@ -195,7 +195,7 @@ def test_choices_are_the_themes_on_the_answers_with_their_names():
 
 
 @pytest.mark.parametrize(
-    "patient_made_up, therapist_made_up, sharing, allowed",
+    "client_made_up, therapist_made_up, sharing, allowed",
     [
         (True, True, False, True),
         (True, True, True, True),
@@ -207,5 +207,5 @@ def test_choices_are_the_themes_on_the_answers_with_their_names():
         (False, True, False, False),
     ],
 )
-def test_who_may_share_with_whom(patient_made_up, therapist_made_up, sharing, allowed):
-    assert may_share(patient_made_up, therapist_made_up, sharing) is allowed
+def test_who_may_share_with_whom(client_made_up, therapist_made_up, sharing, allowed):
+    assert may_share(client_made_up, therapist_made_up, sharing) is allowed

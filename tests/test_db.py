@@ -60,11 +60,15 @@ def test_new_file_gets_the_tables(tmp_path):
         "feedback",
         "model_use",
         "model_calls",
+        "ended_shares",
         "model_spending",
         "people",
         "sessions",
+        "invitations",
         "shares",
+        "released_answers",
         "share_views",
+        "google_accounts",
         "schema_migrations",
     }
 
@@ -168,6 +172,7 @@ def test_each_migration_runs_once(tmp_path):
         "0009_follow_up.sql",
         "0010_answers_deleted.sql",
         "0011_sharing.sql",
+        "0012_google_accounts.sql",
     ]
 
 

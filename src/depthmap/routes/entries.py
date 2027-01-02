@@ -8,7 +8,9 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BeforeValidator, StringConstraints
 
+from depthmap import made_up
 from depthmap.accounts import Refused
+from depthmap.limits import RateLimiter
 from depthmap.models import (
     AskReply,
     AskRequest,
@@ -20,6 +22,7 @@ from depthmap.models import (
     storable,
 )
 from depthmap.pipeline import DailyLimitReached
+from depthmap.questions import NOT_BETWEEN_SESSIONS, easy_question
 from depthmap.safety import SafeResponse
 from depthmap.shared import (
     ANALYSIS_FAILED,
@@ -53,7 +56,7 @@ def follow_up_question(entry_id: str, person: Person, s: Services) -> Question:
     """The question the model asked back about an entry, if it can still be answered."""
     entry = earlier = s.own_entry(entry_id, person)
     # the keyword program ends every reply with the same line, whatever the answer was
-    shown = s.pipeline_for(person).may_be_shown(entry)
+    shown = s.pipeline_for(person).may_be_shown(entry) and not s.is_client(person)
     if entry.analysis is None or entry.provider == "fake" or not shown:
         raise HTTPException(409, "this entry has no question to answer")
     in_a_row = 0
@@ -70,9 +73,6 @@ def follow_up_question(entry_id: str, person: Person, s: Services) -> Question:
 def place(text: str, token: Token, s: Services):
     """Keep a place at the model for one text of a signed-in person, or turn it away."""
     person = need_person(token, s)
-    # before any limit or model: what a made-up person says was written by hand for the example
-    if person.made_up_name:
-        raise Refused("made_up")
     # a flagged text needs no model, so it takes no place from one
     if not s.pipeline.phrase_lists_flag(text):
         with s.taking_place:
@@ -97,6 +97,20 @@ def count_text(request: Request, text: str, person: Person, s: Services) -> None
     limited = s.pipeline_for(person).settings.daily_model_answers
     if limited and not s.day_limiter.allow(s.address(request)):
         raise DailyLimitReached("too many answers from this address, try again tomorrow")
+
+
+def count_in_example(text: str, person: Person, limit: RateLimiter, s: Services) -> None:
+    """Count what a visitor writes as a made-up person. A flagged text is never turned away here:
+    whoever typed it gets the fixed reply."""
+    counted = person.made_up_name and not s.pipeline.phrase_lists_flag(text)
+    if counted and not limit.allow(made_up.set_of(person)):
+        raise Refused("example_full")
+
+
+def themes_only(entry: Entry) -> Entry:
+    """An entry as someone with a therapist gets it, without what the model wrote to them. Answers
+    from before the invitation still have that."""
+    return entry.model_copy(update={"analysis": entry.analysis and entry.analysis.themes_only()})
 
 
 def sent_before(
@@ -133,7 +147,14 @@ def next_question(
     skip: Annotated[list[QuestionId], Query(max_length=50)] = (),
 ) -> Question | QuestionV2:
     """The next question for this person. One in skip is left out, unless that leaves none."""
-    return s.bank.next(s.repo.question_history(visitor.id) if visitor else [], skip=skip)
+    is_client = visitor is not None and s.is_client(visitor)
+    never = NOT_BETWEEN_SESSIONS if is_client else ()
+    history = s.repo.question_history(visitor.id) if visitor else []
+    first = made_up.first_question(visitor, len(history)) if visitor and not skip else None
+    if is_client and first is None:
+        easy = easy_question(history, skip)
+        first = easy if easy and s.bank.get(easy) else None
+    return s.bank.next(history, pinned_id=first, skip=skip, never=never)
 
 
 @router.get("/questions/{question_id}", responses=NOT_FOUND)
@@ -153,14 +174,22 @@ def create_entry(
     body: CreateEntryRequest, request: Request, token: Token, s: Shared
 ) -> Entry | SafeResponse:
     with place(body.response, token, s) as person:
+        share, is_client = s.share_of(person), s.is_client(person)
         if body.follow_up_to is None:
             question = get_question(body.question_id, s)
         else:
             question = follow_up_question(body.follow_up_to, person, s)
-        if earlier := sent_before(question, body, person, s):
-            return earlier
-        count_text(request, body.response, person, s)
-        reply = s.pipeline_for(person).submit(question, body.response, person.id, body.follow_up_to)
+        reply = sent_before(question, body, person, s)
+        if reply is None:
+            count_text(request, body.response, person, s)
+            count_in_example(body.response, person, s.demo_answers, s)
+            reply = s.pipeline_for(person).submit(
+                question, body.response, person.id, body.follow_up_to, is_client
+            )
+    if share and isinstance(reply, SafeResponse):
+        reply = s.pipeline_for(person).fixed_reply(share.emergency)
+    if is_client and isinstance(reply, Entry):
+        reply = themes_only(reply)
     if isinstance(reply, Entry):
         logger.info("stored entry %s for question %s", reply.id, question.id)
     else:
@@ -172,6 +201,10 @@ def create_entry(
 def ask_about_entries(
     body: AskRequest, request: Request, token: Token, s: Shared
 ) -> AskReply | SafeResponse:
+    asking = need_person(token, s)
+    # before any limit or model
+    if asking.made_up_name or s.is_client(asking):
+        raise Refused("made_up" if asking.made_up_name else "no_replies")
     with place(body.question, token, s) as person:
         count_text(request, body.question, person, s)
         return s.pipeline_for(person).ask(body.question, person.id)
@@ -181,12 +214,16 @@ def ask_about_entries(
 def list_entries(
     person: SignedIn, s: Shared, limit: Annotated[int, Query(ge=1, le=100)] = 20
 ) -> list[Entry]:
-    return s.repo.list(person.id, limit)
+    entries = s.repo.list(person.id, limit)
+    if s.is_client(person):
+        return [themes_only(entry) for entry in entries]
+    return entries
 
 
 @router.get("/entries/{entry_id}", responses=TOKEN_NEEDED)
 def get_entry(entry_id: EntryId, person: SignedIn, s: Shared) -> Entry:
-    return s.own_entry(entry_id, person)
+    entry = s.own_entry(entry_id, person)
+    return themes_only(entry) if s.is_client(person) else entry
 
 
 @router.delete("/entries/{entry_id}", status_code=204, responses=TOKEN_NEEDED)

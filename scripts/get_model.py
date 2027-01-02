@@ -3,7 +3,7 @@
     python scripts/get_model.py [folder]
 
 The model is all-MiniLM-L6-v2 (Apache-2.0), in the smaller form with 8-bit numbers. The commit and
-the hashes are fixed, so everyone gets the files the numbers in the README were measured with.
+the hashes are fixed, so everyone gets the files the numbers in docs/EVALS.md were measured with.
 """
 
 import hashlib

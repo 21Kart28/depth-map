@@ -3,6 +3,7 @@
 Uses only the standard library, so it runs from any Python 3.11+ without the venv. Each
 check prints one line; the first failure stops it with exit code 1. It makes one guest, turns it
 into an account and deletes it at the end, also after a failure, so no run leaves an answer behind.
+The made-up people of the demo that it asks for are deleted by the server a day later.
 """
 
 import atexit
@@ -118,6 +119,20 @@ check("GET /map", status == 200 and "themes" in themes, themes)
 
 status, reply = call("GET", f"/entries/{entry['id']}")
 check("GET /entries/{id} needs a token", status == 401, reply)
+
+# the page has a copy of the demo in it, so a broken one would not show there
+status, demo = call("POST", "/demo", {})
+check("POST /demo makes a therapist and clients", status == 201 and demo.get("clients"), demo)
+therapist, client = demo["therapist"]["token"], demo["clients"][0]["token"]
+status, clients = call("GET", "/therapist/clients", token=therapist)
+check("the therapist has the clients", len(clients) == len(demo["clients"]), clients)
+opened = f"/therapist/clients/{clients[0]['share_id']}"
+status, page = call("GET", opened, token=therapist)
+check("the therapist opens a client's page", status == 200 and page.get("brief"), status)
+status, reply = call("GET", opened, token=client)
+check("a client cannot", status == 403, reply)
+status, reply = call("GET", opened, token=token)
+check("nor can anyone else", status == 403, reply)
 
 status, reply = call("DELETE", f"/entries/{entry['id']}", token=token)
 check("DELETE /entries/{id}", status == 204, reply)

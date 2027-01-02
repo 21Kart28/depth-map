@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "depthmap"
 version = "0.1.0"
-description = "A journal that asks one question at a time and maps the themes that keep coming back."
+description = "What a therapist's clients wrote between sessions, on one page before the next one."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

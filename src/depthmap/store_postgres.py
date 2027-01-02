@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 
 import psycopg
 from psycopg.rows import dict_row
@@ -24,12 +24,12 @@ from depthmap.models import (
     Session,
     Usage,
 )
-from depthmap.sharing import Share, View
+from depthmap.sharing import EndedBy, EndedShare, Invitation, Share, View
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
        e.prompt_version, e.codebook_version, e.provider, e.follow_up_to, e.embedding,
-       e.risk, a.payload
+       e.risk, e.own_themes, a.payload
 FROM entries e LEFT JOIN analyses a ON a.entry_id = e.id
 """
 
@@ -83,32 +83,70 @@ ADD_ACTION = (
     " VALUES (%s, %s, %s, %s, %s)"
 )
 ADD_PERSON = (
-    "INSERT INTO people (id, username, password_hash, invited, created_at, role, made_up_name)"
-    " VALUES (%s, %s, %s, %s, %s, %s, %s)"
+    "INSERT INTO people"
+    " (id, username, password_hash, invited, created_at, role, made_up_name, name)"
+    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
 )
 ADD_SESSION = "INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (%s, %s, %s)"
-ADD_SHARE = (
-    "INSERT INTO shares (id, patient_id, therapist_id, code_hash, themes, created_at,"
-    " accepted_at, changed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)"
+ADD_INVITATION = (
+    "INSERT INTO invitations (id, therapist_id, code_hash, emergency, created_at)"
+    " VALUES (%s, %s, %s, %s, %s)"
 )
+ADD_SHARE = (
+    "INSERT INTO shares (id, client_id, therapist_id, themes, emergency, consent_version,"
+    " created_at, last_session_on, next_session_on, agreed, agreed_at, agenda, agenda_at)"
+    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+)
+RELEASE = "INSERT INTO released_answers (share_id, entry_id) VALUES (%s, %s) ON CONFLICT DO NOTHING"
+TAKE_BACK = "DELETE FROM released_answers WHERE share_id = %s AND entry_id = %s"
+# a line for the session that has been goes with the new date, and so does the note that one was
+# held back. Without a date the comparison is NULL, and both stay
+SET_SESSIONS = """
+UPDATE shares SET last_session_on = %s, next_session_on = %s, agreed = %s, agreed_at = %s,
+    agenda = CASE WHEN agenda_at < %s THEN NULL ELSE agenda END,
+    agenda_at = CASE WHEN agenda_at < %s THEN NULL ELSE agenda_at END,
+    unsent_agenda_at = CASE WHEN unsent_agenda_at < %s THEN NULL ELSE unsent_agenda_at END
+WHERE id = %s
+"""
 ADD_VIEW = (
-    "INSERT INTO share_views (patient_id, therapist_id, therapist_name, themes, created_at)"
+    "INSERT INTO share_views (client_id, therapist_id, therapist_name, themes, created_at)"
     " VALUES (%s, %s, %s, %s, %s)"
 )
 
 # the names come from the people table, so they are never out of date
 SELECT_SHARE = """
-SELECT s.id, s.patient_id, s.therapist_id, s.code_hash, s.themes, s.created_at, s.accepted_at,
-       s.changed_at, COALESCE(p.username, p.made_up_name) AS patient_name,
-       p.made_up_name IS NOT NULL AS patient_made_up,
-       COALESCE(t.username, t.made_up_name) AS therapist_name
-FROM shares s JOIN people p ON p.id = s.patient_id LEFT JOIN people t ON t.id = s.therapist_id
+SELECT s.*, (SELECT json_agg(r.entry_id) FROM released_answers r WHERE r.share_id = s.id)
+           AS released,
+       COALESCE(p.name, p.made_up_name, p.username) AS client_name,
+       p.made_up_name IS NOT NULL AS client_made_up,
+       COALESCE(t.name, t.made_up_name, t.username) AS therapist_name
+FROM shares s JOIN people p ON p.id = s.client_id JOIN people t ON t.id = s.therapist_id
+"""
+SELECT_INVITATION = """
+SELECT i.*, COALESCE(t.name, t.made_up_name, t.username) AS therapist_name,
+       t.made_up_name IS NOT NULL AS therapist_made_up
+FROM invitations i JOIN people t ON t.id = i.therapist_id
 """
 
 NEWEST_MODEL_CALLS = """
 SELECT answer_id, client_id, step, model, created_at, seconds, input_tokens, output_tokens,
        outcome
 FROM model_calls ORDER BY id DESC LIMIT %s
+"""
+
+
+# what stays of the shares someone ends, in place of the rows themselves
+END = """
+INSERT INTO ended_shares (id, client_id, therapist_id, ended_by, ended_at)
+SELECT id, client_id, therapist_id, %s, %s FROM shares"""
+END_ONE = f"{END} WHERE id = %s"
+# one of them can be ending at the same moment
+END_ALL = f"{END} WHERE client_id = %s ON CONFLICT DO NOTHING"
+SELECT_ENDED = """
+SELECT e.*, COALESCE(p.name, p.made_up_name, p.username) AS client_name,
+       p.made_up_name IS NOT NULL AS client_made_up,
+       COALESCE(t.name, t.made_up_name, t.username) AS therapist_name
+FROM ended_shares e JOIN people p ON p.id = e.client_id JOIN people t ON t.id = e.therapist_id
 """
 
 
@@ -137,8 +175,8 @@ DELETE_ANSWERS = (
     "DELETE FROM model_calls WHERE client_id = %s",
     # what a therapist could read came from the answers, and so did the log of who read it.
     # shares first: view_share() holds a lock on the share while it writes to the log
-    "DELETE FROM shares WHERE patient_id = %s",
-    "DELETE FROM share_views WHERE patient_id = %s",
+    "DELETE FROM shares WHERE client_id = %s",
+    "DELETE FROM share_views WHERE client_id = %s",
 )
 # the person goes before their answers, which check_person() relies on. A row in someone else's
 # view log that names this person as the therapist stays
@@ -147,6 +185,10 @@ DELETE_PERSON = (
     "DELETE FROM people WHERE id = %s",
     *DELETE_ANSWERS,
     "DELETE FROM shares WHERE therapist_id = %s",
+    # after the shares: someone ending one right now has written here once those are free
+    "DELETE FROM ended_shares WHERE client_id = %s",
+    "DELETE FROM ended_shares WHERE therapist_id = %s",
+    "DELETE FROM invitations WHERE therapist_id = %s",
 )
 
 # one entry and its follow-ups, whose questions were made from it
@@ -205,6 +247,7 @@ def person_values(person: Person) -> tuple:
         person.created_at,
         person.role,
         person.made_up_name,
+        person.name,
     )
 
 
@@ -212,34 +255,59 @@ def session_values(session: Session) -> tuple:
     return (session.token_hash, session.person_id, session.expires_at)
 
 
-def share_values(share: Share) -> tuple:
+def invitation_values(invitation: Invitation) -> tuple:
     return (
-        share.id,
-        share.patient_id,
-        share.therapist_id,
-        share.code_hash,
-        json.dumps(share.themes),
-        share.created_at,
-        share.accepted_at,
-        share.changed_at,
+        invitation.id,
+        invitation.therapist_id,
+        invitation.code_hash,
+        invitation.emergency,
+        invitation.created_at,
     )
 
 
+def share_values(share: Share) -> tuple:
+    return (
+        share.id,
+        share.client_id,
+        share.therapist_id,
+        json.dumps(share.themes),
+        share.emergency,
+        share.consent_version,
+        share.created_at,
+        share.last_session_on,
+        share.next_session_on,
+        share.agreed,
+        share.agreed_at,
+        share.agenda,
+        share.agenda_at,
+    )
+
+
+def times_in_utc(row: dict) -> dict:
+    return {
+        name: value.astimezone(UTC) if isinstance(value, datetime) else value
+        for name, value in row.items()
+    }
+
+
+def to_invitation(row) -> Invitation:
+    return Invitation(**times_in_utc(row))
+
+
 def to_share(row) -> Share:
-    fields = row | {"themes": json.loads(row["themes"])}
-    for time in ("created_at", "accepted_at", "changed_at"):
-        fields[time] = fields[time] and fields[time].astimezone(UTC)
-    return Share(**fields)
+    lists = {"themes": json.loads(row["themes"]), "released": row["released"] or []}
+    return Share(**times_in_utc(row) | lists)
 
 
 def to_entry(row) -> Entry:
     fields = dict(row)
     del fields["embedding"]
     # JSONB comes back already parsed, so model_validate and not model_validate_json
-    payload, risk = fields.pop("payload"), fields.pop("risk")
+    payload, risk, own = (fields.pop(name) for name in ("payload", "risk", "own_themes"))
     # postgres gives times in the session's time zone; the API shows UTC either way
     fields["created_at"] = fields["created_at"].astimezone(UTC)
     return Entry(
+        own_themes=json.loads(own) if own else None,
         analysis=Analysis.model_validate(payload) if payload else None,
         risk=RiskResult.model_validate(risk) if risk else None,
         **fields,
@@ -409,13 +477,14 @@ class PostgresRepository:
             with self.connect() as db:
                 changed = db.execute(
                     "UPDATE people SET username = %s, password_hash = %s,"
-                    " invited = invited OR %s, role = %s"
+                    " invited = invited OR %s, role = %s, name = %s"
                     " WHERE id = %s AND username IS NULL AND made_up_name IS NULL",
                     (
                         person.username,
                         person.password_hash,
                         person.invited,
                         person.role,
+                        person.name,
                         person.id,
                     ),
                 ).rowcount
@@ -429,6 +498,10 @@ class PostgresRepository:
     def invite(self, client_id: str) -> None:
         with self.connect() as db:
             db.execute("UPDATE people SET invited = true WHERE id = %s", (client_id,))
+
+    def rename(self, person_id: str, name: str) -> None:
+        with self.connect() as db:
+            db.execute("UPDATE people SET name = %s WHERE id = %s", (name, person_id))
 
     def find_account(self, username: str) -> Person | None:
         with self.connect() as db:
@@ -467,12 +540,15 @@ class PostgresRepository:
                 db.execute(statement, {"id": entry_id, "client_id": client_id})
 
     def delete_answers(self, client_id: str) -> None:
+        now = datetime.now(UTC)
         with self.connect() as db:
             # first, so an answer being stored either is there to delete or finds this date
             db.execute(
-                "UPDATE people SET answers_deleted_at = %s WHERE id = %s",
-                (datetime.now(UTC), client_id),
+                "UPDATE people SET answers_deleted_at = %s, was_client = false WHERE id = %s",
+                (now, client_id),
             )
+            # without answers nothing is shared, and the therapists are told that it has ended
+            db.execute(END_ALL, ("client", now, client_id))
             for statement in DELETE_ANSWERS:
                 db.execute(statement, (client_id,))
 
@@ -481,60 +557,161 @@ class PostgresRepository:
             for statement in DELETE_PERSON:
                 db.execute(statement, (client_id,))
 
-    def add_share(self, share: Share) -> None:
+    def add_invitation(self, invitation: Invitation) -> None:
         with self.connect() as db:
-            db.execute(ADD_SHARE, share_values(share))
-            check_person(db, share.patient_id)
+            db.execute(ADD_INVITATION, invitation_values(invitation))
+            check_person(db, invitation.therapist_id)
 
-    def list_shares(self, patient_id: str) -> list[Share]:
+    def list_invitations(self, therapist_id: str) -> list[Invitation]:
         with self.connect() as db:
             rows = db.execute(
-                SELECT_SHARE + "WHERE s.patient_id = %s ORDER BY s.created_at, s.id", (patient_id,)
+                SELECT_INVITATION + "WHERE i.therapist_id = %s ORDER BY i.created_at, i.id",
+                (therapist_id,),
+            ).fetchall()
+        return [to_invitation(row) for row in rows]
+
+    def find_invitation(self, code_hash: str) -> Invitation | None:
+        with self.connect() as db:
+            row = db.execute(SELECT_INVITATION + "WHERE i.code_hash = %s", (code_hash,)).fetchone()
+        return to_invitation(row) if row else None
+
+    def delete_invitation(self, therapist_id: str, invitation_id: str) -> bool:
+        with self.connect() as db:
+            deleted = db.execute(
+                "DELETE FROM invitations WHERE id = %s AND therapist_id = %s",
+                (invitation_id, therapist_id),
+            ).rowcount
+        return bool(deleted)
+
+    def accept_invitation(self, invitation_id: str, share: Share) -> bool:
+        with self.connect() as db:
+            # the delete lets one of two requests with the same code through
+            used = db.execute("DELETE FROM invitations WHERE id = %s", (invitation_id,)).rowcount
+            if not used:
+                return False
+            # a new invitation from the same therapist starts again with nothing shared
+            db.execute(
+                "DELETE FROM shares WHERE client_id = %s AND therapist_id = %s",
+                (share.client_id, share.therapist_id),
+            )
+            db.execute(
+                "DELETE FROM ended_shares WHERE client_id = %s AND therapist_id = %s",
+                (share.client_id, share.therapist_id),
+            )
+            db.execute(ADD_SHARE, share_values(share))
+            check_person(db, share.client_id)
+            check_person(db, share.therapist_id)
+            db.execute("UPDATE people SET was_client = true WHERE id = %s", (share.client_id,))
+        return True
+
+    def list_shares(self, client_id: str) -> list[Share]:
+        with self.connect() as db:
+            rows = db.execute(
+                SELECT_SHARE + "WHERE s.client_id = %s ORDER BY s.created_at, s.id", (client_id,)
             ).fetchall()
         return [to_share(row) for row in rows]
 
-    def list_patients(self, therapist_id: str) -> list[Share]:
+    def list_clients(self, therapist_id: str) -> list[Share]:
         with self.connect() as db:
             rows = db.execute(
-                SELECT_SHARE + "WHERE s.therapist_id = %s ORDER BY s.accepted_at, s.id",
+                SELECT_SHARE + "WHERE s.therapist_id = %s ORDER BY s.created_at, s.id",
                 (therapist_id,),
             ).fetchall()
         return [to_share(row) for row in rows]
 
-    def find_share_by_code(self, code_hash: str) -> Share | None:
-        with self.connect() as db:
-            row = db.execute(SELECT_SHARE + "WHERE s.code_hash = %s", (code_hash,)).fetchone()
-        return to_share(row) if row else None
-
-    def set_share_themes(self, share_id: str, themes: list[str], now: datetime) -> None:
+    def set_share_themes(self, share_id: str, themes: list[str]) -> None:
         with self.connect() as db:
             db.execute(
-                "UPDATE shares SET themes = %s, changed_at = %s WHERE id = %s",
-                (json.dumps(themes), now, share_id),
+                "UPDATE shares SET themes = %s WHERE id = %s", (json.dumps(themes), share_id)
             )
 
-    def accept_share(self, share_id: str, therapist_id: str, now: datetime) -> bool:
+    def release_answer(self, share_id: str, entry_id: str, released: bool) -> None:
         with self.connect() as db:
-            accepted = db.execute(
-                "UPDATE shares SET therapist_id = %s, code_hash = NULL, accepted_at = %s,"
-                " changed_at = %s WHERE id = %s AND therapist_id IS NULL",
-                (therapist_id, now, now, share_id),
+            if not released:
+                db.execute(TAKE_BACK, (share_id, entry_id))
+                return
+            # the answer first, in the order a delete goes, or the two could wait for each other
+            written = db.execute(
+                "SELECT 1 FROM entries WHERE id = %s FOR SHARE", (entry_id,)
+            ).fetchone()
+            kept = db.execute("SELECT 1 FROM shares WHERE id = %s FOR SHARE", (share_id,))
+            # either can have been deleted since the caller looked
+            if written and kept.fetchone():
+                db.execute(RELEASE, (share_id, entry_id))
+
+    def sort_answer(
+        self, entry_id: str, themes: list[str] | None, taken_back: list[tuple[str, str]]
+    ) -> None:
+        with self.connect() as db:
+            db.execute(
+                "UPDATE entries SET own_themes = %s WHERE id = %s",
+                (None if themes is None else json.dumps(themes), entry_id),
+            )
+            for share_id, answer_id in taken_back:
+                db.execute(TAKE_BACK, (share_id, answer_id))
+
+    def set_sessions(self, share: Share) -> None:
+        # the start of that day: a line from the day itself can have been written after the session
+        session = share.last_session_on and datetime.combine(share.last_session_on, time.min, UTC)
+        with self.connect() as db:
+            db.execute(
+                SET_SESSIONS,
+                (
+                    share.last_session_on,
+                    share.next_session_on,
+                    share.agreed,
+                    share.agreed_at,
+                    *[session] * 3,
+                    share.id,
+                ),
+            )
+
+    def set_agenda(self, share_id: str, agenda: str | None, now: datetime) -> bool:
+        with self.connect() as db:
+            changed = db.execute(
+                "UPDATE shares SET agenda = %s, agenda_at = %s, unsent_agenda_at = NULL"
+                " WHERE id = %s",
+                (agenda, agenda and now, share_id),
             ).rowcount
-            if accepted:
-                # a new code from a person this therapist already has replaces the older share
-                db.execute(
-                    "DELETE FROM shares WHERE therapist_id = %s AND id != %s AND patient_id ="
-                    " (SELECT patient_id FROM shares WHERE id = %s)",
-                    (therapist_id, share_id, share_id),
-                )
-                check_person(db, therapist_id)
-        return bool(accepted)
+        return bool(changed)
 
-    def delete_share(self, share_id: str) -> None:
+    def hold_agenda_back(self, share_id: str, now: datetime) -> None:
         with self.connect() as db:
-            db.execute("DELETE FROM shares WHERE id = %s", (share_id,))
+            db.execute(
+                "UPDATE shares SET agenda = NULL, agenda_at = NULL, unsent_agenda_at = %s"
+                " WHERE id = %s",
+                (now, share_id),
+            )
 
-    def view_share(self, share_id: str, therapist_id: str, now: datetime) -> Share | None:
+    def end_share(self, share_id: str, ended_by: EndedBy, now: datetime) -> bool:
+        with self.connect() as db:
+            # one of two who end it at the same moment waits here, and then finds nothing
+            held = db.execute("SELECT 1 FROM shares WHERE id = %s FOR UPDATE", (share_id,))
+            if not held.fetchone():
+                return False
+            db.execute(END_ONE, (ended_by, now, share_id))
+            db.execute("DELETE FROM shares WHERE id = %s", (share_id,))
+        return True
+
+    def list_ended(self, person_id: str) -> list[EndedShare]:
+        with self.connect() as db:
+            rows = db.execute(
+                SELECT_ENDED + "WHERE e.client_id = %s OR e.therapist_id = %s ORDER BY e.ended_at",
+                (person_id, person_id),
+            ).fetchall()
+        return [EndedShare(**times_in_utc(row)) for row in rows]
+
+    def forget_ended(self, before: datetime) -> None:
+        with self.connect() as db:
+            db.execute("DELETE FROM ended_shares WHERE ended_at < %s", (before,))
+
+    def view_share(
+        self,
+        share_id: str,
+        therapist_id: str,
+        now: datetime,
+        opened_since: datetime | None = None,
+    ) -> Share | None:
         with self.connect() as db:
             # the lock makes someone deleting the share wait for the commit, and a delete of the
             # person's view log, which comes after it, then finds the new row too
@@ -544,18 +721,39 @@ class PostgresRepository:
             ).fetchone()
             if not row:
                 return None
-            db.execute(
-                ADD_VIEW,
-                (row["patient_id"], therapist_id, row["therapist_name"], row["themes"], now),
-            )
-        return to_share(row)
+            share = to_share(row)
+            opening = db.execute(
+                "SELECT id, themes FROM share_views"
+                " WHERE client_id = %s AND therapist_id = %s AND created_at > %s"
+                " ORDER BY id DESC LIMIT 1",
+                (share.client_id, therapist_id, opened_since),
+            ).fetchone()
+            if opening:
+                # what was shared since then is read in this opening too
+                themes = list(dict.fromkeys(json.loads(opening["themes"]) + share.themes))
+                db.execute(
+                    "UPDATE share_views SET themes = %s WHERE id = %s",
+                    (json.dumps(themes), opening["id"]),
+                )
+            else:
+                db.execute(
+                    ADD_VIEW,
+                    (
+                        share.client_id,
+                        therapist_id,
+                        share.therapist_name,
+                        json.dumps(share.themes),
+                        now,
+                    ),
+                )
+        return share
 
-    def list_views(self, patient_id: str, limit: int | None) -> list[View]:
+    def list_views(self, client_id: str, limit: int | None) -> list[View]:
         with self.connect() as db:
             rows = db.execute(
-                "SELECT patient_id, therapist_id, therapist_name, themes, created_at"
-                " FROM share_views WHERE patient_id = %s ORDER BY id DESC LIMIT %s",
-                (patient_id, limit),
+                "SELECT client_id, therapist_id, therapist_name, themes, created_at"
+                " FROM share_views WHERE client_id = %s ORDER BY id DESC LIMIT %s",
+                (client_id, limit),
             ).fetchall()
         return [
             View(
@@ -586,6 +784,10 @@ class PostgresRepository:
             )
             cursor.executemany(ADD_ACTION, [action_values(action) for action in actions])
             cursor.executemany(ADD_SHARE, [share_values(share) for share in shares])
+            cursor.executemany(
+                RELEASE,
+                [(share.id, entry_id) for share in shares for entry_id in share.released],
+            )
 
     def delete_made_up(self, before: datetime) -> int:
         with self.connect() as db, db.cursor() as cursor:

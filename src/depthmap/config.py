@@ -1,4 +1,5 @@
 import logging
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -10,7 +11,12 @@ class Settings(BaseSettings):
     """Settings read from the environment and from .env if there is one."""
 
     model_config = SettingsConfigDict(
-        env_prefix="DEPTHMAP_", env_file=".env", extra="ignore", populate_by_name=True
+        env_prefix="DEPTHMAP_",
+        env_file=".env",
+        extra="ignore",
+        populate_by_name=True,
+        # an error at the start goes to the host's log, and it would quote the keys and passwords
+        hide_input_in_errors=True,
     )
 
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
@@ -60,13 +66,24 @@ class Settings(BaseSettings):
     # with an invite code set, the provider above also reads everyone else's answers, for the
     # risk check and nothing more. The keyword program still writes their replies
     check_everyone: bool = False
+    # Sign in with Google: all three, or the routes for it are not there
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    # scrambles Google's number for a person before it is stored. With another key nobody who signs
+    # in with Google finds their account again, so it never changes
+    google_id_key: SecretStr | None = None
     # dollars the Anthropic model may cost in one UTC month; None means no limit
     monthly_budget: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     # opens GET /admin/stats; without one the route answers 404
     admin_token: SecretStr | None = None
-    # lets two real accounts share a Map. Off until a clinician has reviewed what a therapist
-    # gets to read; the made-up people of the example share either way
+    # lets a therapist invite real people. Off while the limits in README.md stand. The made-up
+    # people of the demo share either way
     sharing: bool = False
+
+    @property
+    def page(self) -> str:
+        """The web address of the page, which is the first one in cors_origins."""
+        return self.cors_origins.split(",")[0].strip()
 
     @field_validator("log_level")
     @classmethod
@@ -76,6 +93,27 @@ class Settings(BaseSettings):
         if level not in logging.getLevelNamesMapping():
             raise ValueError("unknown log level")
         return level
+
+    @model_validator(mode="after")
+    def all_of_google_or_nothing(self):
+        # the id key may be there alone: Render makes it before there is a client
+        id_key = self.google_id_key.get_secret_value().strip() if self.google_id_key else ""
+        if bool(self.google_client_id) != bool(self.google_client_secret) or (
+            self.google_client_id and len(id_key) < 32
+        ):
+            raise ValueError(
+                "DEPTHMAP_GOOGLE_CLIENT_ID needs DEPTHMAP_GOOGLE_CLIENT_SECRET, and "
+                "DEPTHMAP_GOOGLE_ID_KEY with 32 or more characters"
+            )
+        # Google sends a code there, and takes no other address without https
+        if self.google_client_id and not re.fullmatch(
+            r"https://[^/*]+|http://(localhost|127\.0\.0\.1)(:\d+)?", self.page
+        ):
+            raise ValueError(
+                "DEPTHMAP_GOOGLE_CLIENT_ID needs the address of the page first in "
+                "DEPTHMAP_CORS_ORIGINS, with https and no / at the end"
+            )
+        return self
 
     @model_validator(mode="after")
     def default_provider(self):
@@ -88,6 +126,18 @@ class Settings(BaseSettings):
         if self.daily_model_answers is None and self.provider == "anthropic":
             self.daily_model_answers = 200
         return self
+
+    def for_the_example(self) -> "Settings":
+        """The same model for a visitor's answers as a made-up person, with half of what it may
+        use in a day and a month. The other half stays for everyone else."""
+        answers, dollars = self.daily_model_answers, self.monthly_budget
+        return self.model_copy(
+            update={
+                "embedding_provider": "none",
+                "daily_model_answers": answers and max(1, answers // 2),
+                "monthly_budget": dollars and dollars / 2,
+            }
+        )
 
     def offline(self) -> "Settings":
         """The same settings with the keyword program, which costs nothing and has no limits."""

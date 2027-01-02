@@ -16,6 +16,22 @@ DOMAINS = {
 }
 MODES = {"disclosure", "concrete", "positive"}
 
+# never asked of someone with a therapist, until a therapist can turn them on: they can bring up
+# drinking or self-harm, or a relationship that is not safe, with nobody there when they do. The
+# last one argues with the thought it asks for
+NOT_BETWEEN_SESSIONS = {"avoid-02", "rel-ep-02", "change-02", "thought-04", "thought-02"}
+
+
+# what a client is asked first, because the other questions ask for more at once
+FIRST = ("well-01", "func-02")
+
+
+def easy_question(history: list[str], skip: Collection[str]) -> str | None:
+    """The id of the next easy question, for a client with fewer answers than there are of them."""
+    if len(history) >= len(FIRST):
+        return None
+    return next((each for each in FIRST if each not in history and each not in skip), None)
+
 
 class QuestionBank:
     def __init__(self, questions: list[Question] | list[QuestionV2]):
@@ -31,18 +47,22 @@ class QuestionBank:
         enabled_gated: bool = False,
         pinned_id: str | None = None,
         skip: Collection[str] = (),
+        never: Collection[str] = (),
     ) -> Question | QuestionV2:
         """Pick the next question from the ids answered so far, oldest first.
 
-        One in skip is left out, unless that leaves none.
+        One in skip is left out, unless that leaves none. One in never is left out always.
         """
         if pinned_id is not None:
             return self._by_id[pinned_id]
+        questions = [q for q in self.questions if q.id not in never]
         # min() returns the first of several equal items, so ties go in file order
-        return min(self.allowed(history, enabled_gated, skip), key=self.order(history))
+        return min(self.allowed(questions, history, enabled_gated, skip), key=self.order(history))
 
-    def allowed(self, history: list[str], enabled_gated: bool, skip: Collection[str]) -> list:
-        return [q for q in self.questions if q.id not in skip] or self.questions
+    def allowed(
+        self, questions: list, history: list[str], enabled_gated: bool, skip: Collection[str]
+    ) -> list:
+        return [q for q in questions if q.id not in skip] or questions
 
     def order(self, history: list[str]) -> Callable:
         counts = Counter(history)
@@ -51,9 +71,13 @@ class QuestionBank:
 
 class QuestionBankV2(QuestionBank):
     def allowed(
-        self, history: list[str], enabled_gated: bool, skip: Collection[str]
+        self,
+        questions: list[QuestionV2],
+        history: list[str],
+        enabled_gated: bool,
+        skip: Collection[str],
     ) -> list[QuestionV2]:
-        ungated = [q for q in self.questions if enabled_gated or not q.clinician_gated]
+        ungated = [q for q in questions if enabled_gated or not q.clinician_gated]
         ungated = [q for q in ungated if q.id not in skip] or ungated
         # the last id can be missing from this bank when the history was written on another one
         last = self.get(history[-1]) if history else None

@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException
 
-from depthmap.models import AdminStats, HealthResponse, Usage
+from depthmap.models import AdminStats, HealthResponse
 from depthmap.shared import TOKEN_NEEDED, Shared
 from depthmap.trace import summarize
 
@@ -30,11 +30,8 @@ def database_health(s: Shared) -> HealthResponse:
     return s.health
 
 
-@router.get("/usage")
-def get_usage(s: Shared) -> Usage:
-    return s.repo.usage()
-
-
+# only with the token: on a site with few clients a therapist could watch the count of answers go up
+# after each one a client keeps
 @router.get("/admin/stats", responses=TOKEN_NEEDED)
 def admin_stats(s: Shared, authorization: Annotated[str, Header()] = "") -> AdminStats:
     if not s.settings.admin_token:

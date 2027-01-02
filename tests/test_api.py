@@ -15,7 +15,7 @@ from depthmap.api import MAX_BODY_BYTES, MODEL_PLACES, create_app
 from depthmap.codebook import load_codebook
 from depthmap.config import Settings
 from depthmap.map import ThemeAction
-from depthmap.models import ThemeConfidence
+from depthmap.models import ThemeConfidence, Usage
 from depthmap.prompts.analysis import EARLIER_HEADER
 from depthmap.providers import FakeEmbeddingProvider, Reply, UnusableReply
 from depthmap.safety import assess, load_lexicon
@@ -162,10 +162,12 @@ def test_a_flagged_text_is_not_logged(repo, caplog, provider):
     assert text not in caplog.text
 
 
-def test_usage_counts_flagged_answers_too(client):
+def test_the_count_of_answers_is_not_public_and_has_flagged_ones_in_it(client, repo):
     post_entry(client)
     post_entry(client, response=RISKY)
-    assert client.get("/usage").json() == {"sessions": 1, "answers": 2}
+    assert repo.usage() == Usage(sessions=1, answers=2)
+    # a therapist could watch it go up after each answer a client keeps
+    assert client.get("/usage").status_code == client.get("/admin/stats").status_code == 404
 
 
 def test_questions_count(client):
@@ -532,7 +534,7 @@ def test_map_shows_a_theme_from_three_entries_over_two_weeks(client, repo):
     (theme,) = client.get("/map").json()["themes"]
     assert (theme["id"], theme["label"], theme["count"]) == (
         "putting-off-task",
-        "Putting off a task",
+        "Putting things off",
         3,
     )
     add_guests(repo, "someone-else")

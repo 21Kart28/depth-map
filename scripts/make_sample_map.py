@@ -1,5 +1,6 @@
-"""Build two files for the web page: sample.json, the example Map, from scripts/sample_entries.json,
-and labels.json, the name of each theme in the codebook.
+"""Build four files for the web page: sample.json, the example Map, from
+scripts/sample_entries.json, labels.json, the plain name of each theme, names.json, its clinical
+name and its kind, and areas.json, the themes of each area of the Map.
 
     python scripts/make_sample_map.py
 
@@ -18,6 +19,8 @@ from depthmap.questions import load_bank
 SOURCE = Path(__file__).with_name("sample_entries.json")
 TARGET = Path(__file__).parents[1] / "web" / "src" / "sample.json"
 LABELS = TARGET.with_name("labels.json")
+NAMES = TARGET.with_name("names.json")
+AREAS = TARGET.with_name("areas.json")
 
 
 def build() -> MapResponse:
@@ -51,6 +54,23 @@ def build() -> MapResponse:
 
 def labels() -> dict[str, str]:
     return {code.id: code.label for code in load_codebook().codes}
+
+
+def names() -> dict[str, dict]:
+    return {
+        code.id: {"clinical": code.clinical, "kind": code.kind} for code in load_codebook().codes
+    }
+
+
+def areas() -> list[dict]:
+    book = load_codebook()
+    return [
+        {
+            "label": branch.label,
+            "themes": [code.id for code in book.codes if code.branch == branch.id],
+        }
+        for branch in book.branches
+    ]
 
 
 def make_entry(item: dict, bank, codebook_version: str) -> Entry:
@@ -87,4 +107,6 @@ def make_entry(item: dict, bank, codebook_version: str) -> Entry:
 if __name__ == "__main__":
     TARGET.write_text(build().model_dump_json(indent=1) + "\n", encoding="utf-8")
     LABELS.write_text(json.dumps(labels(), indent=1) + "\n", encoding="utf-8")
-    print(f"wrote {TARGET} and {LABELS}")
+    NAMES.write_text(json.dumps(names(), indent=1) + "\n", encoding="utf-8")
+    AREAS.write_text(json.dumps(areas(), indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {TARGET}, {LABELS}, {NAMES} and {AREAS}")

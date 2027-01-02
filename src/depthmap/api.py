@@ -3,6 +3,7 @@ import math
 import os
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 from fastapi import FastAPI
@@ -14,6 +15,7 @@ from depthmap.accounts import Accounts
 from depthmap.config import Settings
 from depthmap.docs import add_docs_page
 from depthmap.errors import MAX_BODY_BYTES, add_error_handling
+from depthmap.google import Google, GoogleAccounts
 from depthmap.limits import DAY_SECONDS, RateLimiter
 from depthmap.models import HealthResponse
 from depthmap.pipeline import Pipeline
@@ -26,17 +28,19 @@ from depthmap.providers import (
 )
 from depthmap.questions import load_bank
 from depthmap.routes import admin, entries, people, sharing
+from depthmap.routes import google as google_routes
 from depthmap.routes import map as map_routes
 from depthmap.shared import Services
+from depthmap.sharing import ENDED_DAYS
 from depthmap.store import Repository, get_repository
 
 logger = logging.getLogger(__name__)
 
 DESCRIPTION = (
-    "Depth Map asks one reflective question at a time and stores each answer with an analysis "
-    "of it: themes picked from a fixed codebook, tone, a short reflection and a follow-up "
-    "question. GET /map lists the themes that keep coming back. POST /guests gives a token, which "
-    "every route with someone's answers needs."
+    "Clients answer one question at a time between sessions, and their therapist reads what they "
+    "share on one page. POST /entries checks an answer for danger and then picks its themes from a "
+    "fixed list. GET /therapist/clients/{id} is the page, made only from answers the client "
+    "shares. POST /demo gives tokens for a made-up therapist and her clients, to try it with."
 )
 
 # answers that may wait for the model at once
@@ -60,6 +64,7 @@ def create_app(
     provider: LLMProvider | None = None,
     repo: Repository | None = None,
     embedder: EmbeddingProvider | None = None,
+    google: Google | None = None,
 ) -> FastAPI:
     """Build the API. Tests pass in a fake provider and a fresh repository."""
     settings = settings or Settings()
@@ -91,13 +96,25 @@ def create_app(
         )
         if settings.check_everyone:
             guest_pipeline = replace(guest_pipeline, **checker_for_guests(settings, provider))
+    # the made-up people share whatever the settings say, so no earlier answers here either
+    example_pipeline = replace(pipeline, settings=settings.for_the_example(), embedder=None)
+    accounts = Accounts(repo, settings.invite_code)
+    if settings.google_client_id and google is None:
+        google = Google(
+            settings.google_client_id,
+            settings.google_client_secret,
+            settings.google_id_key,
+            settings.page,
+        )
+    if google:
+        accounts = GoogleAccounts(repo, settings.invite_code, google)
     services = Services(
         settings=settings,
         repo=repo,
         bank=bank,
         pipeline=pipeline,
         guest_pipeline=guest_pipeline,
-        accounts=Accounts(repo, settings.invite_code, settings.sharing),
+        accounts=accounts,
         # the provider a visitor without an account gets, because the page tells them where
         # their answers go before they have a token
         health=HealthResponse(
@@ -113,7 +130,10 @@ def create_app(
         day_limiter=RateLimiter(settings.rate_limit_client_day, math.inf, DAY_SECONDS),
         # ten times as many: someone who marks every dot on a Map sends a change for each
         small_writes=RateLimiter(10 * settings.rate_limit_client, 10 * settings.rate_limit_total),
+        example_pipeline=example_pipeline,
         demo_limiter=RateLimiter(made_up.DEMO_TRIES, made_up.DEMO_TRIES_TOTAL),
+        demo_answers=RateLimiter(made_up.DEMO_ANSWERS, math.inf, DAY_SECONDS),
+        demo_lines=RateLimiter(made_up.DEMO_LINES, math.inf, DAY_SECONDS),
         model_places=MODEL_PLACES,
     )
 
@@ -124,6 +144,8 @@ def create_app(
         # none, and Neon may be waking up
         try:
             repo.ping()
+            # a note that nobody looks at any more goes too, as the privacy page says
+            repo.forget_ended(datetime.now(UTC) - timedelta(days=ENDED_DAYS))
         except psycopg.OperationalError as error:
             logger.warning("no database at start-up: %s", error)
         yield
@@ -150,6 +172,8 @@ def create_app(
     )
     for routes in (admin, people, entries, map_routes, sharing):
         app.include_router(routes.router)
+    if google:
+        app.include_router(google_routes.router)
     return app
 
 
