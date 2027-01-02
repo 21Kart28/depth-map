@@ -35,13 +35,15 @@ The page in `web/` is built once and served as static files. `web/vercel.json` t
 3. Set **Root Directory** to `web`. Under **Environment Variables** add `VITE_API_URL` with the Render URL from step 6 above, with no `/` at the end. Choose **Deploy**.
 4. Copy the address Vercel gives the site, such as `https://depth-map-xxxx.vercel.app`.
 5. Back on Render, open `depthmap-api`, then **Environment**, and add `DEPTHMAP_CORS_ORIGINS` with that Vercel address as its value. Save; Render redeploys by itself. Without this the browser refuses the API's replies.
-6. Open the Vercel address, answer a question with something made up, and check that the analysis and the Map appear.
+6. Open the Vercel address and choose **Open the demo**. Switch to Maya, save an answer with something made up, choose **Let Dr. Ortiz see it**, switch back, and check that it is on her page.
 
 `VITE_API_URL` is read when the page is built, so after changing it, redeploy on Vercel.
 
 ## What a push to main does
 
 Render and Vercel both start on their own. Render needs minutes and Vercel seconds, and a new page on the old API stored answers under the wrong person when it was tried. So `web/scripts/wait-for-api.mjs` holds a production build until the API's `/health` names the same commit, for at most 20 minutes. If that never happens the build fails and the old page stays up. It needs the commit from Vercel, which gives it to a build as long as **Automatically expose System Environment Variables** is ticked under the project's environment variables.
+
+A new version needs nothing by hand. The API brings the tables up to date when it starts, in the live database too: answers, guests and accounts from before stay as they are. The one new line in `render.yaml` since December, `DEPTHMAP_GOOGLE_ID_KEY`, is filled in by Render. The demo is on without a setting, and inviting real clients stays off without one. Vercel needs only `VITE_API_URL`. Its build gets the files for speech from npm.
 
 The `live` workflow on GitHub waits for the same commit, runs the smoke script against the live API and checks that the page was built from it. It can also be started by hand on the Actions tab. Vercel builds a preview of every branch except `run-eval` and `eval-*` (`web/vercel.json`).
 
@@ -53,13 +55,17 @@ These steps give every visitor the Anthropic model, for at most $5 a month.
 2. On [API keys](https://platform.claude.com/keys/api-keys) make a key with that workspace as its **Scope**.
 3. On Render open `depthmap-api`, then **Environment**. Add the key as `ANTHROPIC_API_KEY`. If `DEPTHMAP_INVITE_CODE` is in the list, delete it: while a code is set, only people who give it get the model. Save, and Render starts the app again.
 4. Run `python scripts/smoke.py` with your URL. The last line has to say `anthropic provider, risk check: anthropic`. This run, and the one after each push, costs about a tenth of a cent.
-5. Open the page. It has to say that your answer is sent to Anthropic. Answer a question and read "What is stored".
+5. Open the demo as Maya and save an answer. Under it the page has to say "AI sorted this answer".
 
 To turn the model off, delete `ANTHROPIC_API_KEY` on Render.
 
+### Therapists and clients
+
+`DEPTHMAP_SHARING` stays off on the live site. With it on, any therapist's account can invite real people, and `docs/PENDING.md` lists what has to happen before that: a clinician, a lawyer, and agreements with the companies that store or read the answers. Everyone can use the demo without it. Migration 0011 makes the tables for both when the app starts.
+
 ### Only for people you invite
 
-Set `DEPTHMAP_INVITE_CODE` on Render to a long random string before you add the key. `python -c "import secrets; print(secrets.token_urlsafe(16))"` prints one. People who open **I have an invite code** under Account and enter it get the model, without an account. Everyone else stays on the keyword program, and the smoke script says `fake provider`. Send the code as text, never in a link.
+Set `DEPTHMAP_INVITE_CODE` on Render to a long random string before you add the key. `python -c "import secrets; print(secrets.token_urlsafe(16))"` prints one. People who give it get the model. The page has a box for it only in a journal from before, under **Settings**. Everyone else stays on the keyword program, and the smoke script says `fake provider`. Send the code as text, never in a link.
 
 The phrase lists alone missed 20 of 60 sentences that say danger plainly. With `DEPTHMAP_CHECK_EVERYONE` on `"true"` in `render.yaml` the model also reads the other visitors' answers, for danger and nothing else, and the page tells them so. Change it in the file: [the next sync overwrites](https://render.com/docs/infrastructure-as-code) a change made only in the dashboard.
 
@@ -79,6 +85,43 @@ UPDATE people SET invited = false WHERE username = 'their-name';
 - Checking a guest's answer for danger took Haiku about 1,030 tokens read and 70 written in the evals, so 1,000 of them cost about $0.14. These checks stop once the month's spending, by guests and invited people together, reaches half of the budget, so a flood of guests leaves the other half to invited people. After that the phrase lists check guests alone, and the log says so. They do not count towards the daily limit.
 - `DEPTHMAP_DAILY_MODEL_ANSWERS` limits a day to 200 answers and questions together, and `DEPTHMAP_RATE_LIMIT_CLIENT_DAY` gives one address 50 of them. The 200 are counted in the database. The 50 are counted in memory, so they start again when Render restarts the app or it goes to sleep.
 - A call is sent once more, a second later, when the model is busy or its server fails. A call that times out is not sent again.
+
+## Sign in with Google
+
+Off until you do this. If the console asks for payment details anywhere, stop: nothing here should need them. The page goes to Google and comes back, so no script of Google's runs on it. Google is asked for the `openid` scope alone, which gives an ID number and no name, email or picture. The number is stored scrambled.
+
+1. Put this version online first. `https://depth-map-gray.vercel.app/privacy.html` has to open, because Google asks for a link to it. The button does not show yet.
+2. On Render open `depthmap-api`, then **Environment**. `DEPTHMAP_GOOGLE_ID_KEY` is there, made by the last sync of `render.yaml`. Copy it to a safe place, such as a password manager. If it is ever lost or changed, nobody can be found by their Google account again. Check that `DEPTHMAP_CORS_ORIGINS` starts with `https://depth-map-gray.vercel.app`, without a `/` at the end: that is where Google sends people back to.
+3. Open the [Google Cloud console](https://console.cloud.google.com) and make a new project for the live site alone. Google wants another project for testing.
+4. In that project open the [Google Auth Platform](https://console.cloud.google.com/auth/overview) and choose **Get started**. App name: `Depth Map`. **User support email** is shown to everyone who signs in, so pick an address you do not mind showing. Audience: **External**. The contact address is for mail from Google to you. At the end Google asks you to agree to its policy for user data.
+5. Open **Branding**. Home page: `https://depth-map-gray.vercel.app`. Privacy policy: `https://depth-map-gray.vercel.app/privacy.html`. Authorized domain: `depth-map-gray.vercel.app`. Leave the logo out. Save.
+6. Open **Clients**, then **Create client**, and pick **Web application**. Leave **Authorized JavaScript origins** empty. Under **Authorized redirect URIs** add exactly this, with the `/` at the end:
+
+   ```
+   https://depth-map-gray.vercel.app/
+   ```
+
+   Choose **Create** and copy the client ID and the client secret right away. Google [shows the secret only once](https://support.google.com/cloud/answer/15549257). Keep it out of the repo and out of chats.
+7. Open **Audience**. The publishing status is **Testing**. Choose **Publish app**, and it says **In production**. What the two mean is below. Leave **Data access** as it is: `openid` needs nothing there.
+8. Back on Render, under **Environment**, add `DEPTHMAP_GOOGLE_CLIENT_ID` and `DEPTHMAP_GOOGLE_CLIENT_SECRET` and save both at once. With one of them the app does not start, and the version before it stays up. Wait for **Live**.
+9. On Vercel, under **Environment Variables**, add `VITE_GOOGLE_CLIENT_ID` with the client ID and redeploy. The ID is not a secret. The secret never goes to Vercel.
+10. Open the page in a private window and sign in with Google. Then look under Settings: it says that Google is connected. Delete that account again. Google can need [5 minutes to a few hours](https://support.google.com/cloud/answer/15549257) before a new redirect address works.
+
+If Google shows an error that names the scope, it does not take `openid` alone, which [its reference](https://developers.google.com/identity/openid-connect/reference) leaves open. Then change `scope` in `web/src/google/trip.ts` to `openid email`. The API ignores the email and stores nothing of it, but `web/public/privacy.html`, `GoogleButton.tsx` and `GoogleSettings.tsx` say that Google gives no email, so change those sentences first.
+
+### Testing or production
+
+- **Testing** is for up to 100 people you list yourself. Google makes [an exception](https://support.google.com/cloud/answer/15549945) for an app that asks only who someone is, as this one does: nobody has to be listed, there is no warning, and a sign-in does not end after 7 days. It would work, but it is not meant for a public site.
+- **In production** is for everyone with a Google account, and right for this site. People pick their account on Google's page and come back.
+- **Verification:** an app with only basic scopes [does not have to be verified](https://support.google.com/cloud/answer/13463073), and the "Google hasn't verified this app" warning is for apps that ask for more. But until the brand is verified, Google [shows the web address in place of the name](https://support.google.com/cloud/answer/15549049). For that check you have to prove that the domain is yours, and [people report](https://discuss.google.dev/t/oauth-branding-verification-stuck-home-page-url-not-registered-despite-search-console-verification-vercel-app/396107) that an address under `vercel.app` does not pass. With a domain of your own, use **Verify branding** on the **Branding** page.
+
+### Later
+
+- To turn it off, delete `VITE_GOOGLE_CLIENT_ID` on Vercel and redeploy, then delete the client ID and secret on Render. Whoever has no password cannot get in while it is off. Their answers stay.
+- Google [deletes a client](https://support.google.com/cloud/answer/15549257) that nobody has used for six months, 30 days after an email to you.
+- If the site moves to another address, add the new redirect address in Google first, then change `DEPTHMAP_CORS_ORIGINS`.
+- If the log says `DEPTHMAP_GOOGLE_ID_KEY was changed`, put the old value back. Until then nobody gets in through Google, because each of them would get a new, empty account. If the old value is gone for good, `DELETE FROM google_accounts;` in Neon's **SQL Editor** lets people start again. Accounts with a password can then connect Google again. Accounts without one can no longer be opened by anyone.
+- To try it on your own machine, make a second project with the redirect address `http://localhost:5173/`. Set the three `DEPTHMAP_GOOGLE_` settings, and `VITE_GOOGLE_CLIENT_ID` in `web/.env.local`.
 
 ## Answers nobody can reach
 
@@ -103,9 +146,7 @@ Read the feedback first if you want to keep it, or leave its line out.
 
 ## How many people used it
 
-Open the API's address with `/usage` on the end. `sessions` is the number of guests and accounts with at least one answer and `answers` is the number of answers. One person who is a guest on a phone and on a laptop is two sessions, your own visits count too, and someone who only looked is not counted. The smoke script's answers are left out, and so are deleted ones.
-
-For counts per day, with feedback, set `DEPTHMAP_ADMIN_TOKEN` on Render under **Environment** to a long random string and keep a copy. `python -c "import secrets; print(secrets.token_urlsafe(32))"` prints one. Then, with the same token in your shell:
+The counts are only for whoever has the admin token. A therapist could otherwise watch them go up after each answer that a client keeps. Set `DEPTHMAP_ADMIN_TOKEN` on Render under **Environment** to a long random string and keep a copy. `python -c "import secrets; print(secrets.token_urlsafe(32))"` prints one. Then, with the same token in your shell:
 
 ```bash
 curl -H "Authorization: Bearer $DEPTHMAP_ADMIN_TOKEN" https://depthmap-api-xxxx.onrender.com/admin/stats
@@ -117,7 +158,7 @@ In PowerShell:
 Invoke-RestMethod https://depthmap-api-xxxx.onrender.com/admin/stats -Headers @{Authorization = "Bearer $env:DEPTHMAP_ADMIN_TOKEN"} | ConvertTo-Json
 ```
 
-Days are in UTC. The top-level `sessions` counts each guest or account once, so it can be lower than the days added up.
+`sessions` is the number of guests and accounts with at least one answer and `answers` is the number of answers, in all and for each day in UTC. The top-level `sessions` counts each of them once, so it can be lower than the days added up. One person who is a guest on a phone and on a laptop is two sessions, and your own visits count too. Left out are people who only looked, the demo, the smoke script and deleted answers.
 
 What people type in the feedback box is in the `feedback` table. To read it, open the project on Neon, choose **SQL Editor** and run `SELECT created_at, text FROM feedback ORDER BY id;`.
 
@@ -127,7 +168,7 @@ What people type in the feedback box is in the `feedback` table. To read it, ope
 
 The address comes from the `CF-Connecting-IP` header, which `render.yaml` names. [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/) sets it on the way to Render. Render says it uses Cloudflare but does not document the header, and this has not been checked on the live copy. If the header is missing, everyone counts as one client in the limits for ten minutes, and the limit of 50 a day for one address is off. If someone finds a way to forge it, the limit of 100 still holds.
 
-Signing in and making an account share a limit of their own: 10 tries in ten minutes from one address, 10 for one username and 100 from everyone. `POST /guests` has none, because a limit there would stand between someone in danger and the crisis lines.
+Signing in, with Google too, and making an account share a limit of their own: 30 tries in ten minutes from one address, 10 for one username and 100 from everyone. `POST /guests` has none, because a limit there would stand between someone in danger and the crisis lines.
 
 ## Later
 

@@ -1,78 +1,86 @@
 # Depth Map
 
-Depth Map is a journal that asks one question at a time and shows which themes keep coming back, with every answer behind them.
+Depth Map helps a therapist get ready for a session. Clients answer short questions between sessions. Before they meet, the therapist gets one page: what is new, what came up again, and what the client wrote.
 
-**Try it: https://depth-map-gray.vercel.app** You can answer without an account, or make one with a name and a password to keep your Map on every device. The free server sleeps when nobody is using it, so your first reply can take about a minute.
+**Try the demo: https://depth-map-gray.vercel.app** It has a made-up therapist, Dr. Ortiz, and three made-up clients, and you can look at it from both sides. It needs no account. Saving an answer can take a minute the first time, because the free server sleeps when nobody uses it.
 
-![Answering a question on made-up data: the reply, then the Map with one theme opened](docs/images/demo.gif)
+![The page before a session with Maya, a made-up client: what she wants to talk about, what was agreed last time, and her new answers in her own words](docs/brief.png)
 
-FastAPI, React and Postgres, with `claude-haiku-5-5` from Anthropic behind it. On made-up test answers:
-
-- **Themes:** 35 of the 37 it picked were right, and it found 35 of 40. Matching keywords got 1 of 5 right.
-- **Danger:** it caught all 45 answers that show someone is in danger, and flagged 7 of 85 ordinary ones by mistake. Those get a fixed reply with crisis lines, never one written by a model.
-- **An agent that was left out:** one plain prompt answered questions about earlier answers about as well, with less than half the calls.
-
-No clinician has read it and nobody has rated the replies yet. [docs/EVALS.md](docs/EVALS.md) has the method and what each number hides, and [docs/DECISIONS.md](docs/DECISIONS.md) what was turned down and why.
-
-| The Map | A question |
+| The map | What the client sees |
 | --- | --- |
-| ![The Map of a made-up person, with one theme picked and its answers beside it](docs/images/map.jpg) | ![A question with an answer typed in](docs/images/question.jpg) |
+| ![A map with Maya in the middle and the themes of her answers around her, grouped by part of life, with lines between themes that came up in the same answer](docs/map.png) | ![Maya's side: an answer she just saved, its themes, and two buttons to let Dr. Ortiz see it or to keep it](docs/client.png) |
 
-The person here is made up. A theme needs 3 answers over at least 14 days to count as coming back, so a first visit shows this Map as an example.
+It is a demo. Every client in it is made up, no clinician has reviewed it, and it is not for real client data.
+
+## How an answer travels
+
+1. **The client writes** or speaks an answer to one question. Speech becomes text on their own device.
+2. **A danger check** reads it first: phrase lists, then an AI model. If it flags the answer, the client gets a fixed text with crisis lines, and the answer never goes to the therapist.
+3. **The model sorts it.** It picks themes from a fixed list of 29, such as "Putting things off" or "Harsh self-talk after a mistake". The client can take off a theme that does not fit.
+4. **The client decides.** An answer goes to the therapist only if the client shares it and shares every theme on it. They can take it back at any time, and they see each time the therapist opened the page.
+5. **The therapist reads the page** before the session. It counts and quotes. Every number on it opens to the answers behind it.
+
+**The map** has the client in the middle and the themes around them, by part of life. The themes in the shaded area came up again. A line means two themes came up in the same answer. Neither says that something is serious or that one thing causes another.
+
+## What it does not do, and why
+
+- **It does not write back to a client.** A program that answers between two sessions would be a second voice in the therapy.
+- **It does not diagnose, score or compare weeks.** It counts answers, and what a count means is for the two people in the room.
+- **It does not write a summary.** A summary could say something the client never wrote. The one thing the model words is a short line on what the client wanted, what the other person did and what the client did. It is marked as worded by AI, and the client reads it before they share the answer.
+- **It does not make up names for themes.** With a free choice the same thing would be "avoidance" one day and "putting things off" the next, and nothing would add up over weeks.
+- **It does not alert the therapist to danger.** Nobody watches the answers as they come in and the check can miss some, so a missing alert would read as "safe". The page says this to both of them.
+- **It does not share anything by itself.** An answer about work and about a parent is about the parent too, so sharing "work" alone does not send it.
+
+## How well it works
+
+All test answers are made up and the labels come from this project. Nobody else has checked them. The model is `claude-haiku-5-5` from Anthropic.
+
+| | result | test |
+| --- | --- | --- |
+| themes it picked that were right | 35 of 37 | 25 answers. Matching keywords got 1 of 5 |
+| themes it should have found, and did | 35 of 40 | the same answers |
+| answers that show danger, caught | 45 of 45 | 130 answers that were not used to choose the prompt |
+| ordinary answers flagged by mistake | 7 of 85 | the same answers |
+| themes that should show as coming back, and did | 19 of 29, and no wrong one | the answers of 10 people over 6 to 8 weeks |
+
+So the themes on a map are mostly right, and about a third of what comes back is still missing. 45 of 45 does not mean that it catches everything: with a test this small, up to 1 in 13 could get past. The line on what each person wanted and did has not been tested. [docs/EVALS.md](docs/EVALS.md) has the method, the other models and what each number hides.
 
 ## Why I built it
 
-I want this to become a tool for therapists and other clinicians. They need a good picture of a patient, and most of what would fill it in happens between sessions. If a patient's answers are in one place, sorted by theme, with what the person wrote one click away, a therapist can find what matters and help sooner.
+I want this to become a tool for therapists and other clinicians. They need a good picture of a client, and most of what would fill it in happens between sessions. If a client's answers are in one place, sorted by theme, with what the person wrote one click away, a therapist might find what matters sooner. Nobody has tested that.
 
-I started with the journal, because a report for a therapist is only as good as the answers in it. The person who writes can print a one-page summary of the Map and take it along. There is also a first view for therapists, which you can try with made-up patients: a patient picks which themes to share, the therapist reads a Map of those and nothing else, and the patient sees every time it was opened. No therapist uses Depth Map yet, and sharing between real accounts is switched off until a clinician has reviewed it.
+I started with a journal, because a page for a therapist is only as good as the answers in it. People who have that journal keep it. New people get the version for therapists.
 
-What I decided, and why:
+Three choices were settled by a test. Haiku sorts themes about as well as Sonnet for a sixteenth of the price. A model behind the phrase lists catches the danger they miss: alone they caught 40 of 60 plain sentences. And for questions about earlier answers, one plain prompt did about as well as an agent with up to four steps, with less than half the calls, so I left the agent out. [docs/DECISIONS.md](docs/DECISIONS.md) has the rest, with what was turned down.
 
-- **The Map counts and does not interpret.** Every theme opens to the answers behind it, so anyone can check it. Whether something helped or got in the way is for the person to say.
-- **The model picks from a fixed list of themes.** If it could make up names, the same thing would be "avoidance" one day and "putting things off" the next, and nothing would add up over weeks.
-- **An answer that shows danger gets fixed text, not a reply from a model.** I cannot check in advance what a model would say. The check in front of it can miss some.
-- **I planned an agent and left it out.** It searched earlier answers in up to four steps, and one plain prompt did about as well with less than half the calls.
-- **Every visitor gets the real model.** Matching keywords got 1 of 5 themes right, which shows nobody what the app does. A budget of $5 a month keeps that affordable.
-- **An answer goes to the therapist only if every theme on it is shared.** An answer about work and about a parent is about the parent too, so sharing "work" alone does not send it.
+Next, a clinician has to read the questions, the themes, the crisis reply and the rules for sharing, a lawyer has to read the texts, and the companies that store or read the answers have to agree to handle health records. Until then a therapist cannot invite real clients on the live site.
 
-Next, a clinician has to read the crisis reply, the questions, the themes and the rules for sharing. After that the view for therapists can open for real accounts.
-
-## What the model writes back
-
-One of the better replies by Haiku, to a made-up answer. [All 27 of that run](eval/results/new-replies-claude-haiku-5-5-2026-12-25-2130.csv) are saved.
-
-> **Answer:** Had a swim for the first time since summer. Only eight lengths, but nobody could ask me anything while my head was under.
->
-> **Reflection:** You got back in the water for the first time since summer, and under the surface nobody could ask you anything.
->
-> **Question back:** What was it like to have nobody able to ask you anything for those eight lengths?
-
-The person can answer that question too, up to twice in a row. Rules in the code turn down a reply with advice, praise or a diagnosis in it, and they miss some.
-
-## How it works
+## How it is built
 
 ```mermaid
 flowchart TD
-    web["Web page<br>React, on Vercel"] -->|"POST /entries"| api["API<br>FastAPI, on Render"]
-    api --> screen{"Risk check"}
-    screen -->|flagged| fixed["Fixed reply<br>with crisis lines"]
-    screen -->|clear| model["Model or<br>keyword program"]
-    model --> rules["Wording rules:<br>no advice, no diagnosis"]
-    rules --> db[("Postgres<br>on Neon")]
-    fixed --> db
-    db -->|"GET /map"| map["Themes in 3 or more answers<br>over 14 or more days"]
+    web["Web page<br>React and TypeScript, on Vercel"] -->|"an answer"| api["API<br>FastAPI, on Render"]
+    api --> screen{"Danger check"}
+    screen -->|flagged| fixed["Fixed text<br>with crisis lines"]
+    screen -->|clear| model["Model picks themes<br>from a fixed list"]
+    fixed --> db[("Postgres<br>on Neon")]
+    model --> db
+    db --> rule{"Shared by the client,<br>with every theme on it?"}
+    rule -->|yes| page["The therapist's page:<br>brief, map, answers"]
+    rule -->|no| own["Only the client sees it"]
 ```
 
-- The risk check runs before anything else: phrase lists, then a model. A flagged answer never reaches the model that writes reflections, and its reply is fixed text.
-- The model picks themes only from a fixed list of 29 (`src/depthmap/data/codebook.json`), so the same theme has the same name every time and can be counted.
-- A reply that breaks the wording rules is asked for once more. A second failure is an error, and nothing is stored.
-- The Map only counts. Whether something helped or got in the way, and what leads to what, is marked by the person.
-- Each model call leaves a record of its seconds, tokens and outcome, never its text.
-- The page and the API are on two hosts, so the build of the page waits until the API runs the same commit.
+- **The sharing rule is in one file,** [`src/depthmap/sharing.py`](src/depthmap/sharing.py). Every count, quote, line and date on the therapist's page is made after it, so none can come from an answer the client keeps. Four test files try to get around it.
+- **The danger check runs before anything else.** Every error on an answer has the crisis lines in it too.
+- **The evals are part of the tests.** `pytest` fails when a prompt has changed and was not scored again, or when the newest scores are clearly worse.
+- **One set of SQL files for each database,** SQLite on your machine and Postgres on the site. They run by themselves when the app starts.
+- **Each model call leaves a record** of its seconds, tokens and cost, never its text. A budget of $5 a month stops the spending.
+- **Speech to text runs in the browser,** so no sound leaves the device.
+- **The page waits for the API.** They are on two hosts, and a new page on an old API once stored answers under the wrong person in a trial. So the build of the page waits until the API runs the same commit.
 
 ## Run it
 
-Needs Python 3.11+ and Node. Without an API key everything runs offline on the keyword program.
+Needs Python 3.11+ and Node. Without an API key everything runs offline, with a keyword program in place of the model.
 
 ```bash
 python -m venv .venv
@@ -89,13 +97,17 @@ npm install
 npm run dev                           # the page, on http://localhost:5173
 ```
 
-`pytest` runs the tests. [docs/RUNNING.md](docs/RUNNING.md) covers Postgres, Docker, an open model and the settings. [DEPLOY.md](DEPLOY.md) has the hosting steps.
+`pytest` and `npm test` run the tests. [docs/RUNNING.md](docs/RUNNING.md) covers Postgres, Docker, an open model and the settings. [DEPLOY.md](DEPLOY.md) has the hosting steps.
 
-## Known limits
+## Limits
 
-- A guest who clears the browser's data can no longer reach or delete what they wrote. A forgotten password cannot be reset, because no email address is asked for.
-- The check for danger is phrase lists first, then the model. It has only been scored on made-up sentences. When the model does not answer or the month's budget is spent, someone who only hints at danger gets an error with the crisis lines in it, not the full fixed reply. The page shows 911 and 988 next to the box at all times.
-- Not a medical device. It does not diagnose, treat, or replace care from a licensed professional.
+- **Not for real client data.** There is no agreement with the companies that store or read the answers, and no lawyer has read the texts. Inviting real clients is switched off.
+- **No clinician has reviewed any of it,** and no therapist uses it.
+- **The danger check has only been scored on made-up sentences.** When the model does not answer, someone who only hints at danger gets an error with the crisis lines in it, not the full fixed text.
+- **Nothing checks that a therapist's account belongs to a therapist.**
+- **A client cannot mark what helped or link two themes yet.** The marks and links in the demo were made up with the people in it.
+- **A forgotten password cannot be reset,** because no email address is asked for.
+- **Not a medical device.** It does not diagnose, treat, or replace care from a licensed professional.
 
 [docs/PENDING.md](docs/PENDING.md) has what is not done.
 
