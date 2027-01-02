@@ -124,6 +124,22 @@ curl localhost:8000/entries -H "Authorization: Bearer the-token-from-the-reply"
 | `GET /me`, `GET /me/export` | who the token belongs to; everything they wrote and did, with each analysis, but not what the risk check found |
 | `DELETE /me/answers`, `DELETE /me` | delete all answers, feedback and theme actions; the same and the person too |
 
+### Sharing with a therapist
+
+`POST /demo` makes a made-up therapist and three made-up patients for one visitor and returns a token for each. They are deleted after 24 hours, no model reads their answers, and they cannot send new ones. With `DEPTHMAP_SHARING=true` real accounts can share too: `POST /accounts` with `"therapist": true` makes a therapist's account. It is off by default, because no clinician has reviewed it.
+
+| route | what it does |
+| --- | --- |
+| `GET /me/sharing` | the themes the person could share, their shares, and the log of who opened their Map |
+| `POST /me/shares` | `themes`, for a new share and a code that is shown once and works for 7 days |
+| `PUT /me/shares/{id}`, `DELETE /me/shares/{id}` | change the themes; take the share back |
+| `GET /me/shares/{id}/preview` | the Map the therapist of that share gets |
+| `POST /therapist/patients` | `code`, which puts the person on the therapist's list |
+| `GET /therapist/patients`, `DELETE /therapist/patients/{id}` | the list; take someone off it |
+| `GET /therapist/patients/{id}/map` | the Map of the shared themes, and a new line in the person's log |
+
+An answer is shared only when every theme on it is in the share, and a follow-up only when the answer before it is shared. A flagged answer is never shared. `src/depthmap/sharing.py` has the rule, and `tests/test_sharing.py` tries to get around it.
+
 A username is 3 to 30 letters, digits, `_` or `-`, and capitals make no difference. A password has 15 to 200 characters, because [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) calls anything shorter weak without a second factor. It is stored as a scrypt hash with one of the [settings OWASP lists](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). There is no email address, so a forgotten password cannot be reset. Of a token only the SHA-256 is stored.
 
 With `DEPTHMAP_INVITE_CODE` set, only guests and accounts that have given that code get the provider in the settings; everyone else gets the keyword program. `GET /health` names the provider that someone without an account gets, and as `risk_check` the one that reads their answers for danger.

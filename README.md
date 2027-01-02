@@ -24,7 +24,7 @@ The person here is made up. A theme needs 3 answers over at least 14 days to cou
 
 I want this to become a tool for therapists and other clinicians. They need a good picture of a patient, and most of what would fill it in happens between sessions. If a patient's answers are in one place, sorted by theme, with what the person wrote one click away, a therapist can find what matters and help sooner.
 
-I started with the journal, because a report for a therapist is only as good as the answers in it. For now the person who writes can print a one-page summary of the Map and take it along. No therapist uses Depth Map yet, and there is no therapist login.
+I started with the journal, because a report for a therapist is only as good as the answers in it. The person who writes can print a one-page summary of the Map and take it along. There is also a first view for therapists, which you can try with made-up patients: a patient picks which themes to share, the therapist reads a Map of those and nothing else, and the patient sees every time it was opened. No therapist uses Depth Map yet, and sharing between real accounts is switched off until a clinician has reviewed it.
 
 What I decided, and why:
 
@@ -33,8 +33,9 @@ What I decided, and why:
 - **An answer that shows danger gets fixed text, not a reply from a model.** I cannot check in advance what a model would say. The check in front of it can miss some.
 - **I planned an agent and left it out.** It searched earlier answers in up to four steps, and one plain prompt did about as well with less than half the calls.
 - **Every visitor gets the real model.** Matching keywords got 1 of 5 themes right, which shows nobody what the app does. A budget of $5 a month keeps that affordable.
+- **An answer goes to the therapist only if every theme on it is shared.** An answer about work and about a parent is about the parent too, so sharing "work" alone does not send it.
 
-Next, a clinician has to read the crisis reply, the questions and the themes. After that I want to build the view for therapists.
+Next, a clinician has to read the crisis reply, the questions, the themes and the rules for sharing. After that the view for therapists can open for real accounts.
 
 ## What the model writes back
 

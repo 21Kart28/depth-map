@@ -28,6 +28,18 @@ The gaps that matter most come first. `docs/EVALS.md` has the numbers behind the
 - The analysis asks the model for four fields that the page does not show (`theme_confidence`, `candidate_themes`, valence and arousal). Taking them out changes the prompt, so it waits for the next scored run.
 - With an embedder on, answers from before it have no vector and are not found.
 
+## Sharing with a therapist
+
+- **Only made-up people can share.** For real accounts it is off behind `DEPTHMAP_SHARING`. No clinician has reviewed the rule for what is shared, or the choice to show a therapist nothing of a flagged answer.
+- **Nothing checks that a therapist's account belongs to a therapist.** Whoever has the code a person made can read what that person shared. A code is 12 characters, works once and for 7 days.
+- **Taking access back does not reach a page that is already open at once.** The therapist's page asks the server every 10 seconds and removes the Map when the share is gone. If it cannot reach the server twice in a row, it removes the Map too. What someone has read, copied or photographed stays with them.
+- The therapist sees the first 240 characters of an answer, as the Map does.
+- An answer with a shared and an unshared theme stays back whole, so a therapist can miss most of what a person wrote about a shared theme, and the page only says that there may be more.
+- The log of views is deleted with the person's answers. It keeps a therapist's name after that therapist deletes the account, and someone else can then take that name. The page shows the newest 100 views, and the download has all of them.
+- A therapist can open the same Map many times, and each time is a line in the log: 300 in ten minutes from one address.
+- **Sharing does not start with lookup by meaning on** (`DEPTHMAP_EMBEDDING_PROVIDER`). With earlier answers in the prompt, the question asked back to a shared answer could repeat an unshared one. Answers that were analyzed while lookup was on are not treated differently.
+- **The example can be blocked for everyone.** At most 50 sets of made-up people exist at once, so 50 requests from a few addresses use them up for a day.
+
 ## Accounts and data
 
 - A forgotten password cannot be reset, because no email address is asked for.
