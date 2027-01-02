@@ -26,6 +26,7 @@ BUSY = {503: {"model": ErrorResponse}}
 NOT_SIGNED_IN = {401: {"model": ErrorResponse}}
 TOKEN_NEEDED = NOT_SIGNED_IN | NOT_FOUND
 WRONG_INVITE_CODE = {403: {"model": ErrorResponse}}
+NOT_ALLOWED = {403: {"model": ErrorResponse}}
 CONFLICT = {409: {"model": ErrorResponse}}
 
 
@@ -51,6 +52,8 @@ class Services:
     day_limiter: RateLimiter
     # Map changes and feedback, which reach no model and must not use up the answers
     small_writes: RateLimiter
+    # sets of made-up people for the example
+    demo_limiter: RateLimiter
     # half the threads stay free of model calls, so the crisis lines never wait for one
     model_places: int
     # who waits for the model, with which text
@@ -66,6 +69,8 @@ class Services:
     def about(self, person: Person) -> dict:
         return {
             "username": person.username,
+            "role": person.role,
+            "made_up_name": person.made_up_name,
             "provider": self.pipeline_for(person).provider.name,
             "risk_check": self.pipeline_for(person).risk_reader,
             "answers": self.repo.count_entries(person.id),

@@ -23,6 +23,7 @@ from depthmap.models import (
     Session,
     Usage,
 )
+from depthmap.sharing import Share, View
 
 SELECT_ENTRY = """
 SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_at,
@@ -31,7 +32,13 @@ SELECT e.id, e.client_id, e.question_id, e.question_text, e.response, e.created_
 FROM entries e LEFT JOIN analyses a ON a.entry_id = e.id
 """
 
-USAGE_BY_DAY = """
+# the smoke script's guests and the made-up people of the example are not use of the app
+NOT_COUNTED = (
+    "client_id LIKE 'smoke-%'"
+    " OR client_id IN (SELECT id FROM people WHERE made_up_name IS NOT NULL)"
+)
+
+USAGE_BY_DAY = f"""
 SELECT substr(created_at, 1, 10) AS day,
        COUNT(DISTINCT answered_by) AS sessions,
        COUNT(answered_by) AS answers,
@@ -41,7 +48,7 @@ FROM (
     UNION ALL
     SELECT created_at, client_id, NULL FROM feedback
 ) AS sent
-WHERE client_id NOT LIKE 'smoke-%'
+WHERE NOT ({NOT_COUNTED})
 GROUP BY day ORDER BY day
 """
 
@@ -61,6 +68,44 @@ INSERT INTO model_calls
      outcome)
 VALUES (:answer_id, :client_id, :step, :model, :created_at, :seconds,
         :input_tokens, :output_tokens, :outcome)
+"""
+
+ADD_ENTRY = """
+INSERT INTO entries
+    (id, client_id, question_id, question_text, response, created_at, prompt_version,
+     codebook_version, provider, embedding, embedding_model, risk, follow_up_to)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+ADD_ANALYSIS = "INSERT INTO analyses (entry_id, payload) VALUES (?, ?)"
+ADD_ACTION = (
+    "INSERT INTO theme_actions (client_id, theme_id, action, payload, created_at)"
+    " VALUES (?, ?, ?, ?, ?)"
+)
+ADD_PERSON = (
+    "INSERT INTO people (id, username, password_hash, invited, created_at, role, made_up_name)"
+    " VALUES (?, ?, ?, ?, ?, ?, ?)"
+)
+ADD_SESSION = "INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)"
+ADD_SHARE = (
+    "INSERT INTO shares (id, patient_id, therapist_id, code_hash, themes, created_at,"
+    " accepted_at, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+)
+
+# the names come from the people table, so they are never out of date
+SELECT_SHARE = """
+SELECT s.id, s.patient_id, s.therapist_id, s.code_hash, s.themes, s.created_at, s.accepted_at,
+       s.changed_at, COALESCE(p.username, p.made_up_name) AS patient_name,
+       p.made_up_name IS NOT NULL AS patient_made_up,
+       COALESCE(t.username, t.made_up_name) AS therapist_name
+FROM shares s JOIN people p ON p.id = s.patient_id LEFT JOIN people t ON t.id = s.therapist_id
+"""
+
+# one statement, so the row is only written while the share is this therapist's
+LOG_VIEW = """
+INSERT INTO share_views (patient_id, therapist_id, therapist_name, themes, created_at)
+SELECT s.patient_id, s.therapist_id, COALESCE(t.username, t.made_up_name), s.themes, ?
+FROM shares s JOIN people t ON t.id = s.therapist_id
+WHERE s.id = ? AND s.therapist_id = ?
 """
 
 NEWEST_MODEL_CALLS = """
@@ -93,6 +138,17 @@ DELETE_ANSWERS = (
     "DELETE FROM theme_actions WHERE client_id = ?",
     "DELETE FROM feedback WHERE client_id = ?",
     "DELETE FROM model_calls WHERE client_id = ?",
+    # what a therapist could read came from the answers, and so did the log of who read it
+    "DELETE FROM shares WHERE patient_id = ?",
+    "DELETE FROM share_views WHERE patient_id = ?",
+)
+# the person goes before their answers, which check_person() relies on. A row in someone else's
+# view log that names this person as the therapist stays
+DELETE_PERSON = (
+    "DELETE FROM sessions WHERE person_id = ?",
+    "DELETE FROM people WHERE id = ?",
+    *DELETE_ANSWERS,
+    "DELETE FROM shares WHERE therapist_id = ?",
 )
 
 # one entry and its follow-ups, whose questions were made from it
@@ -115,6 +171,74 @@ DELETE_ENTRY = (
 def in_utc(time: datetime) -> str:
     # one fixed format in UTC, so sorting the text sorts by time
     return time.astimezone(UTC).isoformat(timespec="microseconds")
+
+
+def entry_values(
+    entry: Entry, embedding: list[float] | None = None, embedding_model: str | None = None
+) -> tuple:
+    return (
+        entry.id,
+        entry.client_id,
+        entry.question_id,
+        entry.question_text,
+        entry.response,
+        in_utc(entry.created_at),
+        entry.prompt_version,
+        entry.codebook_version,
+        entry.provider,
+        # packed as float32, 4 bytes per number
+        None if embedding is None else array("f", embedding).tobytes(),
+        embedding_model,
+        entry.risk.model_dump_json() if entry.risk else None,
+        entry.follow_up_to,
+    )
+
+
+def action_values(action: ThemeAction) -> tuple:
+    return (
+        action.client_id,
+        action.theme_id,
+        action.action,
+        json.dumps(action.payload),
+        in_utc(action.created_at),
+    )
+
+
+def person_values(person: Person) -> tuple:
+    return (
+        person.id,
+        person.username,
+        person.password_hash,
+        person.invited,
+        in_utc(person.created_at),
+        person.role,
+        person.made_up_name,
+    )
+
+
+def session_values(session: Session) -> tuple:
+    return (
+        session.token_hash,
+        session.person_id,
+        in_utc(session.expires_at) if session.expires_at else None,
+    )
+
+
+def share_values(share: Share) -> tuple:
+    return (
+        share.id,
+        share.patient_id,
+        share.therapist_id,
+        share.code_hash,
+        json.dumps(share.themes),
+        in_utc(share.created_at),
+        in_utc(share.accepted_at) if share.accepted_at else None,
+        in_utc(share.changed_at),
+    )
+
+
+def to_share(row) -> Share:
+    return Share(**dict(row) | {"themes": json.loads(row["themes"])})
 
 
 def to_entry(row) -> Entry:
@@ -142,33 +266,9 @@ class SQLiteRepository:
         # a connection per call: the API runs each request in a worker thread and a sqlite3
         # connection belongs to the thread that opened it
         with closing(connect(self.path)) as db, db:
-            db.execute(
-                "INSERT INTO entries (id, client_id, question_id, question_text, response,"
-                " created_at, prompt_version, codebook_version, provider, embedding,"
-                " embedding_model, risk, follow_up_to)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    entry.id,
-                    entry.client_id,
-                    entry.question_id,
-                    entry.question_text,
-                    entry.response,
-                    in_utc(entry.created_at),
-                    entry.prompt_version,
-                    entry.codebook_version,
-                    entry.provider,
-                    # packed as float32, 4 bytes per number
-                    None if embedding is None else array("f", embedding).tobytes(),
-                    embedding_model,
-                    entry.risk.model_dump_json() if entry.risk else None,
-                    entry.follow_up_to,
-                ),
-            )
+            db.execute(ADD_ENTRY, entry_values(entry, embedding, embedding_model))
             if entry.analysis is not None:
-                db.execute(
-                    "INSERT INTO analyses (entry_id, payload) VALUES (?, ?)",
-                    (entry.id, entry.analysis.model_dump_json()),
-                )
+                db.execute(ADD_ANALYSIS, (entry.id, entry.analysis.model_dump_json()))
             # the fixed reply says a flagged entry is saved, so a delete meanwhile does not stop it
             check_person(db, entry.client_id, entry.created_at if entry.analysis else None)
             if entry.analysis and entry.follow_up_to:
@@ -220,17 +320,7 @@ class SQLiteRepository:
 
     def add_action(self, action: ThemeAction) -> ThemeAction:
         with closing(connect(self.path)) as db, db:
-            db.execute(
-                "INSERT INTO theme_actions (client_id, theme_id, action, payload, created_at)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (
-                    action.client_id,
-                    action.theme_id,
-                    action.action,
-                    json.dumps(action.payload),
-                    in_utc(action.created_at),
-                ),
-            )
+            db.execute(ADD_ACTION, action_values(action))
             check_person(db, action.client_id)
         return action
 
@@ -260,7 +350,7 @@ class SQLiteRepository:
         with closing(connect(self.path)) as db:
             row = db.execute(
                 "SELECT COUNT(DISTINCT client_id) AS sessions, COUNT(*) AS answers"
-                " FROM entries WHERE client_id NOT LIKE 'smoke-%'"
+                f" FROM entries WHERE NOT ({NOT_COUNTED})"
             ).fetchone()
         return Usage(**row)
 
@@ -302,17 +392,7 @@ class SQLiteRepository:
     def add_person(self, person: Person) -> None:
         try:
             with closing(connect(self.path)) as db, db:
-                db.execute(
-                    "INSERT INTO people (id, username, password_hash, invited, created_at)"
-                    " VALUES (?, ?, ?, ?, ?)",
-                    (
-                        person.id,
-                        person.username,
-                        person.password_hash,
-                        person.invited,
-                        in_utc(person.created_at),
-                    ),
-                )
+                db.execute(ADD_PERSON, person_values(person))
         except sqlite3.IntegrityError:
             # from None: postgres writes the name into its message
             raise NameTaken from None
@@ -321,9 +401,15 @@ class SQLiteRepository:
         try:
             with closing(connect(self.path)) as db, db:
                 changed = db.execute(
-                    "UPDATE people SET username = ?, password_hash = ?, invited = invited OR ?"
-                    " WHERE id = ? AND username IS NULL",
-                    (person.username, person.password_hash, person.invited, person.id),
+                    "UPDATE people SET username = ?, password_hash = ?, invited = invited OR ?,"
+                    " role = ? WHERE id = ? AND username IS NULL AND made_up_name IS NULL",
+                    (
+                        person.username,
+                        person.password_hash,
+                        person.invited,
+                        person.role,
+                        person.id,
+                    ),
                 ).rowcount
                 if changed:
                     # a guest's token never expires, an account's has to
@@ -357,14 +443,7 @@ class SQLiteRepository:
                     "DELETE FROM sessions WHERE person_id = ? AND expires_at < ?",
                     (session.person_id, in_utc(datetime.now(UTC))),
                 )
-                db.execute(
-                    "INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)",
-                    (
-                        session.token_hash,
-                        session.person_id,
-                        in_utc(session.expires_at) if session.expires_at else None,
-                    ),
-                )
+                db.execute(ADD_SESSION, session_values(session))
         except sqlite3.IntegrityError:
             raise PersonGone from None
 
@@ -389,11 +468,110 @@ class SQLiteRepository:
 
     def delete_person(self, client_id: str) -> None:
         with closing(connect(self.path)) as db, db:
-            # the person goes before their answers, which check_person() relies on
-            db.execute("DELETE FROM sessions WHERE person_id = ?", (client_id,))
-            db.execute("DELETE FROM people WHERE id = ?", (client_id,))
-            for statement in DELETE_ANSWERS:
+            for statement in DELETE_PERSON:
                 db.execute(statement, (client_id,))
+
+    def add_share(self, share: Share) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.execute(ADD_SHARE, share_values(share))
+            check_person(db, share.patient_id)
+
+    def list_shares(self, patient_id: str) -> list[Share]:
+        with closing(connect(self.path)) as db:
+            rows = db.execute(
+                SELECT_SHARE + "WHERE s.patient_id = ? ORDER BY s.created_at, s.id", (patient_id,)
+            ).fetchall()
+        return [to_share(row) for row in rows]
+
+    def list_patients(self, therapist_id: str) -> list[Share]:
+        with closing(connect(self.path)) as db:
+            rows = db.execute(
+                SELECT_SHARE + "WHERE s.therapist_id = ? ORDER BY s.accepted_at, s.id",
+                (therapist_id,),
+            ).fetchall()
+        return [to_share(row) for row in rows]
+
+    def find_share_by_code(self, code_hash: str) -> Share | None:
+        with closing(connect(self.path)) as db:
+            row = db.execute(SELECT_SHARE + "WHERE s.code_hash = ?", (code_hash,)).fetchone()
+        return to_share(row) if row else None
+
+    def set_share_themes(self, share_id: str, themes: list[str], now: datetime) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.execute(
+                "UPDATE shares SET themes = ?, changed_at = ? WHERE id = ?",
+                (json.dumps(themes), in_utc(now), share_id),
+            )
+
+    def accept_share(self, share_id: str, therapist_id: str, now: datetime) -> bool:
+        with closing(connect(self.path)) as db, db:
+            accepted = db.execute(
+                "UPDATE shares SET therapist_id = ?, code_hash = NULL, accepted_at = ?,"
+                " changed_at = ? WHERE id = ? AND therapist_id IS NULL",
+                (therapist_id, in_utc(now), in_utc(now), share_id),
+            ).rowcount
+            if accepted:
+                # a new code from a person this therapist already has replaces the older share
+                db.execute(
+                    "DELETE FROM shares WHERE therapist_id = ? AND id != ? AND patient_id ="
+                    " (SELECT patient_id FROM shares WHERE id = ?)",
+                    (therapist_id, share_id, share_id),
+                )
+                check_person(db, therapist_id)
+        return bool(accepted)
+
+    def delete_share(self, share_id: str) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.execute("DELETE FROM shares WHERE id = ?", (share_id,))
+
+    def view_share(self, share_id: str, therapist_id: str, now: datetime) -> Share | None:
+        with closing(connect(self.path)) as db, db:
+            # the insert takes sqlite's one write lock, so the share read next is the one logged
+            logged = db.execute(LOG_VIEW, (in_utc(now), share_id, therapist_id)).rowcount
+            if not logged:
+                return None
+            return to_share(db.execute(SELECT_SHARE + "WHERE s.id = ?", (share_id,)).fetchone())
+
+    def list_views(self, patient_id: str, limit: int | None) -> list[View]:
+        with closing(connect(self.path)) as db:
+            rows = db.execute(
+                "SELECT patient_id, therapist_id, therapist_name, themes, created_at"
+                " FROM share_views WHERE patient_id = ? ORDER BY id DESC LIMIT ?",
+                (patient_id, -1 if limit is None else limit),
+            ).fetchall()
+        return [View(**dict(row) | {"themes": json.loads(row["themes"])}) for row in rows]
+
+    def add_made_up(
+        self,
+        people: list[Person],
+        sessions: list[Session],
+        entries: list[Entry],
+        actions: list[ThemeAction],
+        shares: list[Share],
+    ) -> None:
+        with closing(connect(self.path)) as db, db:
+            db.executemany(ADD_PERSON, [person_values(person) for person in people])
+            db.executemany(ADD_SESSION, [session_values(session) for session in sessions])
+            db.executemany(ADD_ENTRY, [entry_values(entry) for entry in entries])
+            db.executemany(
+                ADD_ANALYSIS, [(entry.id, entry.analysis.model_dump_json()) for entry in entries]
+            )
+            db.executemany(ADD_ACTION, [action_values(action) for action in actions])
+            db.executemany(ADD_SHARE, [share_values(share) for share in shares])
+
+    def delete_made_up(self, before: datetime) -> int:
+        with closing(connect(self.path)) as db, db:
+            old = db.execute(
+                "SELECT id FROM people WHERE made_up_name IS NOT NULL AND created_at < ?",
+                (in_utc(before),),
+            ).fetchall()
+            for statement in DELETE_PERSON:
+                db.executemany(statement, [(row["id"],) for row in old])
+            left = db.execute(
+                "SELECT COUNT(*) AS therapists FROM people"
+                " WHERE made_up_name IS NOT NULL AND role = 'therapist'"
+            ).fetchone()
+        return left["therapists"]
 
     def add_spending(self, month: str, dollars: float) -> None:
         with closing(connect(self.path)) as db, db:

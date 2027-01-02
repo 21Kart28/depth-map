@@ -63,6 +63,8 @@ def test_new_file_gets_the_tables(tmp_path):
         "model_spending",
         "people",
         "sessions",
+        "shares",
+        "share_views",
         "schema_migrations",
     }
 
@@ -165,6 +167,7 @@ def test_each_migration_runs_once(tmp_path):
         "0008_model_spending.sql",
         "0009_follow_up.sql",
         "0010_answers_deleted.sql",
+        "0011_sharing.sql",
     ]
 
 

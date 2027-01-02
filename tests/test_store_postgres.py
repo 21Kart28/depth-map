@@ -49,6 +49,7 @@ def test_each_migration_runs_once(postgres_url):
         "0008_follow_up.sql",
         "0009_answers_deleted.sql",
         "0010_client_indexes.sql",
+        "0011_sharing.sql",
     ]
 
 

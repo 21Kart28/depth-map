@@ -11,14 +11,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, model_validator
 
 from depthmap.codebook import Codebook
-from depthmap.models import (
-    Branch,
-    Entry,
-    Feedback,
-    RelationalEpisode,
-    Theme,
-    storable,
-)
+from depthmap.models import Branch, Entry, RelationalEpisode, Theme, storable
 from depthmap.questions import QuestionBank
 
 PASSAGE_LENGTH = 240
@@ -71,16 +64,6 @@ class ThemeActionRequest(BaseModel):
         if self.action == "link" and self.into == self.theme_id:
             raise ValueError("a theme cannot be linked to itself")
         return self
-
-
-class Export(BaseModel):
-    """Body of GET /me/export."""
-
-    username: str | None
-    created_at: datetime
-    entries: list[Entry]
-    theme_actions: list[ThemeAction]
-    feedback: list[Feedback]
 
 
 class Passage(BaseModel):

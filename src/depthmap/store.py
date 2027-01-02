@@ -18,6 +18,7 @@ from depthmap.models import (
     Session,
     Usage,
 )
+from depthmap.sharing import Share, View
 from depthmap.store_postgres import PostgresRepository
 from depthmap.store_sqlite import SQLiteRepository
 
@@ -43,7 +44,7 @@ class Repository(Protocol):
     with a vector from that provider, newest first.
     list_actions() returns one client's theme actions in the order they were added.
     usage() counts clients and entries, and usage_by_day() splits them by UTC day, oldest
-    first, with feedback. Both leave out the smoke script's own.
+    first, with feedback. Both leave out the smoke script's own and the made-up people's.
     claim_model_answer() counts one answer against a day's limit and returns False once the
     limit is used up.
     list_model_calls() is newest first.
@@ -52,10 +53,23 @@ class Repository(Protocol):
     AnswersDeleted when only the answers were deleted, and QuestionGone when a follow-up's entry is
     gone. A flagged entry is stored even then, because the fixed reply says it is saved.
     add_person() and upgrade_guest() raise NameTaken. upgrade_guest() ends the guest's tokens, and
-    returns False when the person is no longer a guest.
+    returns False when the person is no longer a guest, or is made up.
     find_person() goes by the hash of a token and skips one that has expired.
     delete_entry() takes the entry's follow-ups too, and does nothing for someone else's entry.
-    delete_person() is delete_answers() plus the tokens and the person, in one transaction.
+    delete_answers() takes the person's shares and the log of who looked at their Map too.
+    delete_person() is delete_answers() plus the tokens, the person and the shares they held as a
+    therapist, in one transaction.
+    list_shares() is what one person shares, oldest first, also where the code is not used yet.
+    list_patients() is the shares one therapist holds, oldest first.
+    find_share_by_code() goes by the hash of a code, which is gone once the code was used.
+    accept_share() gives a share to a therapist and returns False when it has one already. An
+    older share between the same two people is deleted.
+    view_share() returns a share only to the therapist who holds it, and writes the row in the
+    log in the same transaction, so no Map is read that is not in the log.
+    list_views() is the log of one person's Map, newest first.
+    add_made_up() stores one set of made-up people in one transaction.
+    delete_made_up() deletes the made-up people from before a time with everything of theirs, and
+    returns how many made-up therapists are left.
     spending() is what the model calls of a month cost, in dollars, and deleting never lowers it.
     ping() raises if the database cannot be reached.
     """
@@ -121,6 +135,35 @@ class Repository(Protocol):
     def delete_answers(self, client_id: str) -> None: ...
 
     def delete_person(self, client_id: str) -> None: ...
+
+    def add_share(self, share: Share) -> None: ...
+
+    def list_shares(self, patient_id: str) -> list[Share]: ...
+
+    def list_patients(self, therapist_id: str) -> list[Share]: ...
+
+    def find_share_by_code(self, code_hash: str) -> Share | None: ...
+
+    def set_share_themes(self, share_id: str, themes: list[str], now: datetime) -> None: ...
+
+    def accept_share(self, share_id: str, therapist_id: str, now: datetime) -> bool: ...
+
+    def delete_share(self, share_id: str) -> None: ...
+
+    def view_share(self, share_id: str, therapist_id: str, now: datetime) -> Share | None: ...
+
+    def list_views(self, patient_id: str, limit: int | None) -> list[View]: ...
+
+    def add_made_up(
+        self,
+        people: list[Person],
+        sessions: list[Session],
+        entries: list[Entry],
+        actions: list[ThemeAction],
+        shares: list[Share],
+    ) -> None: ...
+
+    def delete_made_up(self, before: datetime) -> int: ...
 
     def add_spending(self, month: str, dollars: float) -> None: ...
 

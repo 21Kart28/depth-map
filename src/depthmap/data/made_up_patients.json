@@ -1,0 +1,148 @@
+{
+ "therapist": "Dr. Ortiz",
+ "patients": [
+  {
+   "name": "Maya",
+   "shared": ["holding-back", "putting-off-task", "work-or-school", "went-well", "own-contribution", "self-criticism-after-mistake", "replaying-conversation", "routine-and-sleep", "naming-a-need", "reconsidering", "friendships"],
+   "entries": [
+    {"key": "m01", "days_ago": 64, "question_id": "rel-ep-03", "feeling": "cornered", "themes": ["holding-back", "caretaking-at-cost"],
+     "text": "Mum asked if I could cover her phone bill again this month. I wanted to say I'm short myself, and I said sure and sent the money before we'd hung up. That was my train pass.",
+     "episode": ["To tell Mum I'm short myself", "Asked me to cover her phone bill again", "Said sure and sent the money"]},
+    {"key": "m02", "days_ago": 60, "question_id": "avoid-01", "themes": ["putting-off-task"],
+     "text": "The invoice for the poster job has been due since Monday. I opened the template, changed the font twice and then went through old photos on my phone."},
+    {"key": "m03", "days_ago": 56, "question_id": "func-02", "feeling": "pleased", "themes": ["work-or-school", "went-well"],
+     "text": "Carla showed my layout to the client on Tuesday and they picked it over the other two. She told me in the corridor on her way to lunch."},
+    {"key": "m04", "days_ago": 52, "question_id": "thought-01", "feeling": "ashamed", "themes": ["self-criticism-after-mistake"],
+     "text": "I sent the printer a file with the old logo on it. My first thought was 'you can't be trusted with anything', and I checked every other file in the folder before I told Carla."},
+    {"key": "m05", "days_ago": 47, "question_id": "rel-ep-04", "themes": ["holding-back", "caretaking-at-cost"],
+     "text": "Mum needed a lift to my aunt's on Saturday, the day I'd kept for my portfolio. I wanted to ask Theo to take her for once and I didn't. I drove her and got home at nine with nothing done.",
+     "episode": ["Theo to take Mum for once", "Never heard about it, because I didn't ask", "Drove her and lost the day"]},
+    {"key": "m06", "days_ago": 43, "question_id": "avoid-01", "themes": ["putting-off-task"],
+     "text": "The portfolio again. I sat down at seven, made tea, and then sorted the folders on my desktop by colour."},
+    {"key": "m07", "days_ago": 38, "question_id": "thought-03", "feeling": "flat", "themes": ["replaying-conversation", "holding-back"],
+     "text": "Ben said my colours were 'very safe' in the review. I wanted to ask what he meant and I nodded and wrote it down. I heard him say it all the way home and again while I brushed my teeth.",
+     "episode": ["Ben to say what he meant", "Called my colours very safe", "Nodded and wrote it down"]},
+    {"key": "m08", "days_ago": 33, "question_id": "change-02", "themes": ["wanting-change", "holding-back", "caretaking-at-cost"],
+     "text": "I want Theo to split Mum's bills with me. I haven't said it, because I picture him telling me he has kids and I only have myself. So last week I paid for her boiler repair out of what I'd saved for a new laptop.",
+     "change_talk": "I want Theo to split Mum's bills with me."},
+    {"key": "m09", "days_ago": 29, "question_id": "well-01", "feeling": "relieved", "themes": ["went-well", "own-contribution", "work-or-school"],
+     "text": "The pitch on Thursday went well. I'd printed the boards the day before, so when the projector wouldn't start I had something to hold up."},
+    {"key": "m10", "days_ago": 25, "question_id": "func-03", "themes": ["routine-and-sleep"],
+     "text": "I was up until two three nights in a row redoing the portfolio cover, and I skipped breakfast each time. The week before I was in bed by half eleven."},
+    {"key": "m11", "days_ago": 20, "question_id": "rel-ep-05", "feeling": "guilty", "themes": ["avoiding-person", "anticipating-rejection"],
+     "text": "The one with Mum about money. I expect her to go quiet and then say she never asked me for anything. Right after that I'd say forget it and offer to pay the next bill. I let her call ring out twice this week."},
+    {"key": "m12", "days_ago": 15, "question_id": "avoid-01", "themes": ["putting-off-task", "own-contribution"],
+     "text": "The invoice for the second poster job. I left it until Friday again, then set a timer for ten minutes and sent it before the timer went."},
+    {"key": "m13", "days_ago": 12, "question_id": "rel-ep-03", "themes": ["holding-back", "friendships"],
+     "text": "Jo picked the loud place for dinner again. I wanted to say I'd like somewhere we can hear each other, and I said sounds good.",
+     "episode": ["Somewhere we can hear each other", "Picked the loud place again", "Said sounds good"]},
+    {"key": "m14", "days_ago": 9, "question_id": "well-03", "feeling": "steady", "themes": ["naming-a-need", "went-well", "work-or-school"],
+     "text": "I told Ben I need his feedback written down before the review, not in the room in front of everyone. He said fair enough and sent me three lines the night before.",
+     "episode": ["Ben's feedback in writing before the review", "Said fair enough and sent three lines", "Read them the night before"]},
+    {"key": "m15", "days_ago": 5, "question_id": "thought-01", "themes": ["self-criticism-after-mistake", "reconsidering"],
+     "text": "I spelled a client's name wrong in an email. 'Idiot' was the first word. I sent a one-line correction, and when I read the thread again after lunch it was one letter and she hadn't even mentioned it."},
+    {"key": "m16", "days_ago": 2, "question_id": "rel-ep-03", "themes": ["holding-back", "work-or-school"],
+     "text": "Carla asked if I could take the weekend job as well. I wanted to say I'm already behind, and I said I'd look at my calendar.",
+     "episode": ["To say I'm already behind", "Asked me to take the weekend job as well", "Said I'd look at my calendar"]}
+   ],
+   "marks": {
+    "helped": {"own-contribution": ["m09", "m12"], "naming-a-need": ["m14"]},
+    "hindered": {"holding-back": ["m01", "m07"], "caretaking-at-cost": ["m05"], "putting-off-task": ["m02"]}
+   },
+   "links": [
+    ["caretaking-at-cost", "putting-off-task", "uses up the days I'd kept for"],
+    ["holding-back", "replaying-conversation", "then I spend the night"]
+   ]
+  },
+  {
+   "name": "Jonah",
+   "shared": ["distracting-from-feeling", "routine-and-sleep", "self-criticism-after-mistake", "work-or-school", "went-well", "own-contribution", "activity-dropped-or-resumed", "friendships", "noticing-the-body", "self-kindness", "putting-off-task"],
+   "entries": [
+    {"key": "j01", "days_ago": 58, "question_id": "avoid-02", "themes": ["distracting-from-feeling", "avoiding-person"],
+     "text": "Chess on my phone. Caleb texted to ask when I could start paying him back for the car. I didn't answer, and I played until one so I wouldn't think about the number."},
+    {"key": "j02", "days_ago": 57, "question_id": "avoid-02", "follow_up_to": "j01", "question": "What did the morning after the chess look like?", "themes": ["routine-and-sleep"],
+     "text": "I slept through the first alarm and got to school with ten minutes to spare. I taught first period on one coffee and no breakfast."},
+    {"key": "j03", "days_ago": 53, "question_id": "thought-01", "feeling": "embarrassed", "themes": ["self-criticism-after-mistake", "work-or-school"],
+     "text": "I handed back the Year 9 tests with two totals added up wrong, and a student caught it. 'A maths teacher who can't add' was the first sentence. I went through the whole pile again at lunch."},
+    {"key": "j04", "days_ago": 49, "question_id": "func-03", "themes": ["routine-and-sleep"],
+     "text": "I marked until midnight four nights and was up at six each time. Last week I stopped at ten and ate dinner with Elise."},
+    {"key": "j05", "days_ago": 45, "question_id": "func-04", "themes": ["activity-dropped-or-resumed"],
+     "text": "Five-a-side on Wednesdays. The last time was in October, the week the car broke down, and I told Sam I'd be back the week after."},
+    {"key": "j06", "days_ago": 41, "question_id": "avoid-02", "themes": ["distracting-from-feeling", "avoiding-person"],
+     "text": "Football clips, mostly. On Sunday Caleb's name came up on my phone during lunch and I let it ring. Then I watched clips for an hour so I wouldn't work out what I still owe him."},
+    {"key": "j07", "days_ago": 37, "question_id": "thought-01", "feeling": "small", "themes": ["self-criticism-after-mistake"],
+     "text": "I forgot one family's slot at parents' evening and they waited twenty minutes. 'You had one job' went through my head, and I said sorry three times in one sentence."},
+    {"key": "j08", "days_ago": 33, "question_id": "change-02", "feeling": "stuck", "themes": ["wanting-change", "holding-back", "anticipating-rejection"],
+     "text": "I want to tell Elise how much I still owe Caleb. I haven't, because I picture her going quiet and wondering what else I've kept from her.",
+     "change_talk": "I want to tell Elise how much I still owe Caleb."},
+    {"key": "j09", "days_ago": 29, "question_id": "func-02", "feeling": "proud", "themes": ["work-or-school", "went-well"],
+     "text": "Farid sat in on my Year 11 lesson on Thursday. The class that never talks argued about a proof for ten minutes, and he wrote 'more of this' on the form."},
+    {"key": "j10", "days_ago": 24, "question_id": "thought-02", "themes": ["avoiding-person", "distracting-from-feeling"],
+     "text": "I was meant to go to Dad's birthday lunch, and Caleb would be there. I told myself I had reports to write. I didn't write any, I cleared out the garage all afternoon to keep the lunch out of my head."},
+    {"key": "j11", "days_ago": 19, "question_id": "func-03", "themes": ["routine-and-sleep", "own-contribution"],
+     "text": "Better. I left the laptop at school on Tuesday and Wednesday so I couldn't mark in bed, and I was asleep before eleven both nights."},
+    {"key": "j12", "days_ago": 14, "question_id": "emotion-02", "feeling": "tense", "themes": ["noticing-the-body", "work-or-school"],
+     "text": "My jaw was clenched through the whole staff meeting on Monday. Farid was reading out who still owed report comments and I knew my name was coming."},
+    {"key": "j13", "days_ago": 9, "question_id": "thought-01", "themes": ["self-criticism-after-mistake", "self-kindness"],
+     "text": "I read the wrong answer off the board to a whole class. I started on 'useless' and then told myself it was one line on one slide, fixed it and carried on."},
+    {"key": "j14", "days_ago": 5, "question_id": "func-01", "feeling": "glad", "themes": ["friendships", "activity-dropped-or-resumed", "went-well"],
+     "text": "I went back to five-a-side on Wednesday. Sam passed to me like I'd never been away, and we got chips after."},
+    {"key": "j15", "days_ago": 2, "question_id": "avoid-01", "themes": ["putting-off-task"],
+     "text": "The report comments for Year 10. At the moment I'd have started, I cleaned the coffee machine and then descaled it."}
+   ],
+   "marks": {
+    "helped": {"own-contribution": ["j11"], "self-kindness": ["j13"], "activity-dropped-or-resumed": ["j14"]},
+    "hindered": {"distracting-from-feeling": ["j01", "j10"], "self-criticism-after-mistake": ["j03"]}
+   },
+   "links": [
+    ["routine-and-sleep", "self-criticism-after-mistake", "a short night comes before"]
+   ]
+  },
+  {
+   "name": "Ines",
+   "shared": [],
+   "entries": [
+    {"key": "i01", "days_ago": 52, "question_id": "rel-ep-02", "feeling": "let down", "themes": ["holding-back"],
+     "text": "Lucia said she'd call on Sunday after her first week in the new flat. I kept the afternoon free, and at nine she sent a thumbs up. I wanted to tell her I'd waited. I wrote back 'lovely' and washed the kitchen floor.",
+     "episode": ["A call from Lucia on Sunday", "Sent a thumbs up at nine", "Wrote back 'lovely' and washed the floor"]},
+    {"key": "i02", "days_ago": 48, "question_id": "func-02", "themes": ["wanting-acknowledgment", "work-or-school"],
+     "text": "I closed the quarter two days early, on my own, because Tomas was off. Henrik walked past my desk on Friday and asked if the printer was fixed."},
+    {"key": "i03", "days_ago": 45, "question_id": "thought-03", "themes": ["replaying-conversation"],
+     "text": "Carmen said 'you've got all the time in the world now' when I mentioned Lucia's room. I laughed. Then I went over it while I peeled the potatoes and again when I couldn't sleep."},
+    {"key": "i04", "days_ago": 41, "question_id": "func-04", "themes": ["activity-dropped-or-resumed"],
+     "text": "Choir, on Thursdays. The last time was in spring, the week we started packing Lucia's boxes, and I said I'd be back once she was settled."},
+    {"key": "i05", "days_ago": 37, "question_id": "rel-ep-03", "feeling": "invisible", "themes": ["holding-back", "wanting-acknowledgment"],
+     "text": "Henrik thanked Tomas in the meeting for the quarter's numbers. I wanted to say I did those, and I said 'well done, Tomas' with everyone else.",
+     "episode": ["To say the numbers were mine", "Thanked Tomas for them", "Said well done with everyone else"]},
+    {"key": "i06", "days_ago": 33, "question_id": "func-01", "themes": ["friendships"],
+     "text": "Carmen and I walked by the river on Saturday and she told me about her knee operation. I mostly listened, and she hugged me longer than usual at the gate."},
+    {"key": "i07", "days_ago": 29, "question_id": "thought-03", "feeling": "stung", "themes": ["replaying-conversation"],
+     "text": "On the phone Lucia said 'Mum, you don't have to keep my room like a museum'. I said I know. I've heard the word museum every time I pass her door since."},
+    {"key": "i08", "days_ago": 25, "question_id": "emotion-01", "feeling": "spare", "themes": ["naming-a-feeling"],
+     "text": "The word is spare. On Tuesday I set three places for dinner out of habit and stood there holding the third plate. Sad is too big for it, it was more like being left over."},
+    {"key": "i09", "days_ago": 21, "question_id": "rel-ep-04", "themes": ["holding-back", "anticipating-rejection"],
+     "text": "I wanted Paul to come with me to see Lucia's flat next month and I didn't ask. I was sure he'd say the drive is too long for a weekend, so I looked up the train times for one.",
+     "episode": ["Paul to come and see Lucia's flat", "Never heard about it, because I didn't ask", "Looked up the train for one"]},
+    {"key": "i10", "days_ago": 17, "question_id": "func-02", "themes": ["wanting-acknowledgment", "work-or-school"],
+     "text": "I found a payment to a supplier that had gone out twice, three months running. I put it in an email to Henrik on Monday, and by Friday he hadn't answered."},
+    {"key": "i11", "days_ago": 13, "question_id": "thought-03", "themes": ["replaying-conversation", "friendships"],
+     "text": "At lunch Carmen said I 'always did do everything for that girl'. I asked about her garden, and I was still answering her in my head on the bus home and at the sink."},
+    {"key": "i12", "days_ago": 9, "question_id": "well-02", "feeling": "at home", "themes": ["activity-dropped-or-resumed", "went-well"],
+     "text": "At choir on Thursday, my first time back since spring. I stood in the second row next to Carmen and we got the harmony right on the third go."},
+    {"key": "i13", "days_ago": 5, "question_id": "well-03", "themes": ["naming-a-need", "went-well", "work-or-school"],
+     "text": "I told Henrik I need my name on the quarter's report when I'm the one who closes it. He looked surprised and said of course. It was on the one that went out on Friday.",
+     "episode": ["My name on the report", "Said of course, and put it on", "Said thank you and went back to my desk"]},
+    {"key": "i14", "days_ago": 2, "question_id": "rel-ep-01", "feeling": "lighter", "themes": ["naming-a-need"],
+     "text": "I rang Lucia and said I wanted to hear about her week, in her voice and not a thumbs up. She laughed and talked for forty minutes. After that I wrote the date of my visit on the calendar.",
+     "episode": ["To hear about Lucia's week in her voice", "Laughed and talked for forty minutes", "Wrote the date of my visit on the calendar"]}
+   ],
+   "marks": {
+    "helped": {"naming-a-need": ["i13", "i14"], "activity-dropped-or-resumed": ["i12"]},
+    "hindered": {"holding-back": ["i05"], "replaying-conversation": ["i03"]}
+   },
+   "links": [
+    ["wanting-acknowledgment", "holding-back", "when nobody sees it I go quiet, and that is"]
+   ]
+  }
+ ]
+}

@@ -79,6 +79,7 @@ def test_a_guest_gets_a_token_and_only_its_hash_is_stored(visitor, repo):
     assert reply.status_code == 201
     token = reply.json().pop("token")
     me = {"username": None, "provider": "fake", "risk_check": None, "answers": 0}
+    me |= {"role": "patient", "made_up_name": None}
     assert reply.json() == me | {"token": token}
     assert visitor.get("/me", headers=bearer(token)).json() == me
     now = datetime.now(UTC)
@@ -567,6 +568,13 @@ def test_a_check_that_would_check_nothing_stops_the_start(make_checked, change, 
     checker = StubProvider() if change.get("provider") == "fake" else Checker()
     with pytest.raises(ValueError, match=message):
         make_checked(checker, **change)
+
+
+def test_sharing_with_earlier_answers_in_the_prompt_stops_the_start(make_visitor):
+    with pytest.raises(ValueError, match="DEPTHMAP_SHARING needs"):
+        make_visitor(sharing=True, embedding_provider="fake")
+    make_visitor(sharing=True)
+    make_visitor(embedding_provider="fake")
 
 
 # a flagged answer

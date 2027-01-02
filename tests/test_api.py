@@ -142,6 +142,7 @@ def test_health_shape(client, path):
         "provider": "fake",
         "risk_check": None,
         "commit": None,
+        "sharing": False,
     }
 
 

@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BeforeValidator, StringConstraints
 
+from depthmap.accounts import Refused
 from depthmap.models import (
     AskReply,
     AskRequest,
@@ -69,6 +70,9 @@ def follow_up_question(entry_id: str, person: Person, s: Services) -> Question:
 def place(text: str, token: Token, s: Services):
     """Keep a place at the model for one text of a signed-in person, or turn it away."""
     person = need_person(token, s)
+    # before any limit or model: what a made-up person says was written by hand for the example
+    if person.made_up_name:
+        raise Refused("made_up")
     # a flagged text needs no model, so it takes no place from one
     if not s.pipeline.phrase_lists_flag(text):
         with s.taking_place:

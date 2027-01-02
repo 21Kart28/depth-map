@@ -32,6 +32,11 @@ REFUSALS = {
     "not_signed_in": (401, "this needs a valid token"),
     "wrong_username_or_password": (401, "wrong username or password"),
     "wrong_invite_code": (403, "wrong invite code"),
+    "sharing_off": (403, "sharing a Map is not open yet"),
+    "not_a_therapist": (403, "this needs a therapist's account"),
+    "made_up": (403, "a made-up person cannot do this"),
+    "wrong_share_code": (404, "wrong share code"),
+    "has_answers": (409, "this browser already has answers"),
     "already_signed_in": (409, "this token already belongs to an account"),
     "username_taken": (409, "this username is taken"),
     "too_many_requests": (429, "too many tries, try again in 10 minutes"),
@@ -74,9 +79,10 @@ def token_hash(token: str) -> str:
 class Accounts:
     """Makes guests and accounts, and finds the person behind a token."""
 
-    def __init__(self, repo: Repository, invite_code: SecretStr | None):
+    def __init__(self, repo: Repository, invite_code: SecretStr | None, sharing: bool = False):
         self._repo = repo
         self._invite_code = invite_code
+        self._sharing = sharing
         self._hash_places = BoundedSemaphore(HASHES_AT_ONCE)
         self._by_address = RateLimiter(TRIES, TRIES_TOTAL)
         self._wrong_tries = RateLimiter(WRONG_TRIES, math.inf)
@@ -89,14 +95,25 @@ class Accounts:
         self._repo.add_person(person)
         return person, self._new_token(person)
 
+    def count_try(self, address: str) -> None:
+        """Take one place in the limit on guessing, for names, passwords and codes alike."""
+        if not self._by_address.allow(address):
+            raise Refused("too_many_requests")
+
     def make_account(
         self, request: AccountRequest, address: str, guest: Person | None
     ) -> tuple[Person, str]:
         """A new account, or the guest turned into one, with everything the guest wrote."""
-        if not self._by_address.allow(address):
-            raise Refused("too_many_requests")
+        self.count_try(address)
         if guest and guest.username:
             raise Refused("already_signed_in")
+        if guest and guest.made_up_name:
+            raise Refused("made_up")
+        if request.therapist and not self._sharing:
+            raise Refused("sharing_off")
+        # a therapist's account has no Map of its own, so the answers would be out of reach
+        if request.therapist and guest and self._repo.count_entries(guest.id):
+            raise Refused("has_answers")
         if request.invite_code and not self._is_invite_code(request.invite_code):
             raise Refused("wrong_invite_code")
         invited = bool(request.invite_code or (guest and guest.invited))
@@ -105,6 +122,7 @@ class Accounts:
                 "username": request.username,
                 "password_hash": self._with_a_place(hash_password, request.password),
                 "invited": invited,
+                "role": "therapist" if request.therapist else "patient",
             }
         )
         if not guest:
@@ -116,8 +134,7 @@ class Accounts:
 
     def invite(self, person: Person, code: str, address: str) -> Person:
         """The same guest or account, from now on with the provider in the settings."""
-        if not self._by_address.allow(address):
-            raise Refused("too_many_requests")
+        self.count_try(address)
         if not self._is_invite_code(code):
             raise Refused("wrong_invite_code")
         self._repo.invite(person.id)

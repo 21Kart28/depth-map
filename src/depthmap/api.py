@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-from depthmap import __version__
+from depthmap import __version__, made_up
 from depthmap.accounts import Accounts
 from depthmap.config import Settings
 from depthmap.docs import add_docs_page
@@ -25,7 +25,7 @@ from depthmap.providers import (
     get_provider,
 )
 from depthmap.questions import load_bank
-from depthmap.routes import admin, entries, people
+from depthmap.routes import admin, entries, people, sharing
 from depthmap.routes import map as map_routes
 from depthmap.shared import Services
 from depthmap.store import Repository, get_repository
@@ -70,6 +70,13 @@ def create_app(
         repo = get_repository(settings)
     if embedder is None:
         embedder = get_embedding_provider(settings)
+    # with earlier answers in the prompt, the question asked back and the relational episode of
+    # a shared answer can repeat an answer that is not shared
+    if settings.sharing and settings.embedding_provider != "none":
+        raise ValueError(
+            "DEPTHMAP_SHARING needs DEPTHMAP_EMBEDDING_PROVIDER=none: the model must not see "
+            "earlier answers"
+        )
     bank = load_bank(settings.question_bank)
     pipeline = guest_pipeline = Pipeline(settings, provider, embedder, repo)
     # the page would say a model checks answers while none does
@@ -90,7 +97,7 @@ def create_app(
         bank=bank,
         pipeline=pipeline,
         guest_pipeline=guest_pipeline,
-        accounts=Accounts(repo, settings.invite_code),
+        accounts=Accounts(repo, settings.invite_code, settings.sharing),
         # the provider a visitor without an account gets, because the page tells them where
         # their answers go before they have a token
         health=HealthResponse(
@@ -99,12 +106,14 @@ def create_app(
             provider=guest_pipeline.provider.name,
             risk_check=guest_pipeline.risk_reader,
             commit=os.environ.get("RENDER_GIT_COMMIT"),
+            sharing=settings.sharing,
         ),
         limiter=RateLimiter(settings.rate_limit_client, settings.rate_limit_total),
         # the database counts the total
         day_limiter=RateLimiter(settings.rate_limit_client_day, math.inf, DAY_SECONDS),
         # ten times as many: someone who marks every dot on a Map sends a change for each
         small_writes=RateLimiter(10 * settings.rate_limit_client, 10 * settings.rate_limit_total),
+        demo_limiter=RateLimiter(made_up.DEMO_TRIES, made_up.DEMO_TRIES_TOTAL),
         model_places=MODEL_PLACES,
     )
 
@@ -136,10 +145,10 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[origin.strip() for origin in settings.cors_origins.split(",")],
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
-    for routes in (admin, people, entries, map_routes):
+    for routes in (admin, people, entries, map_routes, sharing):
         app.include_router(routes.router)
     return app
 

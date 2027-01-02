@@ -224,6 +224,8 @@ class HealthResponse(BaseModel):
     risk_check: str | None
     # the commit Render built, so a check after a deploy can wait for the new one
     commit: str | None
+    # whether two real accounts can share a Map, so the page knows what to offer
+    sharing: bool
 
 
 class FeedbackRequest(BaseModel):
@@ -242,6 +244,9 @@ class Person(BaseModel):
     id: str
     username: str | None = None
     password_hash: str | None = None
+    role: Literal["patient", "therapist"] = "patient"
+    # set only for a person made up for the example, who has no username and cannot sign in
+    made_up_name: str | None = None
     # gave the invite code
     invited: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -272,6 +277,8 @@ class AccountRequest(BaseModel):
     # OWASP calls a password under 15 characters weak when there is no second factor
     password: Annotated[str, StringConstraints(min_length=15, max_length=200)]
     invite_code: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    # an account that reads the Maps people share with it, and answers no questions itself
+    therapist: bool = False
 
 
 class InviteRequest(BaseModel):
@@ -297,6 +304,8 @@ class Me(BaseModel):
     """Who the token belongs to, and which provider reads their answers."""
 
     username: str | None
+    role: Literal["patient", "therapist"]
+    made_up_name: str | None
     provider: str
     risk_check: str | None
     answers: int

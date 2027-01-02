@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     monthly_budget: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     # opens GET /admin/stats; without one the route answers 404
     admin_token: SecretStr | None = None
+    # lets two real accounts share a Map. Off until a clinician has reviewed what a therapist
+    # gets to read; the made-up people of the example share either way
+    sharing: bool = False
 
     @field_validator("log_level")
     @classmethod
