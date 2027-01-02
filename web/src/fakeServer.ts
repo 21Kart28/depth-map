@@ -25,10 +25,12 @@ export const MAP = {
   themes: [
     {
       id: "putting-off-task",
-      label: "Putting off a task",
+      label: "Putting things off",
       source: "codebook",
       branch: "actions",
       prompted_count: 0,
+      first_seen: "2026-12-01T09:00:00Z",
+      last_seen: "2026-12-01T09:00:00Z",
       recurring_since: "2026-12-01T09:00:00Z",
       entry_ids: ["e1"],
       co_occurring: [],
@@ -37,7 +39,7 @@ export const MAP = {
     },
   ],
   emerging: [],
-  branches: [{ id: "actions", label: "What I do", covers: "What you did." }],
+  branches: [{ id: "actions", label: "What you do", covers: "What you did." }],
   moments: [{ entry_id: "e1", created_at: "2026-12-01T09:00:00Z", text: "I put off the call." }],
   links: [],
 };
@@ -53,8 +55,11 @@ export const listed = (number: number, rest: object = {}) => ({
 });
 const NO_MAP = { themes: [], emerging: [], branches: [], moments: [], links: [] };
 
-// jsdom does not lay out the page, so it has no scrollIntoView and no modal dialogs
+// jsdom does not lay out the page, so it cannot scroll and has no modal dialogs. Every test starts
+// at the page's own address
 export function fillInBrowser() {
+  history.replaceState(null, "", "/");
+  window.scrollTo = vi.fn();
   Element.prototype.scrollIntoView = vi.fn();
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -73,7 +78,22 @@ export const refuse = (status: number, error: string, rest: object = {}) =>
 export const reads = (text: string) => (_: string, node: Element | null) => node?.textContent === text;
 
 type Override = () => Response | Promise<Response>;
-type Known = { username: string | null; answers: number; provider?: string; role?: string };
+type Known = {
+  username: string | null;
+  answers: number;
+  provider?: string;
+  role?: string;
+  has_therapist?: boolean;
+  was_client?: boolean;
+};
+const SOMEONE = {
+  provider: "fake",
+  role: "client",
+  made_up_name: null,
+  name: null,
+  has_therapist: false,
+  was_client: false,
+};
 
 // the parts of the API the page uses. people is who the server knows, by token; answers replaces
 // the reply of one route, such as "POST /entries"
@@ -90,15 +110,15 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     const enter = (who: Known) => {
       const token = `token-${++made}`;
       people.set(token, who);
-      return Response.json({ provider: "fake", role: "patient", ...who, token }, { status: 201 });
+      return Response.json({ ...SOMEONE, ...who, token }, { status: 201 });
     };
 
     if (answers[route]) return answers[route]();
-    if (route === "GET /health") return Response.json({ provider: "fake" });
+    if (route === "GET /health") return Response.json({ provider: "fake", sharing: true });
     if (route === "GET /questions/next") return Response.json(QUESTION);
     if (route === "POST /guests") return enter({ username: null, answers: 0 });
     if (route === "POST /accounts") {
-      const role = body.therapist ? "therapist" : "patient";
+      const role = body.therapist ? "therapist" : "client";
       return enter({ username: body.username, answers: person?.answers ?? 0, role });
     }
     if (route === "POST /sessions") return enter({ username: body.username, answers: 1 });
@@ -111,7 +131,7 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     }
     if (route === "POST /me/invite") person.provider = "anthropic";
     if (route === "GET /me" || route === "POST /me/invite") {
-      return Response.json({ provider: "fake", role: "patient", ...person });
+      return Response.json({ ...SOMEONE, ...person });
     }
     if (route === "GET /entries") {
       return Response.json(Array.from({ length: person.answers }, (_, n) => listed(person.answers - n)));
@@ -120,7 +140,7 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     if (route === "GET /me/export") return Response.json({ username: person.username, entries: [] });
     if (route === "GET /map") return Response.json(person.answers ? MAP : NO_MAP);
     if (route === "GET /me/sharing") {
-      return Response.json({ allowed: false, choices: [], shares: [], views: [] });
+      return Response.json({ allowed: false, choices: [], shares: [], ended: [], views: [] });
     }
     if (route === "DELETE /me/answers") person.answers = 0;
     if (route === "DELETE /me" || route === "DELETE /sessions") people.delete(sent);
@@ -134,9 +154,9 @@ export function fakeServer(answers: Record<string, Override> = {}) {
     fetch,
     people,
     // this browser was here before
-    remember(session: Session, known = true) {
+    remember(session: Session, known = true, more: Partial<Known> = {}) {
       saveSession(session);
-      if (known) people.set(session.token!, { username: session.username, answers: 1 });
+      if (known) people.set(session.token!, { username: session.username, answers: 1, ...more });
     },
     // "POST /entries token-1" for each request, in order
     log: () =>

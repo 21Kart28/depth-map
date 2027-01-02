@@ -1,0 +1,406 @@
+/* the first page: the words, and beside them the map with one of its answers */
+
+.front {
+  --side-pad: clamp(1.25rem, 4.4vw, 5rem);
+  position: relative;
+}
+
+.front > header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 4rem;
+  padding-inline: var(--side-pad);
+}
+
+.front .brand {
+  font-size: 1.1875rem;
+  letter-spacing: -0.01em;
+}
+
+.front > header nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: -0.875rem;
+  font-size: 0.875rem;
+}
+
+.front > header :is(nav a, nav button) {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+  text-decoration: none;
+}
+
+.front > header :is(nav a, nav button):hover {
+  text-decoration: underline;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: calc(var(--side-pad) + 30rem) minmax(0, 1fr);
+  min-height: min(calc(100dvh - 4.5rem), 62rem);
+}
+
+.hero-text {
+  align-self: center;
+  padding: 5rem 2.5rem 3rem var(--side-pad);
+}
+
+.hero h1 {
+  font-size: clamp(2.75rem, 3.75vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+.hero h1 + p {
+  max-width: 24rem;
+  margin-top: 1.75rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+
+.hero .actions {
+  margin-top: 1.75rem;
+}
+
+.hero .main {
+  min-height: 3.25rem;
+  padding-inline: 1.75rem;
+  font-size: 1.0625rem;
+}
+
+.hero-text .note {
+  margin-top: 1rem;
+}
+
+.hero-map {
+  align-self: center;
+  min-width: 0;
+  padding: 4.5rem var(--side-pad) 1.5rem 0;
+}
+
+.hero-words {
+  min-height: 9.5rem;
+  max-width: 46rem;
+  margin: 1rem auto 0;
+  padding: 1rem 0 0 1rem;
+}
+
+.front :is(.hero-words, .decides) .when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.hero-words .when strong + span {
+  font-weight: 400;
+}
+
+.hero-words .fresh {
+  color: var(--new);
+}
+
+.hero-words blockquote {
+  max-width: 44rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.front :is(.hero-words, .decides) blockquote::before {
+  content: "“";
+  position: absolute;
+  translate: -100%;
+}
+
+.front :is(.hero-words, .decides) blockquote::after {
+  content: "”";
+}
+
+.hero-more {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.hero-more .text {
+  margin-left: 0.5rem;
+  color: var(--accent);
+}
+
+/* the parts under it */
+
+.front-part {
+  padding: 5rem var(--side-pad) 0;
+}
+
+.front-part > h2,
+.front-plain h2 {
+  text-wrap: balance;
+  font-size: 1.625rem;
+  line-height: 1.23;
+  letter-spacing: -0.014em;
+}
+
+.front-part > h2 + p {
+  max-width: 38rem;
+  margin-top: 0.5rem;
+  color: var(--quiet);
+}
+
+.hero + .front-part {
+  padding-top: 2.25rem;
+}
+
+/* the page itself, on the same paper: what the client wrote, and the counts under the map above */
+.begins {
+  max-width: 82rem;
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--ink);
+}
+
+.begins .rows {
+  margin-top: 0;
+}
+
+.begins + .text {
+  margin-top: 1rem;
+  color: var(--accent);
+}
+
+.decides {
+  display: grid;
+  gap: 1.75rem 4rem;
+  margin-top: 1.75rem;
+}
+
+.decides .try {
+  grid-column: 1 / -1;
+  margin-bottom: -0.75rem;
+  font-weight: 600;
+}
+
+.decides > section {
+  padding-top: 1rem;
+  border-top: 2px solid var(--ink);
+}
+
+.decides .when {
+  color: var(--quiet);
+}
+
+.decides h3 {
+  font-size: 1.1875rem;
+  line-height: 1.75rem;
+}
+
+.decides :is(.own-answer, .seen-answer) {
+  margin-top: 1.75rem;
+}
+
+.decides blockquote {
+  margin-top: 0.25rem;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.decides .switch {
+  width: fit-content;
+  margin-top: 0.75rem;
+}
+
+.decides [aria-live] > p {
+  margin-top: 1.75rem;
+}
+
+.front-plain {
+  display: grid;
+  gap: 2.5rem 4rem;
+}
+
+.front-plain section {
+  max-width: 38rem;
+}
+
+.front-plain p {
+  margin-top: 0.5rem;
+}
+
+.front > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
+  margin-top: 5rem;
+  padding: 1.75rem var(--side-pad) 2.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.front > footer a {
+  padding-block: 0.625rem;
+}
+
+@media (min-width: 48rem) {
+  .decides,
+  .front-plain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 74.99rem) {
+  .hero {
+    grid-template-columns: calc(var(--side-pad) + 22rem) minmax(0, 1fr);
+  }
+
+  .hero-text {
+    padding-right: 1.5rem;
+  }
+
+  .hero h1 {
+    font-size: 2.625rem;
+  }
+}
+
+/* one under the other: the map starts on the first screen, and the answer stays at its foot */
+@media (max-width: 59.99rem) {
+  .hero {
+    display: block;
+    min-height: 0;
+  }
+
+  .hero-text {
+    max-width: 36rem;
+    padding: 5rem var(--side-pad) 1.75rem;
+  }
+
+  .hero h1 + p {
+    max-width: none;
+    margin-top: 0.75rem;
+  }
+
+  .hero .actions {
+    margin-top: 1.25rem;
+  }
+
+  .hero-text .note {
+    margin-top: 0.625rem;
+  }
+
+  .hero-map {
+    padding: 0;
+  }
+
+  .hero-map .map-sheet {
+    margin-inline: var(--side-pad);
+  }
+
+  .hero-words {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    max-width: none;
+    margin-top: 0.75rem;
+    min-height: 9rem;
+    padding: 0.75rem var(--side-pad) 1rem;
+    border-top: 1px solid var(--line);
+    background: var(--page);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .hero-text {
+    padding-block: 4.5rem 1.5rem;
+  }
+
+  .hero h1 {
+    font-size: 2.125rem;
+    line-height: 1.1;
+  }
+
+  .hero h1 + p {
+    font-size: 1rem;
+  }
+
+  .hero .main {
+    width: 100%;
+  }
+
+  .hero-words blockquote {
+    font-size: 1rem;
+  }
+
+  .front-part {
+    padding-top: 3rem;
+  }
+
+  .front-part > h2,
+  .front-plain h2 {
+    font-size: 1.375rem;
+  }
+
+  .front-part > h2 + p {
+    margin-top: 0.25rem;
+  }
+
+  .begins {
+    gap: 1rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+  }
+
+  .begins section + section {
+    margin-top: 1rem;
+  }
+
+  .begins blockquote {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .begins .answers-list > li + li {
+    margin-top: 0.5rem;
+  }
+
+  /* how often is enough here, the rest is in the demo */
+  .begins .rows :is(.clinical, th:nth-child(n + 3), td:nth-child(n + 3)) {
+    display: none;
+  }
+
+  .begins .rows {
+    table-layout: auto;
+  }
+
+  .begins .rows :is(th, td) {
+    padding-block: 0.1875rem;
+  }
+
+  .begins + .text {
+    margin-top: 0.5rem;
+  }
+
+  /* the code is at the foot of the page too */
+  .front > header a[href^="https"] {
+    display: none;
+  }
+
+  .front > header :is(nav a, nav button) {
+    padding-inline: 0.625rem;
+  }
+
+  .front > header nav {
+    margin-right: -0.625rem;
+  }
+}

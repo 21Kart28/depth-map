@@ -1,0 +1,916 @@
+/* the clients along the side */
+
+.therapist nav h2 {
+  padding: 0 0.625rem 0.375rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.therapist nav h1 {
+  padding: 0 0.625rem 0.75rem;
+  font-size: 1.625rem;
+  line-height: 1.23;
+  letter-spacing: -0.012em;
+}
+
+.therapist nav .note {
+  padding: 0 0.625rem;
+}
+
+.clients {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.side .clients a {
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  padding-block: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.3125rem;
+  color: var(--quiet);
+}
+
+.side .clients a[aria-current] {
+  font-weight: 400;
+}
+
+.side .left {
+  margin-block: 0.25rem 1rem;
+  padding-inline: 0.625rem;
+}
+
+.clients .client-name {
+  flex: 0 0 100%;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--ink);
+}
+
+.clients [aria-current] .client-name {
+  font-weight: 600;
+}
+
+.clients .stopped {
+  padding: 0.5rem 0.625rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.therapist .pane > main {
+  padding-top: 1.75rem;
+}
+
+.empty h1,
+.invite h1,
+.therapist main > h1 {
+  font-size: 1.625rem;
+  line-height: 1.23;
+  letter-spacing: -0.012em;
+}
+
+.therapist main > h1 {
+  margin-bottom: 0.75rem;
+}
+
+.empty h1 + p {
+  margin-top: 0.5rem;
+}
+
+.empty .actions,
+.empty .error + button {
+  margin-top: 1.75rem;
+}
+
+a.main {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* an invitation, and beside it what the client will read */
+
+.invite {
+  max-width: 68rem;
+}
+
+.invite-parts {
+  display: grid;
+  gap: 2.5rem 4rem;
+  margin-top: 1.75rem;
+}
+
+.invite label[for] {
+  display: block;
+  font-weight: 600;
+}
+
+.invite textarea {
+  display: block;
+  width: 100%;
+  margin-block: 0.75rem 1rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  font: inherit;
+  color: inherit;
+  background: var(--page);
+  resize: vertical;
+}
+
+.invite form .main {
+  margin-top: 1rem;
+}
+
+.invite .error {
+  margin-top: 1rem;
+}
+
+.invite h2 {
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.invite-made > p {
+  margin-top: 0.75rem;
+}
+
+.invite-made .code {
+  width: auto;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.invite-open {
+  margin-top: 2.5rem;
+}
+
+.invite-open ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invite-open li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--line);
+}
+
+.invite-reads > div {
+  margin-top: 0.75rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+}
+
+.invite-reads p + p {
+  margin-top: 0.75rem;
+}
+
+/* one client: a brief, the map and the answers */
+
+.client-page {
+  max-width: 75rem;
+}
+
+.client-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 2rem;
+  align-items: start;
+  padding-block: 0.5rem 1.75rem;
+}
+
+.client-head h1 {
+  font-size: 1.625rem;
+  line-height: 1.23;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.client-head h1 + p {
+  margin-top: 0.375rem;
+}
+
+.client-head .note {
+  margin-top: 0.125rem;
+}
+
+.client-actions {
+  display: grid;
+  justify-items: end;
+  gap: 0.375rem;
+}
+
+.client-tabs button[aria-current] {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--page);
+}
+
+.client-head .tools {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.client-head .tools .quiet {
+  padding-inline: 0.625rem;
+}
+
+.client-head .said {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.said:empty {
+  display: none;
+}
+
+.edit {
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+.inline-form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+}
+
+.inline-form label {
+  display: block;
+  font-weight: 600;
+}
+
+.inline-form textarea {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  font: inherit;
+  color: inherit;
+  background: var(--page);
+  resize: vertical;
+}
+
+.inline-form.dates {
+  grid-template-columns: repeat(2, minmax(0, 11rem)) auto;
+  align-items: end;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.inline-form.dates label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.inline-form .ends {
+  grid-column: 1 / -1;
+  max-width: 34rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.ends .text {
+  color: var(--accent);
+}
+
+.ends .actions {
+  margin-top: 0.75rem;
+}
+
+/* the brief: words on the left, the map and its lines on the right */
+
+.brief {
+  display: grid;
+  gap: 1.75rem 4rem;
+}
+
+.brief section + section {
+  margin-top: 1.75rem;
+}
+
+.brief :is(h2, h3) {
+  margin-bottom: 0.25rem;
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+/* what the client wrote is larger than anything this page says about it */
+.brief blockquote,
+.answers-tab blockquote {
+  font-size: 1.1875rem;
+  line-height: 1.58;
+  text-wrap: pretty;
+}
+
+/* outside the edge of the text, so that the lines stay in line */
+:is(.brief, .client-page) blockquote::before {
+  content: "“";
+  position: absolute;
+  translate: -100%;
+}
+
+:is(.brief, .client-page) blockquote::after {
+  content: "”";
+}
+
+.answers-list {
+  margin: 0;
+  padding: 0;
+  outline: none;
+  list-style: none;
+}
+
+.brief section > .when {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.answer .when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.answer .when input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.answer time {
+  font-weight: 600;
+}
+
+.answer .fresh {
+  font-weight: 600;
+  color: var(--new);
+}
+
+.answer :is(.first, .sorted) {
+  color: var(--quiet);
+}
+
+.answer .sorted {
+  margin-left: 0.75rem;
+}
+
+.answer .marked {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--quiet);
+}
+
+.answer .rest {
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+.themes-of,
+.brief .closed {
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.theme {
+  text-align: left;
+}
+
+.theme:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.brief .answers-list > li + li {
+  margin-top: 1.25rem;
+}
+
+.brief .answers-list > .closed + .closed {
+  margin-top: 0;
+}
+
+.closed button {
+  display: flex;
+  color: var(--ink);
+  font-size: 1rem;
+  gap: 0.75rem;
+  width: calc(100% + 1rem);
+  margin-inline: -0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  text-align: left;
+}
+
+.closed button:hover {
+  color: var(--ink);
+  background: var(--tint-1);
+}
+
+.closed time {
+  flex: none;
+  width: 3rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.closed svg {
+  margin-right: 0.375rem;
+  vertical-align: -0.125rem;
+}
+
+.answers-list + .text {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+.answer + .text {
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+.brief-sheet {
+  position: relative;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--corner);
+}
+
+.brief-sheet .whole {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.brief-sheet + .note {
+  margin-top: 0.375rem;
+}
+
+.rows {
+  width: 100%;
+  table-layout: fixed;
+  margin-top: 1rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.rows :is(th, td) {
+  padding: 0.3125rem 0 0.3125rem 1rem;
+  line-height: 1.3125rem;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.rows :is(td, tbody th) {
+  vertical-align: top;
+}
+
+.rows :is(td, thead th:not(:first-child)) {
+  padding-left: 0.75rem;
+}
+
+.rows th:first-child {
+  padding-left: 0;
+}
+
+.rows thead th:nth-child(2) {
+  width: 5.75rem;
+}
+
+.rows thead th:nth-child(3) {
+  width: 4rem;
+}
+
+.rows thead th:nth-child(4) {
+  width: 4.25rem;
+}
+
+.rows td {
+  white-space: nowrap;
+}
+
+.rows thead th {
+  padding-top: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--quiet);
+  vertical-align: bottom;
+}
+
+.rows thead th:first-child {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.rows tbody + tbody {
+  border-top: 1px solid var(--line);
+}
+
+.rows tbody th[colspan] {
+  padding-bottom: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.rows tbody th {
+  font-weight: 600;
+}
+
+.rows th button {
+  text-align: left;
+}
+
+.rows th button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.rows .clinical {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.1875rem;
+  color: var(--quiet);
+}
+
+.rows tbody tr:has(button):hover {
+  background: var(--tint-1);
+}
+
+.opens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+  color: var(--accent);
+  list-style: none;
+}
+
+.brief-limits {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* every shared answer */
+
+.answers-tab {
+  display: grid;
+  gap: 1rem 4rem;
+}
+
+.answers-words {
+  min-width: 0;
+  max-width: 44rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filters > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.filters .map-row {
+  width: auto;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.filters .map-row[aria-pressed="true"] {
+  font-weight: 600;
+  background: var(--tint-2);
+}
+
+.filters .map-row .note {
+  font-weight: 400;
+}
+
+.filters select {
+  min-height: 2.5rem;
+  max-width: 100%;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  font: inherit;
+  font-size: 0.875rem;
+  color: inherit;
+  background: var(--page);
+}
+
+.answers-tab .answers-list > li {
+  padding-block: 1.25rem;
+}
+
+.answers-tab .answers-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.asked {
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.nothing {
+  margin-top: 1rem;
+}
+
+/* what a model wrote, under the words it is about and smaller */
+.moment {
+  margin-top: 0.75rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.moment > p,
+.moment dt {
+  color: var(--quiet);
+}
+
+.moment dl {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 0.125rem 0.75rem;
+  margin: 0.125rem 0 0;
+}
+
+.moment dd {
+  margin: 0;
+}
+
+/* no bar over the screen where there is a sidebar */
+@media (min-width: 48rem) {
+  .therapist {
+    --bar: 0rem;
+  }
+}
+
+@media (min-width: 60rem) {
+  .invite-parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 75rem) {
+  .brief {
+    grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+  }
+
+  .brief-limits {
+    grid-column: 1 / -1;
+  }
+
+  /* what to list is beside the list, and stays there */
+  .answers-tab {
+    grid-template-columns: minmax(0, 44rem) 20rem;
+  }
+
+  .filters {
+    position: sticky;
+    top: calc(var(--demo) + 1.75rem);
+    grid-column: 2;
+    grid-row: 1;
+    display: block;
+    align-self: start;
+  }
+
+  .filters > div {
+    display: block;
+    margin-bottom: 0.75rem;
+  }
+
+  .filters .map-row {
+    width: calc(100% + 1rem);
+    margin-inline: -0.5rem;
+    font-size: 1rem;
+  }
+
+  .filters select {
+    width: 100%;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .therapist .side {
+    position: static;
+    height: calc(100dvh - var(--demo));
+    padding-inline: var(--side-pad);
+    background: none;
+  }
+
+  .therapist .side > * {
+    margin-inline: -0.625rem;
+  }
+
+  .therapist .side > .empty {
+    flex: 1;
+    margin-inline: 0;
+    padding-top: 0.5rem;
+  }
+
+  .therapist .side :is(a, .row) {
+    min-height: 3rem;
+  }
+
+  .therapist .side .empty a {
+    min-height: 2.75rem;
+    text-decoration: underline;
+  }
+
+  .therapist .side .empty a.main {
+    padding-inline: 1.25rem;
+    text-decoration: none;
+  }
+
+  .clients li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .therapist .pane > main {
+    padding-top: 0.25rem;
+  }
+
+  .app:has([data-own] .client-tabs) {
+    padding-bottom: var(--tabs);
+  }
+
+  .client-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    padding-block: 0.25rem 1rem;
+  }
+
+  /* one line for most names, so that the newest answer is on the first screen */
+  .client-head h1 {
+    font-size: 1.5rem;
+  }
+
+  .client-actions {
+    justify-items: start;
+    margin-top: 0.25rem;
+  }
+
+  /* what has the focus is never under the tabs */
+  :root:has([data-own] .client-tabs) {
+    scroll-padding-bottom: 5rem;
+  }
+
+  /* the names get the width that the numbers leave */
+  .rows :is(td, thead th:not(:first-child)) {
+    padding-left: 0.625rem;
+    font-size: 0.875rem;
+  }
+
+  .rows thead th:nth-child(2) {
+    width: 5.375rem;
+  }
+
+  .rows thead th:nth-child(3) {
+    width: 3.5rem;
+  }
+
+  .rows thead th:nth-child(4) {
+    width: 3.75rem;
+  }
+
+  /* along the bottom, where a thumb is */
+  [data-own] .client-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    gap: 0.25rem;
+    height: var(--tabs);
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+  }
+
+  [data-own] .client-tabs button {
+    min-height: 3rem;
+  }
+
+  [data-own] .client-tabs button[aria-current] {
+    background: var(--line);
+  }
+
+  .inline-form.dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .inline-form.dates input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .inline-form.dates > :is(.actions, .error) {
+    grid-column: 1 / -1;
+  }
+
+  .moment dl {
+    grid-template-columns: 7rem minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .therapist :is(.side, .pane > header) {
+    display: none;
+  }
+
+  .therapist .pane > main {
+    padding: 0;
+  }
+
+  .client-head .client-actions,
+  .edit,
+  .opens {
+    display: none;
+  }
+
+  /* room for the quotation marks, which the edge of the paper would cut off */
+  .client-page {
+    padding-left: 0.5rem;
+  }
+
+  .client-head {
+    padding-block: 0 0.75rem;
+  }
+
+  .brief {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 1rem 2rem;
+  }
+
+  .brief section + section {
+    margin-top: 1rem;
+  }
+
+  .brief blockquote {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .brief-sheet .map-sheet svg {
+    max-height: 3.25in;
+  }
+
+  .brief .answers-list > li + li {
+    margin-top: 0.625rem;
+  }
+
+  .rows :is(th, td) {
+    padding-left: 0.5rem;
+  }
+
+  .brief :is(li, section) {
+    break-inside: avoid;
+  }
+
+  .brief-limits {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (pointer: coarse) {
+  .answers-tab select {
+    min-height: 2.75rem;
+  }
+
+  .closed button {
+    padding-block: 0.75rem;
+  }
+
+  /* one under the other, each as high as a finger needs */
+  .opens {
+    row-gap: 0;
+  }
+
+  .opens li {
+    padding-block: 0.6875rem;
+  }
+}

@@ -1,0 +1,158 @@
+/* The demo has one more line on top of everything. It never leaves the screen, so no part of the
+   demo is seen without the words that it is made up */
+
+.demo {
+  --demo: 3.5rem;
+}
+
+.demo-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0 1rem;
+  min-height: var(--demo);
+  padding-inline: max(0.75rem, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
+}
+
+.demo-bar .switch > span {
+  align-self: center;
+  padding-inline: 0.625rem 0.25rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.demo-bar > .note {
+  font-size: 0.75rem;
+}
+
+/* only words, and the way to say them to a screen reader */
+.starting:empty {
+  position: absolute;
+}
+
+.demo-ways {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.demo-ways a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.starting:not(:empty) {
+  position: fixed;
+  inset: auto 1rem calc(1rem + var(--tabs, 0rem)) auto;
+  z-index: 7;
+  max-width: 24rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: var(--page);
+}
+
+/* an answer the visitor shared a moment ago, on the therapist's page. The line goes around the
+   quotation mark too, which hangs out of the text */
+[data-ringed] {
+  position: relative;
+  margin-block: 1rem;
+  scroll-margin-block: calc(var(--demo) + 6rem);
+}
+
+[data-ringed]::before {
+  content: "";
+  position: absolute;
+  inset: -0.5rem -1.125rem;
+  border: 2px solid var(--new);
+  border-radius: 0.75rem;
+  pointer-events: none;
+}
+
+@media (max-width: 47.99rem) {
+  .demo-bar .switch > span {
+    display: none;
+  }
+
+  .demo-bar > .note {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .demo {
+    --demo: 5.5rem;
+  }
+
+  /* the switch and the crisis lines, and under them that it is made up and the way out */
+  .demo-bar {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0.25rem 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  /* the widths are in rem, so that it also holds when the window is narrow because the text is large */
+  .demo-bar .switch {
+    order: 1;
+    flex: 1 1 13rem;
+  }
+
+  .demo-bar .switch button {
+    white-space: nowrap;
+  }
+
+  .demo-ways {
+    display: contents;
+  }
+
+  .demo-ways button {
+    order: 2;
+    margin-right: -0.25rem;
+  }
+
+  .demo-bar > .note {
+    order: 3;
+    flex: 1 1 calc(100% - 9rem);
+    padding-left: 0.5rem;
+    line-height: 1.3;
+    white-space: normal;
+  }
+
+  .demo-ways a {
+    order: 4;
+    min-height: 1.5rem;
+    margin-right: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* three rows */
+@media (max-width: 22.49rem) {
+  .demo {
+    --demo: 7.75rem;
+  }
+}
+
+@media print {
+  .demo {
+    --demo: 0rem;
+  }
+
+  .demo-bar {
+    position: static;
+    min-height: 0;
+  }
+
+  .demo-bar > :not(.note) {
+    display: none;
+  }
+}
